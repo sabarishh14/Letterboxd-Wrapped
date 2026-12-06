@@ -1,19 +1,21 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ExternalLink, Heart, Repeat, Search, X } from 'lucide-react';
+import { ExternalLink, Heart, Repeat, Search, Tv, X } from 'lucide-react';
 import { Poster, Stars } from './ui.jsx';
 import { isTheatre, otherTags } from '../lib/diary.js';
 import { searchFilms } from '../lib/api.js';
 import { useStore } from '../store.jsx';
 import { TMDB_IMG, dayLabel, languageLabel, releaseLabel, runtimeLabel } from '../lib/format.js';
 
-/** Picking the right film by hand: same-name films (two "Leo"s in 2023), or one TMDB didn't find. */
-function FixMatch({ filmKey, title, year, onDone }) {
+/** Picking the right film by hand: same-name films (two "Leo"s in 2023), one TMDB didn't find,
+ *  or a series Letterboxd lists among films (picked, it's left out of the stats). */
+function FixMatch({ filmKey, title, year, onDone, onSeries }) {
   const { rematch } = useStore();
   const [q, setQ] = useState(title);
   const [y, setY] = useState(year || '');
   const [results, setResults] = useState(null);
   const [state, setState] = useState('');
+  const [series, setSeries] = useState(null);        // a series picked, waiting for a yes
   const find = async (e) => {
     e?.preventDefault();
     setState('searching');
@@ -22,10 +24,26 @@ function FixMatch({ filmKey, title, year, onDone }) {
       setState('');
     } catch (err) { setState(err.message); }
   };
-  const pick = async (id) => {
+  const pick = async (r) => {
     setState('saving');
-    try { await rematch(filmKey, id); onDone(); } catch (err) { setState(err.message); }
+    try {
+      await rematch(filmKey, r.tmdb_id, r.media);
+      if (r.media === 'tv') onSeries(); else onDone();
+    } catch (err) { setState(err.message); }
   };
+  if (series) {
+    return (
+      <motion.div className="fix series-confirm" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+        <Tv size={20} />
+        <p><b>{series.title}</b> is a series. Only films count here, so it'll be left out of your stats.</p>
+        <div className="row">
+          <button className="btn btn-primary btn-sm" onClick={() => pick(series)} disabled={state === 'saving'}>Leave it out</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setSeries(null)}>Back</button>
+        </div>
+        {state && state !== 'saving' && <p className="small" style={{ color: 'var(--neg)' }}>{state}</p>}
+      </motion.div>
+    );
+  }
   return (
     <motion.div className="fix" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
       <form className="row" onSubmit={find} style={{ flexWrap: 'nowrap' }}>
@@ -37,8 +55,11 @@ function FixMatch({ filmKey, title, year, onDone }) {
       {results && (results.length ? (
         <div className="fix-results">
           {results.map(r => (
-            <button key={r.tmdb_id} className="fix-result" onClick={() => pick(r.tmdb_id)} disabled={state === 'saving'}>
-              <div className="poster"><Poster path={r.poster_path} name={r.title} size="w185" /></div>
+            <button key={`${r.media}${r.tmdb_id}`} className="fix-result" onClick={() => (r.media === 'tv' ? setSeries(r) : pick(r))} disabled={state === 'saving'}>
+              <div className="poster">
+                <Poster path={r.poster_path} name={r.title} size="w185" />
+                {r.media === 'tv' && <span className="series-badge"><Tv size={11} /> Series</span>}
+              </div>
               <b>{r.title}</b>
               <span className="muted small">{[r.year, r.language && languageLabel(r.language)].filter(Boolean).join(' · ')}</span>
             </button>
@@ -97,9 +118,9 @@ export default function FilmModal({ filmKey, entries, films, onClose, onTheatre 
               {w.review && <div className="review">{w.review}</div>}
             </motion.div>
           ))}
-          <AnimatePresence>{fixing && <FixMatch key="fix" filmKey={filmKey} title={first.title} year={first.year} onDone={() => setFixing(false)} />}</AnimatePresence>
+          <AnimatePresence>{fixing && <FixMatch key="fix" filmKey={filmKey} title={first.title} year={first.year} onDone={() => setFixing(false)} onSeries={onClose} />}</AnimatePresence>
           <div className="links">
-            <button className="btn btn-ghost btn-sm" onClick={() => setFixing(f => !f)}>{film ? 'Wrong film?' : 'Find it on TMDB'}</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setFixing(f => !f)}>{film ? 'Wrong film, or a series?' : 'Find it on TMDB'}</button>
             {letterboxd && <a className="btn btn-ghost btn-sm" href={letterboxd} target="_blank" rel="noopener noreferrer">Open on Letterboxd <ExternalLink size={14} /></a>}
             {film?.tmdb_id && <a className="btn btn-ghost btn-sm" href={`https://www.themoviedb.org/movie/${film.tmdb_id}`} target="_blank" rel="noopener noreferrer">TMDB <ExternalLink size={14} /></a>}
           </div>

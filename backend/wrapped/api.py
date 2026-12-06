@@ -109,7 +109,8 @@ def match(request: Request, body: dict = Body(...)):
         if not title and not tmdb_id:
             return fail(400, "Each film needs a title or a TMDB id.")
         clean.append({"key": str(f.get("key") or "")[:400], "title": title,
-                      "year": str(f.get("year") or "")[:4], "tmdb_id": tmdb_id})
+                      "year": str(f.get("year") or "")[:4], "tmdb_id": tmdb_id,
+                      "media": "tv" if f.get("media") == "tv" and tmdb_id else "movie"})
     if not within_limit(request, "match", len(clean)):
         return fail(429, "That's a lot at once. Try again in a few minutes.")
     try:
@@ -123,7 +124,7 @@ def search(request: Request, q: str = "", year: str = ""):
     q = q.strip()[:200]
     if not q:
         return fail(400, "Type a film's name.")
-    if not within_limit(request, "match", 2):
+    if not within_limit(request, "match", 4):
         return fail(429, "That's a lot at once. Try again in a few minutes.")
     year = year.strip()[:4] if year.strip()[:4].isdigit() else ""
     try:

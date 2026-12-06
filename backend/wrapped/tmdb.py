@@ -6,10 +6,12 @@ nothing about who asked.
 A film with a TMDB id (the RSS feed carries one) is looked up by it; one from
 an export by its title and year, the way Letterboxd names it."""
 import json
+import math
 import os
 import sqlite3
 import threading
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
@@ -127,50 +129,146 @@ def details(tmdb_id):
     }
 
 
-def search(title, year):
-    """The TMDB id of a film by its title and release year (Letterboxd's), or None."""
-    tries = [{"primary_release_year": year}, {"year": year}, {}] if year else [{}]
-    for extra in tries:
-        found = _get("/search/movie", query=title, include_adult="false", **extra)
-        results = (found or {}).get("results") or []
-        if results:
-            return results[0]["id"]
+def tv_details(tmdb_id):
+    """A series' facts by TMDB id, or None. Letterboxd lists some miniseries alongside films;
+    `media: "tv"` tells the website to leave them out of the stats."""
+    d = _get(f"/tv/{int(tmdb_id)}", language="en-US")
+    if not d:
+        return None
+    first = d.get("first_air_date") or None
+    return {
+        "tmdb_id": d["id"],
+        "media": "tv",
+        "title": d.get("name") or d.get("original_name"),
+        "poster_path": d.get("poster_path"),
+        "backdrop_path": d.get("backdrop_path"),
+        "runtime": None,
+        "release_date": first,
+        "release_year": int(first[:4]) if first and first[:4].isdigit() else None,
+        "language": d.get("original_language") or None,
+        "director": None,
+        "genres": [g["name"] for g in d.get("genres") or [] if g.get("name")],
+    }
+
+
+def _same(a, b):
+    return " ".join((a or "").lower().split()) == " ".join((b or "").lower().split())
+
+
+def search_tv(title, year):
+    """The TMDB id of a series with exactly this name, first aired that year, or None: only
+    asked when no film matches, so a film is never mistaken for a series."""
+    if not year:
+        return None
+    results = (_get("/search/tv", query=title, include_adult="false", first_air_date_year=year) or {}).get("results") or []
+    for r in results:
+        if _same(r.get("name"), title) or _same(r.get("original_name"), title):
+            return r["id"]
     return None
 
 
-def search_list(query, year=""):
-    """Up to 8 films TMDB finds for a name (that year's first, when there is one), for
-    choosing the right one by hand: [{tmdb_id, title, year, poster_path, language}]."""
+def _norm(text):
+    """A title to compare: case, punctuation and spacing aside (any script kept)."""
+    kept = "".join(" " if unicodedata.category(c)[0] in "PS" else c for c in (text or "").casefold())
+    return " ".join(kept.split())
+
+
+def _year_of(result):
+    day = result.get("release_date") or ""
+    return int(day[:4]) if day[:4].isdigit() else None
+
+
+def _likeliest(results, title, year=None, spread=None):
+    """Of the films found, the one meant: exactly this name (or its original name), within
+    `spread` years when given, and of those the one most people have logged (a feature
+    over a short or a student film of the same name)."""
+    want = _norm(title)
+    same = [r for r in results if want and want in (_norm(r.get("title")), _norm(r.get("original_title")))]
+    if spread is not None:
+        same = [r for r in same if _year_of(r) and abs(_year_of(r) - int(year)) <= spread]
+    if not same:
+        return None
+    return max(same, key=lambda r: (math.log1p(r.get("vote_count") or 0), r.get("popularity") or 0))["id"]
+
+
+def _search_film(title, year):
+    """(the film of exactly this name, the first film found) as TMDB ids, either None.
+
+    Letterboxd dates a film by its first showing (often a festival), TMDB by its main release:
+    Obsession is 2025 on Letterboxd and 2026 on TMDB. So "that year" means any release that
+    year (TMDB's `year`), and a film of exactly that name is picked over the first result,
+    which can be an unknown short that happens to share it."""
+    def find(**extra):
+        return (_get("/search/movie", query=title, include_adult="false", **extra) or {}).get("results") or []
+    if not (year and str(year).isdigit()):
+        results = find()
+        return _likeliest(results, title), (results[0]["id"] if results else None)
+    results = find(year=year)
+    exact = _likeliest(results, title) or _likeliest(find(), title, year, spread=1)    # or TMDB has it a year off
+    return exact, (results[0]["id"] if results else None)
+
+
+def search(title, year):
+    """The TMDB id of a film by its title and Letterboxd's year, or None."""
+    exact, first = _search_film(title, year)
+    return exact or first
+
+
+def _picks(kind, query, year, limit):
+    """Up to `limit` of one kind ("movie" or "tv") for a name, that year's first."""
+    name, date, year_param = ("title", "release_date", "primary_release_year") if kind == "movie" \
+        else ("name", "first_air_date", "first_air_date_year")
     found = []
-    for extra in ([{"primary_release_year": year}, {}] if year else [{}]):
-        results = (_get("/search/movie", query=query, include_adult="false", **extra) or {}).get("results") or []
+    for extra in ([{year_param: year}, {}] if year else [{}]):
+        results = (_get(f"/search/{kind}", query=query, include_adult="false", **extra) or {}).get("results") or []
         for r in results:
             if r.get("id") and all(f["tmdb_id"] != r["id"] for f in found):
-                date = r.get("release_date") or ""
-                found.append({"tmdb_id": r["id"], "title": r.get("title") or r.get("original_title"),
-                              "year": int(date[:4]) if date[:4].isdigit() else None,
+                day = r.get(date) or ""
+                found.append({"tmdb_id": r["id"], "media": kind, "title": r.get(name) or r.get(f"original_{name}"),
+                              "year": int(day[:4]) if day[:4].isdigit() else None,
                               "poster_path": r.get("poster_path"), "language": r.get("original_language")})
-        if len(found) >= 8:
+        if len(found) >= limit:
             break
-    return found[:8]
+    return found[:limit]
+
+
+def search_list(query, year=""):
+    """Films, then series, TMDB finds for a name, to pick the right one by hand (10 at most):
+    [{tmdb_id, media, title, year, poster_path, language}]. Series are there because Letterboxd
+    lists some miniseries, which a title search for films gets wrong."""
+    series = _picks("tv", query, year, 4)
+    return _picks("movie", query, year, 10 - len(series)) + series
+
+
+def _facts(kind, tmdb_id):
+    """details or tv_details, through the cache."""
+    key = f"{'tv' if kind == 'tv' else 'id'}:{tmdb_id}"
+    hit, value = _cached(key)
+    if not hit:
+        value = tv_details(tmdb_id) if kind == "tv" else details(tmdb_id)
+        _store(key, value)
+    return value
 
 
 def match_one(film):
-    """{key, film} for {title, year, tmdb_id?}: film is the facts, or None."""
+    """{key, film} for {title, year, tmdb_id?, media?}: film is the facts, or None. A series
+    (media "tv") is looked up by its id. By title: a film of exactly that name, else a series
+    of exactly that name (Letterboxd lists some miniseries), else the closest film."""
     title = (film.get("title") or "").strip()
     year = str(film.get("year") or "").strip()
     tmdb_id = film.get("tmdb_id")
-    key = f"id:{tmdb_id}" if tmdb_id else f"t:{title.lower()}|{year}"
+    if tmdb_id:
+        return {"key": film.get("key"), "film": _facts(film.get("media") or "movie", tmdb_id)}
+    key = f"t2:{title.lower()}|{year}"                  # t2: matched as below, not by the first result
     hit, value = _cached(key)
     if hit:
         return {"key": film.get("key"), "film": value}
-    found_id = tmdb_id or search(title, year)
-    value = None
-    if found_id:
-        id_hit, value = _cached(f"id:{found_id}")
-        if not id_hit:
-            value = details(found_id)
-            _store(f"id:{found_id}", value)
+    exact, first = _search_film(title, year)
+    tv_id = None if exact else search_tv(title, year)
+    if exact or not tv_id:
+        value = _facts("movie", exact or first) if (exact or first) else None
+    else:
+        value = _facts("tv", tv_id)                     # no film has the name: a series does
     _store(key, value)
     return {"key": film.get("key"), "film": value}
 

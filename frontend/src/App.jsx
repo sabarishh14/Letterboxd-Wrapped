@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useStore } from './store.jsx';
 import { computeStats } from './lib/stats.js';
+import { isSeries } from './lib/diary.js';
 import { Busy, Footer, Toast, TopBar } from './components/Chrome.jsx';
 import Start from './components/Start.jsx';
 import StatsPage from './components/StatsPage.jsx';
@@ -18,7 +19,9 @@ const pageMotion = {
 };
 
 export default function App() {
-  const { ready, entries, films, settings, busy, setTheatre, retryUnmatched } = useStore();
+  const { ready, entries: all, films, settings, busy, setTheatre, retryUnmatched } = useStore();
+  // Series (Letterboxd lists some miniseries) are kept, but nothing counts or shows them.
+  const entries = useMemo(() => all.filter(e => !isSeries(films[e.filmKey])), [all, films]);
   const [page, setPage] = useState('stats');
   const [year, setYear] = useState(null);
   const [filter, setFilter] = useState({ year: 'all' });
@@ -29,9 +32,10 @@ export default function App() {
   const years = useMemo(() => [...new Set(entries.map(e => Number(e.date.slice(0, 4))))].sort((a, b) => b - a), [entries]);
   const shownYear = year && (year === 'all' || years.includes(Number(year))) ? year : years.length ? String(years[0]) : 'all';
   const stats = useMemo(() => computeStats(entries, films, shownYear), [entries, films, shownYear]);
-  const unmatched = useMemo(() => new Set(entries.filter(e => films[e.filmKey] === null).map(e => e.filmKey)).size, [entries, films]);
-  const hasFeedOnly = entries.length > 0 && !entries.some(e => e.source === 'export');
-  const hasData = entries.length > 0;
+  // Films with no TMDB facts: not found, or not looked up yet (the server couldn't be reached).
+  const unmatched = useMemo(() => new Set(entries.filter(e => !films[e.filmKey]).map(e => e.filmKey)).size, [entries, films]);
+  const hasFeedOnly = all.length > 0 && !all.some(e => e.source === 'export');
+  const hasData = all.length > 0;
 
   if (!ready) {
     return (
@@ -58,8 +62,8 @@ export default function App() {
           ) : (
             <motion.div key="stats" {...pageMotion}>
               <StatsPage stats={stats} year={shownYear} years={years} setYear={setYear} onPlay={() => setPlaying(true)}
-                onOpen={setOpenFilm} onFilter={showFilms} unmatched={unmatched} onRetry={retryUnmatched} hasFeedOnly={hasFeedOnly}
-                syncing={busy?.quiet} />
+                onOpen={setOpenFilm} onFilter={showFilms} unmatched={busy ? 0 : unmatched} onRetry={retryUnmatched} hasFeedOnly={hasFeedOnly}
+                syncing={busy?.quiet ? busy : null} />
             </motion.div>
           )}
         </AnimatePresence>

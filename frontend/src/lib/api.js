@@ -13,9 +13,11 @@ async function call(path, options = {}) {
     throw new Error('Can\'t reach the server. Check your connection and try again.');
   }
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || `The server answered ${res.status}. Try again in a moment.`);
+  if (!res.ok) throw Object.assign(new Error(body.error || `The server answered ${res.status}. Try again in a moment.`), { status: res.status });
   return body;
 }
+
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 /** Wakes the Space (a free one sleeps) so the first real call is quick. */
 export const ping = () => call('/v1/health').catch(() => null);
@@ -35,7 +37,16 @@ export async function matchFilms(films, onBatch) {
   const found = {};
   for (let i = 0; i < films.length; i += BATCH) {
     const batch = films.slice(i, i + BATCH);
-    const { films: answers } = await call('/v1/match', { method: 'POST', body: JSON.stringify({ films: batch }) });
+    const ask = () => call('/v1/match', { method: 'POST', body: JSON.stringify({ films: batch }) });
+    let answers;
+    try {
+      ({ films: answers } = await ask());
+    } catch (e) {
+      // Unreachable, or a 5xx while the Space wakes up: once more after a pause. A 4xx won't change.
+      if (e.status && e.status < 500) throw e;
+      await wait(4000);
+      ({ films: answers } = await ask());
+    }
     const part = {};
     for (const a of answers) part[a.key] = a.film ?? null;
     Object.assign(found, part);

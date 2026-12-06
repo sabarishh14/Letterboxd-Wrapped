@@ -53,6 +53,15 @@ FEED = b"""<?xml version="1.0" encoding="utf-8"?>
     <description><![CDATA[<p><img src="x.jpg"/></p> <p>Watched on Thursday December 4, 2026.</p>]]></description>
   </item>
   <item>
+    <title>Adolescence, 2025</title>
+    <link>https://letterboxd.com/someone/film/adolescence-2025/</link>
+    <pubDate>Thu, 4 Dec 2026 10:00:00 +1300</pubDate>
+    <letterboxd:watchedDate>2026-12-03</letterboxd:watchedDate>
+    <letterboxd:filmTitle>Adolescence</letterboxd:filmTitle>
+    <letterboxd:filmYear>2025</letterboxd:filmYear>
+    <tmdb:tvId>249042</tmdb:tvId>
+  </item>
+  <item>
     <title>Favourite films (a list)</title>
     <link>https://letterboxd.com/someone/list/faves/</link>
     <pubDate>Thu, 4 Dec 2026 10:00:00 +1300</pubDate>
@@ -65,8 +74,9 @@ FEED = b"""<?xml version="1.0" encoding="utf-8"?>
 class FeedTest(unittest.TestCase):
     def test_diary_entries_are_read_and_lists_skipped(self):
         entries = letterboxd.parse_feed(FEED)
-        self.assertEqual([e["title"] for e in entries], ["Perfect Days", "Heat"])
-        first, second = entries
+        self.assertEqual([e["title"] for e in entries], ["Perfect Days", "Heat", "Adolescence"])
+        first, second, series = entries
+        self.assertEqual((first["tmdb_tv"], series["tmdb_id"], series["tmdb_tv"]), (None, None, 249042))
         self.assertEqual((first["date"], first["rating"], first["liked"], first["rewatch"], first["tmdb_id"]),
                          ("2026-12-05", 4.5, True, False, 976893))
         self.assertEqual(first["review"], "It's about the light.\nAnd trees.")
@@ -79,7 +89,18 @@ class FeedTest(unittest.TestCase):
             get.assert_not_called()
 
 
+SERIES = {249042: {"id": 249042, "name": "Adolescence", "poster_path": "/ad.jpg", "first_air_date": "2025-03-13",
+                   "original_language": "en", "genres": [{"name": "Drama"}]},
+          213375: {"id": 213375, "name": "VisionQuest", "first_air_date": "2026-10-01", "original_language": "en"}}
+
+
 def fake_tmdb(path, **params):
+    if path == "/search/tv":
+        hits = [s for s in SERIES.values() if s["name"].lower() == params["query"].lower()
+                and s["first_air_date"][:4] == params.get("first_air_date_year", s["first_air_date"][:4])]
+        return {"results": [{"id": s["id"], "name": s["name"], "first_air_date": s["first_air_date"]} for s in hits]}
+    if path.startswith("/tv/"):
+        return SERIES.get(int(path.split("/")[-1]))
     if path == "/search/movie":
         known = {"heat": 949, "perfect days": 976893}
         found = known.get(params["query"].lower())
@@ -122,6 +143,19 @@ class MatchTest(unittest.TestCase):
             self.client.post("/v1/match", json={"films": [{"key": "again", "title": "Heat", "year": "1995"}]})
             self.assertEqual(get.call_count, asked)          # from the cache
 
+    def test_series_by_id_or_by_a_name_no_film_has(self):
+        with mock.patch.object(tmdb, "_get", side_effect=fake_tmdb):
+            resp = self.client.post("/v1/match", json={"films": [
+                {"key": "ad", "title": "Adolescence", "tmdb_id": 249042, "media": "tv"},
+                {"key": "vq", "title": "VisionQuest", "year": "2026"},
+                {"key": "heat", "title": "Heat", "tmdb_id": 949, "media": "film"},
+            ]})
+        films = {f["key"]: f["film"] for f in resp.json()["films"]}
+        self.assertEqual((films["ad"]["media"], films["ad"]["title"], films["ad"]["release_year"], films["ad"]["runtime"]),
+                         ("tv", "Adolescence", 2025, None))
+        self.assertEqual((films["vq"]["media"], films["vq"]["tmdb_id"]), ("tv", 213375))
+        self.assertNotIn("media", films["heat"])                  # a film stays a film
+
     def test_bad_requests_are_refused(self):
         self.assertEqual(self.client.post("/v1/match", json={}).status_code, 400)
         self.assertEqual(self.client.post("/v1/match", content=b"not json").status_code, 400)
@@ -138,6 +172,41 @@ class MatchTest(unittest.TestCase):
             self.assertEqual(self.client.post("/v1/match", json={"films": [{"title": "Heat"}]}).status_code, 429)
 
 
+class LikeliestFilmTest(unittest.TestCase):
+    """Letterboxd's year is the first showing; TMDB's search can put a short of the same name first."""
+    def setUp(self):
+        tmdb._db().execute("DELETE FROM films")
+        tmdb._db().commit()
+
+    def test_the_feature_not_the_short_of_the_same_name(self):
+        def fake(path, **params):
+            if path == "/search/movie":
+                assert params.get("year") == "2025", params              # any release that year
+                return {"results": [
+                    {"id": 1436161, "title": "Obsession", "release_date": "2025-03-28", "vote_count": 1},
+                    {"id": 1724944, "title": "The Obsession", "release_date": "2025-01-03", "vote_count": 0},
+                    {"id": 1339713, "title": "Obsession", "release_date": "2026-05-13", "vote_count": 6894}]}
+            return {"id": int(path.split("/")[-1]), "title": "Obsession", "credits": {"crew": []}}
+        with mock.patch.object(tmdb, "_get", side_effect=fake):
+            self.assertEqual(tmdb.search("Obsession", "2025"), 1339713)
+
+    def test_a_year_off_when_that_year_has_no_such_film(self):
+        def fake(path, **params):
+            if "year" in params:
+                return {"results": [{"id": 5, "title": "Something Else", "release_date": "2024-01-01"}]}
+            return {"results": [{"id": 7, "title": "Long Day", "release_date": "2019-01-01", "vote_count": 900},
+                                {"id": 8, "title": "Long Day", "release_date": "2025-02-01", "vote_count": 40}]}
+        with mock.patch.object(tmdb, "_get", side_effect=fake):
+            self.assertEqual(tmdb.search("Long Day", "2024"), 8)
+
+    def test_other_scripts_and_punctuation(self):
+        results = [{"id": 1, "title": "Leo", "original_title": "லியோ", "release_date": "2023-10-19", "vote_count": 300},
+                   {"id": 2, "title": "Mission: Impossible – Dead Reckoning", "release_date": "2023-07-08", "vote_count": 4000}]
+        self.assertEqual(tmdb._likeliest(results, "லியோ"), 1)
+        self.assertEqual(tmdb._likeliest(results, "Mission Impossible - Dead Reckoning"), 2)
+        self.assertIsNone(tmdb._likeliest(results, ""))
+
+
 class SearchTest(unittest.TestCase):
     def setUp(self):
         self.client = client()
@@ -145,6 +214,8 @@ class SearchTest(unittest.TestCase):
 
     def test_films_for_a_name_to_pick_from(self):
         def fake(path, **params):
+            if path == "/search/tv":
+                return {"results": [{"id": 9, "name": "Leo", "first_air_date": "2023-01-01"}]}
             assert path == "/search/movie"
             if params.get("primary_release_year") == "2023":
                 return {"results": [{"id": 1, "title": "Leo", "release_date": "2023-11-21", "original_language": "en"}]}
@@ -153,7 +224,8 @@ class SearchTest(unittest.TestCase):
         with mock.patch.object(tmdb, "_get", side_effect=fake):
             resp = self.client.get("/v1/search", params={"q": "Leo", "year": "2023"})
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual([(r["tmdb_id"], r["year"], r["language"]) for r in resp.json()["results"]], [(1, 2023, "en"), (2, 2023, "ta")])
+        self.assertEqual([(r["tmdb_id"], r["media"], r["year"], r["language"]) for r in resp.json()["results"]],
+                         [(1, "movie", 2023, "en"), (2, "movie", 2023, "ta"), (9, "tv", 2023, None)])
 
     def test_a_name_is_needed(self):
         self.assertEqual(self.client.get("/v1/search", params={"q": "  "}).status_code, 400)
@@ -170,7 +242,7 @@ class RssRouteTest(unittest.TestCase):
         with mock.patch("wrapped.letterboxd.requests.get", return_value=Resp()):
             resp = self.client.get("/v1/rss/someone")
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(len(resp.json()["entries"]), 2)
+        self.assertEqual(len(resp.json()["entries"]), 3)
 
     def test_an_unknown_member_is_a_404(self):
         class Resp:

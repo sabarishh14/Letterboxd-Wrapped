@@ -64,6 +64,7 @@ def parse_feed(xml_bytes):
                 continue
         rating = _text(item, "letterboxd:memberRating")
         tmdb_id = _text(item, "tmdb:movieId")
+        tmdb_tv = _text(item, "tmdb:tvId")             # Letterboxd lists some miniseries too
         entries.append({
             "title": title,
             "year": _text(item, "letterboxd:filmYear"),
@@ -73,6 +74,7 @@ def parse_feed(xml_bytes):
             "liked": _text(item, "letterboxd:memberLike") == "Yes",
             "review": review_from_rss(_text(item, "description")) or None,
             "tmdb_id": int(tmdb_id) if tmdb_id.isdigit() else None,
+            "tmdb_tv": int(tmdb_tv) if tmdb_tv.isdigit() else None,
             "link": _text(item, "link") or None,
         })
     return entries

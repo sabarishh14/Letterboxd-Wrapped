@@ -1124,24 +1124,6 @@
   }
 }
 
-@media (min-width: 1440px) {
-  .stats-poster-grid {
-    grid-template-columns: repeat(14, 1fr);
-  }
-}
-
-@media (min-width: 1600px) {
-  .stats-poster-grid {
-    grid-template-columns: repeat(16, 1fr);
-  }
-}
-
-@media (min-width: 1800px) {
-  .stats-poster-grid {
-    grid-template-columns: repeat(18, 1fr);
-  }
-}
-
 @media (max-width: 480px) {
   .stats-poster-grid {
     grid-template-columns: repeat(3, 1fr);

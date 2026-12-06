@@ -1,18 +1,67 @@
 import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, AtSign, Download, FileArchive, Rss, Upload } from 'lucide-react';
+import { ArrowRight, AtSign, Check, Copy, Download, FileArchive, Rss, Upload } from 'lucide-react';
 import { useStore } from '../store.jsx';
 
-/** Letterboxd's export: the ZIP downloads straight away (after signing in, if asked). */
+/**
+ * Letterboxd's export: the ZIP downloads straight away. Signed out, the same page asks you to
+ * sign in, then reloads and downloads.
+ */
 export const EXPORT_URL = 'https://letterboxd.com/data/export/';
 const ACCEPT = '.zip,.csv,application/zip,text/csv';
 
-/** A link that downloads it. */
-export function ExportLink({ children = 'Download your export from Letterboxd' }) {
+/**
+ * On a phone, tapping a letterboxd.com link opens the Letterboxd app, which can't export: it
+ * hands the link back to the browser, which hands it to the app, round and round. An address
+ * typed or pasted into the browser never opens an app, so phones get the address to copy.
+ */
+export const onPhone = typeof navigator !== 'undefined'
+  && (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent)));
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const box = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+    box.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(box);
+    box.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { /* nothing more to try */ }
+    box.remove();
+    return ok;
+  }
+}
+
+/** Getting the export: a link that downloads it, or on a phone its address to copy into the browser. */
+export function ExportLink({ children = 'Download your export from Letterboxd', button = false }) {
+  const [copied, setCopied] = useState(false);
+  if (!onPhone) {
+    return (
+      <a className={button ? 'btn btn-ghost btn-sm' : 'export-link'} href={EXPORT_URL} target="_blank" rel="noopener noreferrer">
+        <Download size={button ? 14 : 13} /> {children}
+      </a>
+    );
+  }
+  const copy = async () => {
+    if (await copyText(EXPORT_URL)) { setCopied(true); setTimeout(() => setCopied(false), 5000); }
+  };
+  if (button) {
+    return (
+      <button className="btn btn-ghost btn-sm" onClick={copy}>
+        {copied ? <><Check size={14} /> Copied. Paste in your browser</> : <><Copy size={14} /> Copy export link</>}
+      </button>
+    );
+  }
   return (
-    <a className="export-link" href={EXPORT_URL} target="_blank" rel="noopener noreferrer">
-      <Download size={13} /> {children}
-    </a>
+    <span className="export-copy">
+      In your browser, not the Letterboxd app, open
+      <span className="export-address">
+        <b>letterboxd.com/data/export</b>
+        <button className="copy-btn" onClick={copy}>{copied ? <><Check size={13} /> Copied</> : <><Copy size={13} /> Copy</>}</button>
+      </span>
+    </span>
   );
 }
 
@@ -47,8 +96,8 @@ export function ImportDrop({ compact = false }) {
     >
       <input ref={picker} type="file" accept={ACCEPT} hidden onChange={e => { take(e.target.files?.[0]); e.target.value = ''; }} />
       <span className="drop-icon"><Upload size={22} /></span>
-      <b>Drop your export here</b>
-      <span className="muted small">the ZIP, or diary.csv · or click to choose</span>
+      <b>{onPhone ? 'Choose your export' : 'Drop your export here'}</b>
+      <span className="muted small">{onPhone ? 'the ZIP, or diary.csv' : 'the ZIP, or diary.csv · or click to choose'}</span>
     </div>
   );
 }
@@ -103,7 +152,7 @@ export default function Start() {
           </div>
           <div className="steps">
             <span>1. <ExportLink /></span>
-            <span>2. Drop the ZIP it downloads here</span>
+            <span>2. {onPhone ? 'Choose the ZIP it downloads, below' : 'Drop the ZIP it downloads here'}</span>
           </div>
           <ImportDrop />
         </motion.div>

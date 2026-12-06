@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { parseCsv } from './csv.js';
 import { readExport, isTheatreTag, ExportError } from './letterboxdExport.js';
-import { mergeWatches, filmKeyOf, unmatchedFilms, isTheatre } from './diary.js';
+import { mergeWatches, filmKeyOf, unmatchedFilms, isTheatre, titleMatched, isSeries } from './diary.js';
 import { computeStats } from './stats.js';
 import { chartWeek, isoWeek, parseDay, weekLabel } from './format.js';
 
@@ -96,6 +96,29 @@ test('merge: the same watch never twice; each source fills in what was missing',
   assert.equal(r.entries.at(-1).title, 'Perfect Days');     // oldest first
   assert.deepEqual(unmatchedFilms(r.entries, { [filmKeyOf('Heat', '1995')]: { runtime: 170 } }).map(f => f.title).sort(),
                    ['Crouching Tiger, Hidden Dragon', 'Paterson', 'Perfect Days']);
+});
+
+test('series: the feed says so; looked up as one, and left alone once picked by hand', () => {
+  const ad = filmKeyOf('Adolescence', '2025');
+  const ob = filmKeyOf('Obsession', '2025');
+  const { entries } = mergeWatches([], [
+    { title: 'Adolescence', year: '2025', date: '2026-11-23' },                       // the export: no ids
+    { title: 'Obsession', year: '2025', date: '2026-06-01' },
+    { title: 'Heat', year: '1995', date: '2026-01-01', tmdb_id: 949 },
+  ], 'export');
+  const { entries: synced } = mergeWatches(entries, [{ title: 'Adolescence', year: '2025', date: '2026-11-23', tmdb_tv: 249042 }], 'rss');
+  assert.equal(synced.find(e => e.filmKey === ad).tmdbTv, 249042);
+  // Matched by title to a film, but the feed says it's a series: asked again, as a series.
+  const films = { [ad]: { tmdb_id: 1478143, title: 'The Real Adolescence' }, [ob]: { tmdb_id: 1436161 }, [filmKeyOf('Heat', '1995')]: { tmdb_id: 949 } };
+  assert.deepEqual(unmatchedFilms(synced, films), [{ key: ad, title: 'Adolescence', year: '2025', tmdb_id: 249042, media: 'tv' }]);
+  assert.deepEqual(unmatchedFilms(synced, { ...films, [ad]: { tmdb_id: 249042, media: 'tv' } }), []);
+  assert.deepEqual(unmatchedFilms(synced, { ...films, [ad]: { tmdb_id: 7, manual: true } }), []);   // a hand pick stands
+  // Matched by title alone: checked again when matching improves (not Heat: the feed gave its id).
+  assert.deepEqual(titleMatched(entries, films).map(f => f.title).sort(), ['Adolescence', 'Obsession']);
+  assert.deepEqual(titleMatched(synced, films).map(f => f.title), ['Obsession']);
+  assert.deepEqual(titleMatched(entries, { ...films, [ob]: { tmdb_id: 1, manual: true } }).map(f => f.title), ['Adolescence']);
+  assert.equal(isSeries({ media: 'tv' }), true);
+  assert.equal(isSeries({ tmdb_id: 949 }) || isSeries(null) || isSeries(undefined), false);
 });
 
 test('weeks: ISO weeks, folded like the chart', () => {

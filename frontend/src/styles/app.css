@@ -20,10 +20,12 @@
 .icon-btn { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; color: var(--text3); border: 1px solid var(--border); background: var(--card); transition: color 0.2s, border-color 0.2s, transform 0.15s; }
 .icon-btn:hover { color: var(--text); border-color: var(--border2); }
 .icon-btn:active { transform: scale(0.94); }
-.sync-chip { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.75rem 0.3rem 0.35rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); font-size: 0.82rem; color: var(--text3); max-width: 240px; transition: border-color 0.2s; }
+.sync-chip { display: flex; align-items: center; gap: 0.55rem; flex: 0 0 auto; height: 40px; padding: 0 0.9rem 0 0.35rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); font-size: 0.84rem; color: var(--text3); white-space: nowrap; transition: border-color 0.2s; }
 .sync-chip:hover { border-color: var(--border2); color: var(--text); }
 .avatar { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 0.75rem; color: var(--on-accent); background: linear-gradient(135deg, var(--accent), var(--accent3)); flex: 0 0 auto; }
-.sync-chip .who { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sync-chip .avatar { width: 30px; height: 30px; font-size: 0.8rem; }
+.sync-chip .who { color: var(--text); font-weight: 600; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.sync-chip .when { white-space: nowrap; }
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -68,6 +70,20 @@
 .export-link:hover { text-decoration: underline; }
 .export-link svg { vertical-align: -2px; }
 .feed-only b { color: var(--text); }
+.export-address { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.5rem; margin-top: 0.45rem; padding: 0.3rem 0.3rem 0.3rem 0.75rem; border-radius: 10px; border: 1px solid var(--border); background: var(--card); }
+.export-address b { white-space: nowrap; font-size: clamp(0.76rem, 3.6vw, 0.88rem); }
+.copy-btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.65rem; border-radius: 8px; border: 1px solid var(--border2); background: var(--bg2); color: var(--accent-text); font-weight: 700; font-size: 0.8rem; }
+.copy-btn:active { transform: scale(0.96); }
+.series-badge { position: absolute; left: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.45rem; border-radius: 999px; font-size: 0.68rem; font-weight: 700; color: #fff; background: rgba(0, 0, 0, 0.72); }
+.fix-result .poster { position: relative; }
+.series-confirm { display: grid; gap: 0.6rem; justify-items: start; }
+.series-confirm > svg { color: var(--accent-text); }
+.series-confirm p { color: var(--text2); font-size: 0.92rem; }
+.series-confirm b { color: var(--text); }
+.series-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+.series-list span { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.3rem 0.2rem 0.6rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg2); font-size: 0.8rem; color: var(--text2); }
+.series-list button { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; color: var(--text3); }
+.series-list button:hover { color: var(--text); background: var(--card2); }
 .drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem; min-height: 150px; padding: 1.25rem; border-radius: 16px; border: 1.5px dashed var(--border2); background: var(--bg2); text-align: center; transition: border-color 0.2s, background 0.2s, transform 0.2s; cursor: pointer; }
 .drop:hover, .drop.over { border-color: rgba(var(--accent-rgb), 0.75); background: rgba(var(--accent-rgb), 0.06); }
 .drop.over { transform: scale(1.01); }

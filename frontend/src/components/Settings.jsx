@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Download, RefreshCw, Trash2, X } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { ConnectForm, ExportLink, ImportDrop } from './Start.jsx';
+import { isSeries } from '../lib/diary.js';
 
 const THEMES = [
   { id: 'dt-dark', label: 'DailyTrack', theme: 'dt', mode: 'dark', bg: '#080b12', dots: ['#6366f1', '#06b6d4', '#8b5cf6'] },
@@ -19,11 +20,12 @@ const ago = (ms) => {
 };
 
 export default function Settings({ onClose }) {
-  const { settings, updateSettings, entries, films, watched, sync, busy, forgetUsername, wipe, persistent } = useStore();
+  const { settings, updateSettings, entries, films, watched, sync, busy, forgetUsername, wipe, persistent, putBack } = useStore();
   const [confirm, setConfirm] = useState(false);
   const current = settings.theme === 'lb' ? 'lb' : settings.mode === 'light' ? 'dt-light' : 'dt-dark';
   const filmKeys = new Set(entries.map(e => e.filmKey));
   const matched = [...filmKeys].filter(k => films[k]).length;
+  const series = [...filmKeys].filter(k => isSeries(films[k]));
 
   const download = () => {
     const blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), entries, films, watched }, null, 1)], { type: 'application/json' });
@@ -78,7 +80,8 @@ export default function Settings({ onClose }) {
         <section>
           <h3>Import your export</h3>
           <ImportDrop compact />
-          <p className="muted small"><ExportLink>Download a fresh export</ExportLink> and drop it here. Importing again only adds what's new, and fills in tags and reviews.</p>
+          <p className="small"><ExportLink>Download a fresh export</ExportLink></p>
+          <p className="muted small">Importing again only adds what's new, and fills in tags and reviews.</p>
         </section>
 
         <section>
@@ -86,6 +89,19 @@ export default function Settings({ onClose }) {
           <div className="kv"><span>Watches</span><b>{entries.length.toLocaleString('en-IN')}</b></div>
           <div className="kv"><span>Films found on TMDB</span><b>{matched.toLocaleString('en-IN')} of {filmKeys.size.toLocaleString('en-IN')}</b></div>
           {watched.length > 0 && <div className="kv"><span>Marked watched, never logged</span><b>{watched.length.toLocaleString('en-IN')}</b></div>}
+          {series.length > 0 && (
+            <div>
+              <div className="kv"><span>Series, left out of the stats</span><b>{series.length}</b></div>
+              <div className="series-list">
+                {series.map(k => (
+                  <span key={k}>
+                    {films[k].title}
+                    {films[k].manual && <button onClick={() => putBack(k)} disabled={!!busy} title="Not a series? Count it again" aria-label={`Count ${films[k].title} again`}><X size={12} /></button>}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           <p className="muted small">{persistent ? 'Kept in this browser only. Clearing your browser data clears it too.' : 'This browser won\'t let the site keep data, so it\'s gone when you close the tab.'}</p>
           <div className="row">
             <button className="btn btn-ghost btn-sm" onClick={download} disabled={!entries.length}><Download size={14} /> Download my data</button>
