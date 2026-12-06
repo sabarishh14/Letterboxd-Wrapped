@@ -64,6 +64,10 @@
 .start-card .tag-line { font-size: 0.85rem; color: var(--text2); }
 .steps { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.9rem 1rem; border-radius: 14px; background: var(--bg2); border: 1px solid var(--border); font-size: 0.9rem; color: var(--text3); }
 .steps b { color: var(--text); }
+.export-link { color: var(--accent-text); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.export-link:hover { text-decoration: underline; }
+.export-link svg { vertical-align: -2px; }
+.feed-only b { color: var(--text); }
 .drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem; min-height: 150px; padding: 1.25rem; border-radius: 16px; border: 1.5px dashed var(--border2); background: var(--bg2); text-align: center; transition: border-color 0.2s, background 0.2s, transform 0.2s; cursor: pointer; }
 .drop:hover, .drop.over { border-color: rgba(var(--accent-rgb), 0.75); background: rgba(var(--accent-rgb), 0.06); }
 .drop.over { transform: scale(1.01); }

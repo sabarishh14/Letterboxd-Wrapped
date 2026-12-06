@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Play, RefreshCw, Tag } from 'lucide-react';
+import { ExternalLink, Play, RefreshCw, Tag } from 'lucide-react';
 import { BarChart, DayChart, RatingChart, TheatreYears, WeekChart, monthItems } from './Charts.jsx';
 import { CountUp, Poster, Reveal, Stars } from './ui.jsx';
+import { EXPORT_URL, ImportButton } from './Start.jsx';
 import { MONTHS_LONG, peakIndex, poster, releaseLabel } from '../lib/format.js';
 
 // DailyTrack's movie stats sections, in the same order, for one year or all time.
@@ -81,14 +82,14 @@ function Theatre({ d, onOpen }) {
   );
 }
 
-function TheatreHint({ hasFeedOnly }) {
+function TheatreHint() {
   return (
     <Reveal>
       <div className="stats-theatre-hint">
         <span style={{ fontSize: '1.4rem' }} aria-hidden="true">🍿</span>
         <span>
           <b>Track your theatre trips.</b> Tag a watch <b>theatre</b> or <b>cinema</b> on Letterboxd and import your export,
-          or mark it 🍿 here on any film.{hasFeedOnly && ' Tags only come with the export: Letterboxd\'s feed doesn\'t carry them.'}
+          or mark it 🍿 here on any film.
         </span>
       </div>
     </Reveal>
@@ -134,6 +135,18 @@ export default function StatsPage({ stats: d, year, years, setYear, onPlay, onOp
         <div className="empty">Nothing logged {year === 'all' ? 'yet' : `in ${year}`}.</div>
       ) : (
         <>
+          {hasFeedOnly && (
+            <Reveal className="stats-section">
+              <div className="unmatched feed-only">
+                <span>Your feed only brings your latest ~50 watches, without tags. <b>Import your export</b> for your whole history.</span>
+                <div className="row">
+                  <a className="btn btn-ghost btn-sm" href={EXPORT_URL} target="_blank" rel="noopener noreferrer">Get your export <ExternalLink size={14} /></a>
+                  <ImportButton />
+                </div>
+              </div>
+            </Reveal>
+          )}
+
           {unmatched > 0 && (
             <Reveal className="stats-section">
               <div className="unmatched">
@@ -176,7 +189,7 @@ export default function StatsPage({ stats: d, year, years, setYear, onPlay, onOp
           )}
 
           {/* ─── THEATRE ─── */}
-          {d.theatre_stats.total_visits > 0 ? <Reveal><Theatre d={d} onOpen={onOpen} /></Reveal> : <TheatreHint hasFeedOnly={hasFeedOnly} />}
+          {d.theatre_stats.total_visits > 0 ? <Reveal><Theatre d={d} onOpen={onOpen} /></Reveal> : <TheatreHint />}
           {year === 'all' && d.theatre_stats.total_visits > 0 && new Set(d.theatre_stats.movies.map(m => m.year)).size > 1 && (
             <Reveal><TheatreYears visits={d.theatre_stats.movies} /></Reveal>
           )}

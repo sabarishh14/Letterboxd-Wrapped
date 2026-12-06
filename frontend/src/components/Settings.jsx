@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Download, RefreshCw, Trash2, X } from 'lucide-react';
 import { useStore } from '../store.jsx';
-import { ConnectForm, ImportDrop } from './Start.jsx';
+import { ConnectForm, ExportLink, ImportDrop } from './Start.jsx';
 
 const THEMES = [
   { id: 'dt-dark', label: 'DailyTrack', theme: 'dt', mode: 'dark', bg: '#080b12', dots: ['#6366f1', '#06b6d4', '#8b5cf6'] },
@@ -78,7 +78,7 @@ export default function Settings({ onClose }) {
         <section>
           <h3>Import your export</h3>
           <ImportDrop compact />
-          <p className="muted small">Importing again only adds what's new, and fills in tags and reviews.</p>
+          <p className="muted small">Get it from <ExportLink />. Importing again only adds what's new, and fills in tags and reviews.</p>
         </section>
 
         <section>

@@ -3,6 +3,31 @@ import { motion } from 'framer-motion';
 import { ArrowRight, AtSign, ExternalLink, FileArchive, Rss, Upload } from 'lucide-react';
 import { useStore } from '../store.jsx';
 
+/** Letterboxd's page where the export is made (you sign in there). */
+export const EXPORT_URL = 'https://letterboxd.com/settings/data/';
+const ACCEPT = '.zip,.csv,application/zip,text/csv';
+
+/** A link to that page. */
+export function ExportLink({ children = 'Settings → Data → Export your data' }) {
+  return (
+    <a className="export-link" href={EXPORT_URL} target="_blank" rel="noopener noreferrer">
+      {children} <ExternalLink size={13} />
+    </a>
+  );
+}
+
+/** A button that picks the export from disk. */
+export function ImportButton({ label = 'Import' }) {
+  const { importFile, busy } = useStore();
+  const picker = useRef(null);
+  return (
+    <>
+      <input ref={picker} type="file" accept={ACCEPT} hidden onChange={e => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ''; }} />
+      <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => picker.current?.click()}><Upload size={14} /> {label}</button>
+    </>
+  );
+}
+
 /** Drop or pick the Letterboxd export (its ZIP, or diary.csv). */
 export function ImportDrop({ compact = false }) {
   const { importFile, busy } = useStore();
@@ -20,7 +45,7 @@ export function ImportDrop({ compact = false }) {
       onDragLeave={() => setOver(false)}
       onDrop={e => { e.preventDefault(); setOver(false); take(e.dataTransfer.files?.[0]); }}
     >
-      <input ref={picker} type="file" accept=".zip,.csv,application/zip,text/csv" hidden onChange={e => { take(e.target.files?.[0]); e.target.value = ''; }} />
+      <input ref={picker} type="file" accept={ACCEPT} hidden onChange={e => { take(e.target.files?.[0]); e.target.value = ''; }} />
       <span className="drop-icon"><Upload size={22} /></span>
       <b>Drop your export here</b>
       <span className="muted small">the ZIP, or diary.csv · or click to choose</span>
@@ -77,11 +102,10 @@ export default function Start() {
             <div><h2>Import your history</h2><div className="tag-line">Everything you've ever logged, tags included</div></div>
           </div>
           <div className="steps">
-            <span>1. On Letterboxd: <b>Settings → Data → Export your data</b></span>
+            <span>1. On Letterboxd: <ExportLink /></span>
             <span>2. Drop the ZIP it downloads here</span>
           </div>
           <ImportDrop />
-          <a className="small" href="https://letterboxd.com/settings/data/" target="_blank" rel="noopener noreferrer">Open Letterboxd's export page <ExternalLink size={12} style={{ verticalAlign: '-1px' }} /></a>
         </motion.div>
 
         <motion.div className="start-card" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
