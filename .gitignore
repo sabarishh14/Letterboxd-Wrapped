@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+
+# The TMDB cache (film facts only), made when the backend runs
+*.db
+
+# Local Python environment (Python 3.10, like the Space)
+.venv/
+
+# Your real settings (TMDB key). Never commit these; .env.example lists what goes in them.
+.env
+.env.*
+!.env.example
+
+# The website: dependencies and builds
+node_modules/
+frontend/dist/
+.DS_Store

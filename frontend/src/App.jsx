@@ -1,0 +1,80 @@
+import { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useStore } from './store.jsx';
+import { computeStats } from './lib/stats.js';
+import { Busy, Footer, Toast, TopBar } from './components/Chrome.jsx';
+import Start from './components/Start.jsx';
+import StatsPage from './components/StatsPage.jsx';
+import FilmsPage from './components/FilmsPage.jsx';
+import FilmModal from './components/FilmModal.jsx';
+import Settings from './components/Settings.jsx';
+import Wrapped from './components/Wrapped.jsx';
+import { Logo } from './components/ui.jsx';
+
+const pageMotion = {
+  initial: { opacity: 0, y: 18 },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } },
+  exit: { opacity: 0, y: -12, transition: { duration: 0.2 } },
+};
+
+export default function App() {
+  const { ready, entries, films, settings, busy, setTheatre, retryUnmatched } = useStore();
+  const [page, setPage] = useState('stats');
+  const [year, setYear] = useState(null);
+  const [filter, setFilter] = useState({ year: 'all' });
+  const [openFilm, setOpenFilm] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [playing, setPlaying] = useState(false);
+
+  const years = useMemo(() => [...new Set(entries.map(e => Number(e.date.slice(0, 4))))].sort((a, b) => b - a), [entries]);
+  const shownYear = year && (year === 'all' || years.includes(Number(year))) ? year : years.length ? String(years[0]) : 'all';
+  const stats = useMemo(() => computeStats(entries, films, shownYear), [entries, films, shownYear]);
+  const unmatched = useMemo(() => new Set(entries.filter(e => films[e.filmKey] === null).map(e => e.filmKey)).size, [entries, films]);
+  const hasFeedOnly = entries.length > 0 && !entries.some(e => e.source === 'export');
+  const hasData = entries.length > 0;
+
+  if (!ready) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+        <motion.div animate={{ scale: [1, 1.08, 1], rotate: [0, -4, 0] }} transition={{ duration: 1.4, repeat: Infinity }}><Logo size={64} /></motion.div>
+      </div>
+    );
+  }
+
+  const showFilms = (f) => { setFilter(f); setPage('films'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+  return (
+    <>
+      <div className="backdrop" aria-hidden="true"><span /><span /><span /></div>
+      <TopBar page={page} setPage={setPage} hasData={hasData} onSettings={() => setSettingsOpen(true)} />
+      <main className="page">
+        <AnimatePresence mode="wait">
+          {!hasData ? (
+            <motion.div key="start" {...pageMotion}><Start /></motion.div>
+          ) : page === 'films' ? (
+            <motion.div key="films" {...pageMotion}>
+              <FilmsPage entries={entries} films={films} filter={filter} setFilter={setFilter} onOpen={setOpenFilm} />
+            </motion.div>
+          ) : (
+            <motion.div key="stats" {...pageMotion}>
+              <StatsPage stats={stats} year={shownYear} years={years} setYear={setYear} onPlay={() => setPlaying(true)}
+                onOpen={setOpenFilm} onFilter={showFilms} unmatched={unmatched} onRetry={retryUnmatched} hasFeedOnly={hasFeedOnly}
+                syncing={busy?.quiet} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+      <Footer />
+
+      <AnimatePresence>
+        {openFilm && <FilmModal key="film" filmKey={openFilm} entries={entries} films={films} onClose={() => setOpenFilm(null)} onTheatre={setTheatre} />}
+      </AnimatePresence>
+      <AnimatePresence>{settingsOpen && <Settings key="settings" onClose={() => setSettingsOpen(false)} />}</AnimatePresence>
+      <AnimatePresence>
+        {playing && <Wrapped key="wrapped" stats={stats} year={shownYear} theme={settings.theme} onClose={() => setPlaying(false)} />}
+      </AnimatePresence>
+      <Busy />
+      <Toast />
+    </>
+  );
+}

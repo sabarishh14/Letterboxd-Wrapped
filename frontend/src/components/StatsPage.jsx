@@ -1,0 +1,272 @@
+import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Play, RefreshCw, Tag } from 'lucide-react';
+import { BarChart, DayChart, RatingChart, TheatreYears, WeekChart, monthItems } from './Charts.jsx';
+import { CountUp, Poster, Reveal, Stars } from './ui.jsx';
+import { MONTHS_LONG, peakIndex, poster, releaseLabel } from '../lib/format.js';
+
+// DailyTrack's movie stats sections, in the same order, for one year or all time.
+
+const INITIAL = 12;
+
+function ShowMore({ expanded, remaining, onToggle }) {
+  return <button className="stats-show-more-btn" onClick={onToggle}>{expanded ? '− Show Less' : `+ Show ${remaining} More`}</button>;
+}
+
+function PosterGrid({ items, onOpen, badge, rating = true, theatre = false }) {
+  const [all, setAll] = useState(false);
+  useEffect(() => setAll(false), [items]);
+  const shown = all ? items : items.slice(0, INITIAL);
+  return (
+    <>
+      <div className={`stats-poster-grid ${theatre ? 'stats-theatre-grid' : ''}`}>
+        {shown.map((m, i) => (
+          <motion.div
+            key={m.movie_id + (m.log_id || '')}
+            className="stats-poster-item"
+            onClick={() => onOpen(m.movie_id)}
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: Math.min(i, 12) * 0.035, duration: 0.35 }}
+            whileHover={{ y: -4 }}
+          >
+            <div className="stats-poster-img-wrap">
+              <Poster path={m.poster_path} name={m.name} />
+              {badge && badge(m) > 1 && <span className="count-badge">{badge(m)}</span>}
+              <span className="stats-poster-hover-name">{m.name}</span>
+            </div>
+            {rating && <div className="stats-poster-rating"><Stars rating={m.rating} className="star-filled" /></div>}
+          </motion.div>
+        ))}
+      </div>
+      {items.length > INITIAL && <ShowMore expanded={all} remaining={items.length - INITIAL} onToggle={() => setAll(v => !v)} />}
+    </>
+  );
+}
+
+function Theatre({ d, onOpen }) {
+  const [tag, setTag] = useState('all');
+  const [allTags, setAllTags] = useState(false);
+  const grouped = useMemo(() => {
+    const map = {};
+    d.theatre_stats.movies.filter(m => tag === 'all' || m.tags.includes(tag)).forEach(m => {
+      map[m.movie_id] ||= { ...m, visits: 0 };
+      map[m.movie_id].visits += 1;
+    });
+    return Object.values(map);
+  }, [d, tag]);
+  const tags = Object.entries(d.theatre_stats.supplementary_tags).sort((a, b) => b[1] - a[1]);
+  return (
+    <>
+      <div className="stats-section-header" style={{ marginBottom: '0.75rem' }}>
+        <span className="stats-section-title">🍿 Theatre Experiences <span style={{ opacity: 0.6, fontSize: '0.85rem' }}>({d.theatre_stats.total_visits})</span></span>
+        <span className="stats-section-hint"><Tag size={12} style={{ verticalAlign: '-1px' }} /> From your Letterboxd tags</span>
+      </div>
+      {tags.length > 0 && (
+        <div className="stats-theatre-filters">
+          <button className={`stats-theatre-pill ${tag === 'all' ? 'active' : ''}`} onClick={() => setTag('all')}>ALL <span>{d.theatre_stats.total_visits}</span></button>
+          {tags.slice(0, allTags ? undefined : 6).map(([t, n]) => (
+            <button key={t} className={`stats-theatre-pill ${tag === t ? 'active' : ''}`} onClick={() => setTag(t)}>{t.toUpperCase()} <span>{n}</span></button>
+          ))}
+          {tags.length > 6 && (
+            <button className="stats-theatre-pill" onClick={() => setAllTags(v => !v)} style={{ background: 'transparent', border: '1px dashed rgba(var(--accent-rgb), 0.4)' }}>
+              {allTags ? '- Show Less' : '+ Show More'}
+            </button>
+          )}
+        </div>
+      )}
+      <PosterGrid items={grouped} onOpen={onOpen} badge={m => m.visits} theatre />
+    </>
+  );
+}
+
+function TheatreHint({ hasFeedOnly }) {
+  return (
+    <Reveal>
+      <div className="stats-theatre-hint">
+        <span style={{ fontSize: '1.4rem' }} aria-hidden="true">🍿</span>
+        <span>
+          <b>Track your theatre trips.</b> Tag a watch <b>theatre</b> or <b>cinema</b> on Letterboxd and import your export,
+          or mark it 🍿 here on any film.{hasFeedOnly && ' Tags only come with the export: Letterboxd\'s feed doesn\'t carry them.'}
+        </span>
+      </div>
+    </Reveal>
+  );
+}
+
+export default function StatsPage({ stats: d, year, years, setYear, onPlay, onOpen, onFilter, unmatched, onRetry, hasFeedOnly, syncing }) {
+  const [hrFilter, setHrFilter] = useState('current');
+  useEffect(() => setHrFilter('current'), [year]);
+  const filterTo = (slice) => onFilter({ year, ...slice });
+  const highest = year === 'all' ? d.highest_rated : hrFilter === 'current' ? d.highest_rated_current : d.highest_rated_older;
+  const peakMonth = peakIndex(d.by_month);
+
+  return (
+    <div className="stats-container">
+      {/* ─── HERO ─── */}
+      <div className="stats-hero">
+        <AnimatePresence mode="wait">
+          <motion.div key={year} className="stats-year-display"
+            initial={{ opacity: 0, y: 30, filter: 'blur(8px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, y: -30, filter: 'blur(8px)' }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+            {year === 'all' ? '∞' : year}
+          </motion.div>
+        </AnimatePresence>
+        <div className="year-chips">
+          {[{ value: 'all', label: 'All time' }, ...years.map(y => ({ value: String(y), label: String(y) }))].map(o => (
+            <button key={o.value} className={`year-chip ${year === o.value ? 'active' : ''}`} onClick={() => setYear(o.value)}>
+              {year === o.value && <motion.span layoutId="year-pill" className="chip-pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
+              <span>{o.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="stats-subtitle">{year === 'all' ? 'Your all-time journey in film' : `Your ${year} year in film`}</div>
+        {d.films_logged > 0 && (
+          <motion.button className="btn btn-primary play-btn" onClick={onPlay} whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }}>
+            <Play size={18} fill="currentColor" /> Play your Wrapped
+          </motion.button>
+        )}
+        {syncing && <div className="stats-note" style={{ marginTop: '0.75rem' }}><RefreshCw size={13} className="spin" /> Checking Letterboxd for new watches…</div>}
+      </div>
+
+      {d.films_logged === 0 ? (
+        <div className="empty">Nothing logged {year === 'all' ? 'yet' : `in ${year}`}.</div>
+      ) : (
+        <>
+          {unmatched > 0 && (
+            <Reveal className="stats-section">
+              <div className="unmatched">
+                <span>{unmatched} {unmatched === 1 ? 'film wasn\'t' : 'films weren\'t'} found on TMDB, so {unmatched === 1 ? 'it has' : 'they have'} no poster or runtime yet.</span>
+                <button className="btn btn-ghost btn-sm" onClick={onRetry}><RefreshCw size={14} /> Try again</button>
+              </div>
+            </Reveal>
+          )}
+
+          {/* ─── SUMMARY COUNTERS ─── */}
+          <div className="stats-counters">
+            {[
+              ['Films Watched', d.films_logged, 0],
+              ['Likes', d.total_likes, 0],
+              ['Hours', d.total_hours, Number.isInteger(d.total_hours) ? 0 : 1],
+              ...(d.theatre_stats.total_visits > 0 ? [['Theatre Visits', d.theatre_stats.total_visits, 0]] : []),
+            ].map(([label, value, dec], i) => (
+              <motion.div key={label} className="stats-counter-card"
+                initial={{ opacity: 0, y: 20, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.08 * i, type: 'spring', stiffness: 260, damping: 22 }}>
+                <div className="stats-counter-value"><CountUp value={value} decimals={dec} /></div>
+                <div className="stats-counter-label">{label}</div>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* ─── HIGHEST RATED ─── */}
+          {highest.length > 0 && (
+            <Reveal>
+              <div className="stats-section-header">
+                <span className="stats-section-title">🏆 Highest Rated Films</span>
+                {year !== 'all' && (
+                  <div className="stats-section-toggles">
+                    <button className={`stats-toggle-btn ${hrFilter === 'current' ? 'active' : ''}`} onClick={() => setHrFilter('current')}>{year}</button>
+                    <button className={`stats-toggle-btn ${hrFilter === 'older' ? 'active' : ''}`} onClick={() => setHrFilter('older')}>Older</button>
+                  </div>
+                )}
+              </div>
+              <PosterGrid items={highest} onOpen={onOpen} />
+            </Reveal>
+          )}
+
+          {/* ─── THEATRE ─── */}
+          {d.theatre_stats.total_visits > 0 ? <Reveal><Theatre d={d} onOpen={onOpen} /></Reveal> : <TheatreHint hasFeedOnly={hasFeedOnly} />}
+          {year === 'all' && d.theatre_stats.total_visits > 0 && new Set(d.theatre_stats.movies.map(m => m.year)).size > 1 && (
+            <Reveal><TheatreYears visits={d.theatre_stats.movies} /></Reveal>
+          )}
+
+          {/* ─── BY WEEK ─── */}
+          <Reveal><WeekChart byWeek={d.by_week} year={year} onOpenWeek={week => filterTo({ week })} /></Reveal>
+
+          {/* ─── BY YEAR (all time) ─── */}
+          {year === 'all' && d.films_by_year.length > 0 && (
+            <Reveal>
+              <div className="stats-section-header"><span className="stats-section-title">📅 Films by Year</span></div>
+              <BarChart scroll minWidth="40px" items={d.films_by_year.map(y => ({ key: y.year, label: String(y.year), count: y.count, title: `See films watched in ${y.year}` }))}
+                        onOpen={item => onFilter({ year: String(item.key) })} />
+            </Reveal>
+          )}
+
+          {/* ─── BY LANGUAGE ─── */}
+          {d.films_by_language.length > 0 && (
+            <Reveal>
+              <div className="stats-section-header"><span className="stats-section-title">🌐 Films by Language</span></div>
+              <BarChart scroll minWidth="48px" items={d.films_by_language.map(l => ({ key: l.language, label: l.language, count: l.count, clickable: !!l.code,
+                title: l.code ? `See ${l.language} films` : 'Mixed languages' }))}
+                        onOpen={item => filterTo({ language: d.films_by_language.find(l => l.language === item.key).code })} />
+            </Reveal>
+          )}
+
+          {/* ─── BY MONTH ─── */}
+          <Reveal>
+            <div className="stats-section-header">
+              <span className="stats-section-title">📊 By Month</span>
+              {peakMonth >= 0 && <span className="stats-section-hint">Busiest: {MONTHS_LONG[peakMonth]}</span>}
+            </div>
+            <BarChart items={monthItems(d.by_month)} onOpen={item => filterTo({ month: item.month })} />
+          </Reveal>
+
+          {/* ─── AVERAGES ─── */}
+          <Reveal>
+            <div className="stats-averages">
+              <div className="stats-avg-item"><div className="stats-avg-value"><CountUp value={d.films_logged} /></div><div className="stats-avg-label">Films logged</div></div>
+              <span className="stats-avg-arrow">→</span>
+              <div className="stats-avg-item"><div className="stats-avg-value"><CountUp value={d.avg_per_month} decimals={1} /></div><div className="stats-avg-label">Average per month</div></div>
+              <span className="stats-avg-arrow">→</span>
+              <div className="stats-avg-item"><div className="stats-avg-value"><CountUp value={d.avg_per_week} decimals={1} /></div><div className="stats-avg-label">Average per week</div></div>
+            </div>
+          </Reveal>
+
+          {/* ─── THE EXTREMES ─── */}
+          {(d.extremes.longest || d.extremes.oldest) && (
+            <Reveal>
+              <div className="stats-section-header"><span className="stats-section-title">⚖️ The Extremes</span></div>
+              <div className="stats-extremes-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
+                {[
+                  { label: 'Longest Film', data: d.extremes.longest, val: d.extremes.longest && `${d.extremes.longest.runtime} mins`, icon: '⏳' },
+                  { label: 'Shortest Film', data: d.extremes.shortest, val: d.extremes.shortest && `${d.extremes.shortest.runtime} mins`, icon: '⏱️' },
+                  { label: 'Oldest Release', data: d.extremes.oldest, val: releaseLabel(d.extremes.oldest), icon: '🏛️' },
+                  { label: 'Newest Release', data: d.extremes.newest, val: releaseLabel(d.extremes.newest), icon: '✨' },
+                  { label: 'Longest Streak', data: d.longest_streak.length > 0 ? { name: d.longest_streak.start === d.longest_streak.end ? d.longest_streak.start : `${d.longest_streak.start} to ${d.longest_streak.end}` } : null,
+                    val: `${d.longest_streak.length} ${d.longest_streak.length === 1 ? 'day' : 'days'}`, icon: '🔥', noClick: true },
+                ].map((ext, i) => ext.data && (
+                  <motion.div key={ext.label} whileHover={{ y: -3 }} onClick={() => !ext.noClick && onOpen(ext.data.id)}
+                    style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: 'var(--bg2)', padding: '0.75rem', borderRadius: 12, border: '1px solid var(--border)', cursor: ext.noClick ? 'default' : 'pointer' }}>
+                    <div style={{ width: 45, flexShrink: 0, borderRadius: 4, overflow: 'hidden', aspectRatio: '2/3', position: 'relative', background: 'var(--bg3)', display: 'grid', placeItems: 'center' }}>
+                      {ext.data.poster_path ? <img src={poster(ext.data.poster_path, 'w92')} alt="" style={{ width: '100%' }} /> : <span style={{ fontSize: '1.4rem' }}>{ext.icon}</span>}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ color: 'var(--text2)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 2 }}>{ext.icon} {ext.label}</div>
+                      <div style={{ fontWeight: 700, fontSize: '0.95rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ext.data.name}</div>
+                      <div style={{ color: 'var(--accent-text)', fontSize: '0.85rem', fontWeight: 600 }}>{ext.val}</div>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </Reveal>
+          )}
+
+          {/* ─── MOST REWATCHED ─── */}
+          {d.most_rewatched.length > 0 && (
+            <Reveal>
+              <div className="stats-section-header"><span className="stats-section-title">🔁 Most Rewatched</span></div>
+              <PosterGrid items={d.most_rewatched} onOpen={onOpen} badge={m => m.watch_count} rating={false} />
+            </Reveal>
+          )}
+
+          {/* ─── BOTTOM GRID ─── */}
+          <Reveal className="stats-bottom-grid">
+            <DayChart byDay={d.by_day} onOpenDay={weekday => filterTo({ weekday })} />
+            <RatingChart distribution={d.rating_distribution} onOpenRating={rating => filterTo({ rating })} />
+          </Reveal>
+        </>
+      )}
+    </div>
+  );
+}

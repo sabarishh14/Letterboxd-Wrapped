@@ -1,0 +1,146 @@
+/* Themes. "dt" and "dt-light" are DailyTrack's own tokens (its index.css), so the
+   stats look as they do there; "lb" is Letterboxd's palette: slate, with its
+   green, blue and orange. Set on <html data-theme>. */
+
+:root,
+[data-theme="dt"] {
+  --bg: #080b12;
+  --bg2: #0d1117;
+  --bg3: #111827;
+  --card: #111827;
+  --card2: #1a2235;
+  --border: rgba(255, 255, 255, 0.07);
+  --border2: rgba(255, 255, 255, 0.12);
+  --text: #e2e8f0;
+  --text2: #64748b;
+  --text3: #94a3b8;
+  --accent: #6366f1;
+  --accent2: #06b6d4;
+  --accent3: #8b5cf6;
+  --accent-rgb: 99, 102, 241;
+  --accent2-rgb: 6, 182, 212;
+  --accent3-rgb: 139, 92, 246;
+  --accent-text: #a5b4fc;
+  --pos: #34d399;
+  --neg: #f87171;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --font-display: 'Syne', sans-serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+  --on-accent: #fff;
+  --glass: rgba(17, 24, 39, 0.72);
+  --shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+[data-theme="dt-light"] {
+  --bg: #eef2f6;
+  --bg2: #e3e8ef;
+  --bg3: #d3dce6;
+  --card: #f8fafc;
+  --card2: #eef2f6;
+  --border: rgba(0, 0, 0, 0.08);
+  --border2: rgba(0, 0, 0, 0.15);
+  --text: #1e293b;
+  --text2: #475569;
+  --text3: #64748b;
+  --accent: #6366f1;
+  --accent2: #06b6d4;
+  --accent3: #8b5cf6;
+  --accent-rgb: 99, 102, 241;
+  --accent2-rgb: 6, 182, 212;
+  --accent3-rgb: 139, 92, 246;
+  --accent-text: #4f46e5;
+  --pos: #059669;
+  --neg: #dc2626;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --font-display: 'Syne', sans-serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+  --on-accent: #fff;
+  --glass: rgba(248, 250, 252, 0.78);
+  --shadow: 0 20px 50px rgba(15, 23, 42, 0.14);
+  color-scheme: light;
+}
+
+[data-theme="lb"] {
+  --bg: #14181c;
+  --bg2: #1b2026;
+  --bg3: #242c34;
+  --card: #1c2228;
+  --card2: #2c3440;
+  --border: rgba(153, 170, 187, 0.14);
+  --border2: rgba(153, 170, 187, 0.26);
+  --text: #dde6ed;
+  --text2: #8899aa;
+  --text3: #99aabb;
+  --accent: #00e054;
+  --accent2: #40bcf4;
+  --accent3: #ff8000;
+  --accent-rgb: 0, 224, 84;
+  --accent2-rgb: 64, 188, 244;
+  --accent3-rgb: 255, 128, 0;
+  --accent-text: #00e054;
+  --pos: #00e054;
+  --neg: #ff6060;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --font-display: 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --on-accent: #0b1a10;
+  --glass: rgba(28, 34, 40, 0.8);
+  --shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-x: hidden;
+  transition: background 0.4s ease, color 0.4s ease;
+}
+
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: none; }
+a { color: var(--accent-text); text-decoration: none; }
+img { display: block; max-width: 100%; }
+::selection { background: rgba(var(--accent-rgb), 0.35); }
+
+/* The slow glow behind everything: two blobs of the theme's colours drifting. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.backdrop span {
+  position: absolute;
+  width: 55vmax;
+  height: 55vmax;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.22;
+  animation: drift 26s ease-in-out infinite alternate;
+}
+.backdrop span:nth-child(1) { background: var(--accent); top: -25vmax; left: -15vmax; }
+.backdrop span:nth-child(2) { background: var(--accent2); bottom: -30vmax; right: -20vmax; animation-delay: -9s; }
+.backdrop span:nth-child(3) { background: var(--accent3); top: 30%; left: 45%; width: 30vmax; height: 30vmax; opacity: 0.12; animation-delay: -15s; }
+[data-theme="dt-light"] .backdrop span { opacity: 0.16; }
+@keyframes drift {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(6vmax, 4vmax) scale(1.1); }
+  100% { transform: translate(-4vmax, 7vmax) scale(0.95); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

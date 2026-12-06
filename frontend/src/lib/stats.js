@@ -1,0 +1,202 @@
+/**
+ * Every stat for a year (or 'all'), worked out in the browser from the diary
+ * and the films TMDB matched. The same numbers, and the same shape, as
+ * DailyTrack's /api/movies/stats, plus what Wrapped needs (directors, genres,
+ * first and last film, five-stars).
+ */
+import { chartWeek, isoDay, languageLabel, parseDay } from './format.js';
+import { isTheatre, otherTags } from './diary.js';
+
+const yearOf = (iso) => Number(iso.slice(0, 4));
+
+/** (weeks, months) a period covers, for per-week / per-month averages. */
+function periodUnits(year, availableYears, today) {
+  if (year === 'all') {
+    if (!availableYears.length) return [52, 12];
+    const months = Math.max(1, (today.getFullYear() - Math.min(...availableYears)) * 12 + today.getMonth() + 1);
+    return [Math.max(1, months * 4.33), months];
+  }
+  const yr = Number(year);
+  if (yr === today.getFullYear()) {
+    const days = Math.max(1, Math.round((today - new Date(yr, 0, 1)) / 86400000));
+    return [Math.max(1, days / 7), Math.max(1, days / 30.44)];
+  }
+  return [52, 12];
+}
+
+/** {code: count} → chart bars: the biggest 9 and everything else as "Other". */
+function topLanguages(counts, limit = 10) {
+  const entry = (code, count) => ({ code, language: languageLabel(code), count });
+  const items = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (items.length <= limit) return items.map(([c, n]) => entry(c, n));
+  const rest = items.slice(limit - 1).reduce((s, [, n]) => s + n, 0);
+  return [...items.slice(0, limit - 1).map(([c, n]) => entry(c, n)), { code: null, language: 'Other', count: rest }];
+}
+
+/** A comparable release date: the full date, else 1 Jan of the year, else null. */
+function releasedOn(film) {
+  if (!film) return null;
+  const parts = String(film.release_date || '').split('-').map(Number);
+  if (parts[0]) return new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+  return film.release_year ? new Date(Number(film.release_year), 0, 1) : null;
+}
+
+const fmtStreakDay = (d) => d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+
+function longestStreak(isoDates) {
+  const days = [...new Set(isoDates)].sort().map(parseDay);
+  if (!days.length) return { length: 0, start: null, end: null };
+  let best = [1, days[0], days[0]], run = 1, start = days[0];
+  for (let i = 1; i < days.length; i++) {
+    if (Math.round((days[i] - days[i - 1]) / 86400000) === 1) run++;
+    else { run = 1; start = days[i]; }
+    if (run > best[0]) best = [run, start, days[i]];
+  }
+  return { length: best[0], start: fmtStreakDay(best[1]), end: fmtStreakDay(best[2]) };
+}
+
+const topCounts = (counts, n) => Object.entries(counts).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n)
+  .map(([name, count]) => ({ name, count }));
+
+export function computeStats(entries, films, year = 'all', today = new Date()) {
+  const filmOf = (e) => films[e.filmKey] || null;
+  const available_years = [...new Set(entries.map(e => yearOf(e.date)))].sort((a, b) => b - a);
+  const logs = year === 'all' ? entries : entries.filter(e => yearOf(e.date) === Number(year));
+  const card = (e) => {
+    const f = filmOf(e);
+    return { film_key: e.filmKey, entry_id: e.id, tmdb_id: f?.tmdb_id || null, name: e.title,
+             poster_path: f?.poster_path || null, release_year: f?.release_year || Number(e.year) || null };
+  };
+
+  const total_entries = logs.length;
+  const total_reviews = logs.filter(e => e.review && e.review.trim()).length;
+  const total_likes = logs.filter(e => e.liked).length;
+  const total_minutes = logs.reduce((s, e) => s + (filmOf(e)?.runtime || 0), 0);
+  const total_hours = Math.round((total_minutes / 60) * 10) / 10;
+  const uniqueKeys = [...new Set(logs.map(e => e.filmKey))];
+  const films_logged = uniqueKeys.length;
+  const [weeks, months] = periodUnits(year, available_years, today);
+  const avg_per_month = Math.round((films_logged / months) * 10) / 10;
+  const avg_per_week = Math.round((films_logged / weeks) * 10) / 10;
+
+  // Highest rated: each film's best rating of all time, for the films watched in the period.
+  const bestEver = {};
+  for (const e of entries) if (e.rating > 0) bestEver[e.filmKey] = Math.max(bestEver[e.filmKey] || 0, e.rating);
+  const rated = [];
+  const seenRated = new Set();
+  for (const e of logs) {
+    if (bestEver[e.filmKey] && !seenRated.has(e.filmKey)) {
+      seenRated.add(e.filmKey);
+      rated.push({ ...card(e), movie_id: e.filmKey, rating: bestEver[e.filmKey] });
+    }
+  }
+  const allRated = rated.sort((a, b) => b.rating - a.rating);
+  const highest_rated = allRated.slice(0, 20);
+  let highest_rated_current = highest_rated, highest_rated_older = [];
+  if (year !== 'all') {
+    const yr = Number(year);
+    highest_rated_current = allRated.filter(m => m.release_year === yr).slice(0, 20);
+    const older = allRated.filter(m => m.release_year && m.release_year < yr).slice(0, 20);
+    highest_rated_older = [...older, ...allRated.filter(m => !m.release_year)].slice(0, 20);
+  }
+
+  const by_week = Array(52).fill(0), by_day = Array(7).fill(0), by_month = Array(12).fill(0);
+  for (const e of logs) {
+    const d = parseDay(e.date);
+    by_week[chartWeek(d) - 1]++;
+    by_day[(d.getDay() + 6) % 7]++;
+    by_month[d.getMonth()]++;
+  }
+
+  const perYear = {};
+  for (const e of logs) (perYear[yearOf(e.date)] ||= new Set()).add(e.filmKey);
+  const films_by_year = Object.keys(perYear).map(Number).sort((a, b) => a - b).map(y => ({ year: y, count: perYear[y].size }));
+
+  const languages = {};
+  for (const key of uniqueKeys) {
+    const code = (films[key]?.language || '').toLowerCase() || 'unknown';
+    languages[code] = (languages[code] || 0) + 1;
+  }
+  const films_by_language = topLanguages(languages);
+
+  const watchCount = {};
+  for (const e of logs) watchCount[e.filmKey] = (watchCount[e.filmKey] || 0) + 1;
+  const firstLog = {};
+  for (const e of logs) firstLog[e.filmKey] ||= e;
+  const most_rewatched = Object.entries(watchCount).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 50)
+    .map(([key, n]) => ({ ...card(firstLog[key]), movie_id: key, watch_count: n }));
+
+  const longest_streak = longestStreak(logs.map(e => e.date));
+
+  const rating_distribution = {};
+  for (const e of logs) if (e.rating > 0) {
+    const k = Number(e.rating).toFixed(1);
+    rating_distribution[k] = (rating_distribution[k] || 0) + 1;
+  }
+
+  // Theatre trips: watches tagged as one on Letterboxd, or marked here.
+  const theatreMovies = [];
+  const supplementary_tags = {};
+  for (const e of logs) {
+    if (!isTheatre(e)) continue;
+    const tags = otherTags(e).map(t => t.toLowerCase());
+    tags.forEach(t => { supplementary_tags[t] = (supplementary_tags[t] || 0) + 1; });
+    const visit = { ...card(e), movie_id: e.filmKey, log_id: e.id, tags, year: yearOf(e.date), date: e.date };
+    if (e.rating) visit.rating = e.rating;
+    theatreMovies.push(visit);
+  }
+  const theatre_stats = { total_visits: theatreMovies.length, supplementary_tags, movies: theatreMovies };
+
+  // Extremes: longest and shortest runtime; oldest and newest release (never one still to come).
+  const lastWatched = {};
+  for (const e of logs) if (!lastWatched[e.filmKey] || e.date > lastWatched[e.filmKey]) lastWatched[e.filmKey] = e.date;
+  let longest = null, shortest = null, oldest = null, newest = null, oldestKey = null, newestKey = null;
+  for (const key of uniqueKeys) {
+    const f = films[key];
+    if (!f) continue;
+    const obj = { ...card(firstLog[key]), id: key, runtime: f.runtime, release_date: f.release_date,
+                  release_year: f.release_year, watched_date: lastWatched[key] };
+    if (f.runtime) {
+      if (!longest || f.runtime > longest.runtime) longest = obj;
+      if (!shortest || f.runtime < shortest.runtime) shortest = obj;
+    }
+    const on = releasedOn(f);
+    if (on && on <= today) {
+      const tie = f.tmdb_id || 0;
+      if (!oldestKey || on < oldestKey[0] || (+on === +oldestKey[0] && -tie < oldestKey[1])) { oldestKey = [on, -tie]; oldest = obj; }
+      if (!newestKey || on > newestKey[0] || (+on === +newestKey[0] && tie > newestKey[1])) { newestKey = [on, tie]; newest = obj; }
+    }
+  }
+
+  // For Wrapped.
+  const directors = {}, genres = {};
+  for (const key of uniqueKeys) {
+    const f = films[key];
+    if (f?.director) directors[f.director] = (directors[f.director] || 0) + 1;
+    (f?.genres || []).forEach(g => { genres[g] = (genres[g] || 0) + 1; });
+  }
+  const ratings = logs.filter(e => e.rating > 0).map(e => e.rating);
+  const fiveStars = new Set(logs.filter(e => e.rating === 5).map(e => e.filmKey)).size;
+  const newReleases = year === 'all' ? null : uniqueKeys.filter(k => films[k]?.release_year === Number(year)).length;
+
+  return {
+    year: String(year), available_years, today: isoDay(today),
+    total_entries, total_reviews, total_likes, total_minutes, total_hours, films_logged,
+    avg_per_month, avg_per_week,
+    highest_rated, highest_rated_current, highest_rated_older,
+    by_week, by_month, by_day, rating_distribution, theatre_stats,
+    extremes: { longest, shortest, oldest, newest },
+    films_by_year, films_by_language, most_rewatched, longest_streak,
+    wrapped: {
+      top_directors: topCounts(directors, 5),
+      top_genres: topCounts(genres, 5),
+      first: logs.length ? { ...card(logs[0]), date: logs[0].date } : null,
+      last: logs.length ? { ...card(logs[logs.length - 1]), date: logs[logs.length - 1].date } : null,
+      average_rating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 100) / 100 : null,
+      five_stars: fiveStars,
+      rewatches: logs.filter(e => e.rewatch).length,
+      new_releases: newReleases,
+      matched: uniqueKeys.filter(k => films[k]).length,
+    },
+  };
+}

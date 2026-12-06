@@ -1,0 +1,24 @@
+{
+  "name": "letterboxd-wrapped",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test \"src/lib/*.test.js\""
+  },
+  "dependencies": {
+    "framer-motion": "11.11.17",
+    "html-to-image": "1.11.11",
+    "jszip": "3.10.1",
+    "lucide-react": "0.460.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.3.4",
+    "vite": "5.4.11"
+  }
+}

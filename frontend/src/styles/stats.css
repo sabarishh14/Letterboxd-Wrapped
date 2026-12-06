@@ -1,0 +1,1192 @@
+/* The stats page's look, from DailyTrack's SabDekho stats (index.css), so the two match. */
+/* ═══════════════════════════════════════════════════════════════════════
+   MOVIE STATS PAGE — Letterboxd-Inspired
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.stats-container {
+  padding-bottom: 6rem;
+}
+
+/* ─── HERO ─── */
+.stats-hero {
+  position: relative;
+  text-align: center;
+  padding: 3rem 1.5rem 2.5rem;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.12) 0%, rgba(var(--accent3-rgb), 0.08) 50%, rgba(var(--accent2-rgb), 0.1) 100%);
+  border: 1px solid rgba(var(--accent-rgb), 0.15);
+  overflow: hidden;
+  margin-bottom: 2rem;
+}
+
+.stats-hero::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent,
+    transparent 8px,
+    rgba(var(--accent-rgb), 0.03) 8px,
+    rgba(var(--accent-rgb), 0.03) 9px
+  );
+  pointer-events: none;
+}
+
+.stats-year-display {
+  font-family: var(--font-display);
+  font-size: 5rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1;
+  margin-bottom: 0.5rem;
+  letter-spacing: -2px;
+}
+
+.stats-year-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(var(--accent-rgb), 0.15);
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  border-radius: 8px;
+  padding: 0.35rem 0.75rem;
+  color: var(--accent-text);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.stats-year-selector:hover {
+  background: rgba(var(--accent-rgb), 0.25);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.stats-year-selector select {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-size: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 0.5rem;
+}
+
+.stats-year-selector select option {
+  background: var(--bg2);
+  color: var(--text);
+}
+
+.stats-subtitle {
+  color: var(--text2);
+  font-size: 0.9rem;
+  margin-top: 0.75rem;
+}
+
+/* ─── COUNTERS ─── */
+.stats-counters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1rem;
+  margin-bottom: 2.5rem;
+}
+
+.stats-counter-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  text-align: center;
+  transition: all 0.25s;
+}
+
+.stats-counter-card:hover {
+  border-color: rgba(var(--accent-rgb), 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.stats-counter-value {
+  font-family: var(--font-display);
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.1;
+}
+
+.stats-counter-label {
+  font-size: 0.75rem;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  margin-top: 0.4rem;
+  font-weight: 500;
+}
+
+/* ─── SECTION ─── */
+.stats-section {
+  margin-bottom: 2.5rem;
+}
+
+.stats-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.stats-section-title {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.stats-section-toggles {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: rgba(255,255,255,0.05);
+  padding: 3px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
+.stats-toggle-btn {
+  background: transparent;
+  border: none;
+  color: var(--text3);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  padding: 0.35rem 0.75rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.stats-toggle-btn:hover {
+  color: var(--text);
+}
+
+.stats-toggle-btn.active {
+  background: var(--card2);
+  color: var(--accent-text);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+
+/* ─── HIGHEST RATED POSTER GRID ─── */
+.stats-poster-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 12px;
+}
+
+.stats-show-more-btn {
+  display: block;
+  margin: 1rem auto 0;
+  padding: 0.55rem 1.25rem;
+  border-radius: 999px;
+  border: 1px dashed rgba(var(--accent-rgb), 0.4);
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.stats-show-more-btn:hover {
+  background: rgba(var(--accent-rgb), 0.08);
+  border-color: rgba(var(--accent-rgb), 0.6);
+}
+
+.stats-poster-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.stats-poster-img-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2/3;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  transition: all 0.3s;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.stats-poster-img-wrap:hover {
+  border-color: var(--accent);
+  transform: translateY(-4px) scale(1.03);
+  box-shadow: 0 8px 24px rgba(var(--accent-rgb), 0.25);
+}
+
+.stats-poster-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.stats-poster-img-wrap .stats-no-poster {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card2);
+  color: var(--text2);
+  font-size: 1.5rem;
+}
+
+.stats-poster-rating {
+  font-size: 0.7rem;
+  color: var(--text2);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.stats-poster-rating .star-filled {
+  color: #f59e0b;
+}
+
+.stats-poster-name {
+  font-size: 0.72rem;
+  color: var(--text3);
+  text-align: center;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ─── THEATRE STATS ─── */
+.stats-theatre-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.stats-theatre-pill {
+  background: rgba(var(--accent-rgb), 0.1);
+  border: 1px solid rgba(var(--accent-rgb), 0.2);
+  color: var(--text);
+  padding: 0.25rem 0.75rem;
+  border-radius: 100px;
+  font-size: 0.75rem;
+  font-family: var(--font-display);
+  letter-spacing: 0.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.stats-theatre-pill span {
+  background: rgba(var(--accent-rgb), 0.2);
+  color: var(--accent);
+  padding: 0.1rem 0.4rem;
+  border-radius: 10px;
+  font-size: 0.7rem;
+}
+
+.stats-theatre-pill:hover {
+  background: rgba(var(--accent-rgb), 0.2);
+}
+
+.stats-theatre-pill.active {
+  background: var(--accent);
+  color: var(--bg);
+  border-color: var(--accent);
+}
+
+.stats-theatre-pill.active span {
+  background: rgba(255, 255, 255, 0.3);
+  color: var(--bg);
+}
+
+.stats-theatre-grid > .stats-poster-item:nth-child(n) {
+  display: flex !important;
+}
+
+/* ─── WEEK CHART ─── */
+.stats-week-chart {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+}
+
+.stats-week-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 120px;
+  margin-bottom: 0.5rem;
+}
+
+.stats-week-bar {
+  flex: 1;
+  min-width: 0;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(to top, rgba(var(--accent2-rgb), 0.7), rgba(var(--accent-rgb), 0.9));
+  transition: all 0.3s;
+  position: relative;
+  cursor: default;
+}
+
+.stats-week-bar:hover {
+  background: linear-gradient(to top, rgba(var(--accent2-rgb), 1), rgba(var(--accent-rgb), 1));
+  filter: brightness(1.2);
+  z-index: 20;
+}
+
+.stats-week-bar:hover::after {
+  content: attr(data-count);
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg2);
+  color: var(--text);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  border: 1px solid var(--border2);
+  z-index: 10;
+}
+
+.stats-week-labels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text2);
+  font-size: 0.75rem;
+}
+
+/* ─── MONTH CHART ─── */
+.stats-month-chart {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+}
+
+.stats-month-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  height: 160px;
+}
+
+.stats-month-bar-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.stats-month-count {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text2);
+  min-height: 16px;
+  line-height: 16px;
+}
+
+.stats-month-bar {
+  width: 100%;
+  max-width: 48px;
+  min-width: 12px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(to top, rgba(var(--accent2-rgb), 0.7), rgba(var(--accent-rgb), 0.9));
+  transition: all 0.3s;
+  position: relative;
+  cursor: default;
+}
+
+.stats-month-bar:hover {
+  background: linear-gradient(to top, rgba(var(--accent2-rgb), 1), rgba(var(--accent-rgb), 1));
+  filter: brightness(1.2);
+}
+
+.stats-month-bar:hover::after {
+  content: attr(data-count);
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg2);
+  color: var(--text);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  border: 1px solid var(--border2);
+  z-index: 10;
+}
+
+.stats-month-label {
+  font-size: 0.7rem;
+  color: var(--text2);
+  font-weight: 500;
+  letter-spacing: 0.3px;
+}
+
+/* ─── AVERAGES ROW ─── */
+.stats-averages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  padding: 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  flex-wrap: wrap;
+}
+
+.stats-avg-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.stats-avg-value {
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.stats-avg-label {
+  font-size: 0.75rem;
+  color: var(--text2);
+}
+
+.stats-avg-arrow {
+  color: var(--text2);
+  font-size: 1.2rem;
+}
+
+/* ─── DAY OF WEEK CHART ─── */
+.stats-day-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  justify-content: center;
+  padding: 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.stats-day-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.stats-day-bar {
+  width: 36px;
+  border-radius: 4px 4px 0 0;
+  background: var(--text2);
+  transition: all 0.3s;
+  min-height: 4px;
+}
+
+.stats-day-bar.weekend {
+  background: rgba(var(--accent2-rgb), 0.7);
+}
+
+.stats-day-bar {
+  position: relative;
+  cursor: default;
+}
+
+.stats-day-bar:hover {
+  z-index: 20;
+}
+
+.stats-day-bar:hover::after {
+  content: attr(data-count);
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg2);
+  color: var(--text);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  border: 1px solid var(--border2);
+  z-index: 10;
+}
+
+.stats-day-label {
+  font-size: 0.7rem;
+  color: var(--text2);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+/* ─── RATING DISTRIBUTION ─── */
+.stats-rating-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  justify-content: center;
+  padding: 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.stats-rating-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  max-width: 50px;
+}
+
+.stats-rating-bar {
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(to top, rgba(245, 158, 11, 0.5), rgba(245, 158, 11, 0.9));
+  transition: all 0.3s;
+  min-height: 4px;
+  position: relative;
+}
+
+.stats-rating-bar:hover {
+  filter: brightness(1.3);
+}
+
+.stats-rating-bar:hover::after {
+  content: attr(data-count);
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg2);
+  color: var(--text);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  border: 1px solid var(--border2);
+  z-index: 10;
+}
+
+.stats-rating-label {
+  font-size: 0.65rem;
+  color: var(--text2);
+}
+
+/* ─── LOADING ─── */
+.stats-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 4rem;
+  color: var(--text2);
+}
+
+/* ─── BOTTOM GRID ─── */
+.stats-bottom-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+/* ─── MOVIES / TV DIVIDER (shown when the switch is on "All") ─── */
+.stats-media-divider {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 3rem 0 1.75rem;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: 0.5px;
+}
+
+.stats-media-divider::before,
+.stats-media-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), 0.35), transparent);
+}
+
+.stats-media-divider:first-of-type {
+  margin-top: 0.5rem;
+}
+
+.stats-section-hint {
+  font-size: 0.75rem;
+  color: var(--text3);
+  white-space: nowrap;
+}
+
+/* ─── POSTER COUNT BADGE ─── */
+.stats-poster-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: var(--accent);
+  color: #000;
+  font-size: 0.72rem;
+  font-weight: 800;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+}
+
+/* ─── EMPTY STATE ─── */
+.stats-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 2.5rem 1rem;
+  margin-bottom: 2.5rem;
+  color: var(--text2);
+  background: var(--card);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.stats-empty-icon {
+  font-size: 2rem;
+}
+
+/* ─── HIGHLIGHT CARDS ─── */
+.stats-highlight-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+}
+
+.stats-highlight-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.stats-highlight-card.clickable {
+  cursor: pointer;
+}
+
+.stats-highlight-card.clickable:hover {
+  border-color: rgba(var(--accent-rgb), 0.4);
+  transform: translateY(-2px);
+}
+
+.stats-highlight-thumb {
+  width: 45px;
+  aspect-ratio: 2 / 3;
+  flex-shrink: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg2);
+  font-size: 1.5rem;
+}
+
+.stats-highlight-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.stats-highlight-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.stats-highlight-label {
+  color: var(--text2);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 2px;
+}
+
+.stats-highlight-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stats-highlight-value {
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* ─── Investments: deleting a snapshot (InvestTab's SnapshotDelete) ─── */
+.snap-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text3);
+  cursor: pointer;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+
+.snap-del:hover,
+.snap-del:focus-visible {
+  color: var(--neg);
+  background: rgba(248, 113, 113, 0.12);
+}
+
+/* In the table it shows on the row's hover; touch screens always show it. */
+@media (hover: hover) {
+  .table-row .snap-del { opacity: 0; }
+  .table-row:hover .snap-del,
+  .table-row .snap-del:focus-visible { opacity: 1; }
+}
+
+/* ─── The log form's "Watched in a theatre" switch (SabDekho) ─── */
+.tv-theatre-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg2);
+  color: var(--text2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.tv-theatre-switch.on {
+  border-color: rgba(229, 57, 53, 0.55);
+  background: rgba(229, 57, 53, 0.1);
+  color: var(--text);
+}
+
+.tv-theatre-knob {
+  margin-left: auto;
+  width: 34px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--border2);
+  position: relative;
+  transition: background 0.15s;
+}
+
+.tv-theatre-knob::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.tv-theatre-switch.on .tv-theatre-knob { background: #e53935; }
+.tv-theatre-switch.on .tv-theatre-knob::after { transform: translateX(14px); }
+
+/* A short how-to where the theatre stats would be (StatsView's TheatreHint). */
+.stats-theatre-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.85rem 1rem;
+  border: 1px dashed var(--border2);
+  border-radius: 12px;
+  color: var(--text2);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.stats-theatre-hint b { color: var(--text); }
+
+/* ─── Theatre trips by year: popcorn buckets (StatsView's TheatreYears) ─── */
+.popcorn-chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding: 2.4rem 0.25rem 0.25rem;
+}
+
+.popcorn-col {
+  flex: 1 0 44px;
+  max-width: 90px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.popcorn-count {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-weight: 800;
+  font-size: 0.85rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.popcorn-slot {
+  height: 160px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 2px solid var(--border);
+}
+
+/* Red and white stripes, narrower at the bottom like a real bucket. */
+.popcorn-bucket-wrap {
+  position: relative;
+  width: 78%;
+  transform-origin: bottom;
+  animation: statsBarGrow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--grow-delay, 0ms);
+}
+
+.popcorn-bucket {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, #e53935 0 7px, #fbeee0 7px 14px);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%);
+}
+
+/* Popcorn piled over the rim (outside the clipped bucket). */
+.popcorn-top {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  top: -11px;
+  height: 14px;
+  background:
+    radial-gradient(circle at 12% 70%, #fff3c4 0 5px, transparent 6px),
+    radial-gradient(circle at 30% 40%, #ffe48a 0 6px, transparent 7px),
+    radial-gradient(circle at 50% 65%, #fff3c4 0 6px, transparent 7px),
+    radial-gradient(circle at 70% 35%, #ffe48a 0 6px, transparent 7px),
+    radial-gradient(circle at 88% 70%, #fff3c4 0 5px, transparent 6px);
+}
+
+/* On a light page the white stripes need an edge. */
+:root[data-theme="light"] .popcorn-bucket-wrap { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18)); }
+
+.popcorn-year {
+  margin-top: 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+/* ─── FINESSE: bars grow in, the busiest stands out, every bar is a link ─── */
+.stats-grow {
+  transform-origin: bottom;
+  animation: statsBarGrow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--grow-delay, 0ms);
+}
+
+@keyframes statsBarGrow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+.stats-week-bar.is-peak,
+.stats-month-bar.is-peak {
+  background: linear-gradient(to top, rgba(var(--accent2-rgb), 1), rgba(var(--accent-rgb), 1));
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.45);
+}
+
+.stats-day-bar.is-peak {
+  background: linear-gradient(to top, rgba(var(--accent2-rgb), 0.9), rgba(var(--accent-rgb), 1));
+}
+
+.stats-week-bar.is-clickable,
+.is-clickable {
+  cursor: pointer;
+}
+
+/* Hovering the week chart dims the other weeks so the one under the cursor reads clearly. */
+.stats-week-bars:hover .stats-week-bar:not(:hover) {
+  opacity: 0.55;
+}
+
+.stats-month-bar-wrap.is-clickable:hover .stats-month-label,
+.stats-day-bar-wrap.is-clickable:hover .stats-day-label,
+.stats-rating-bar-wrap.is-clickable:hover .stats-rating-label {
+  color: var(--accent-text);
+}
+
+.stats-day-bar-wrap.is-clickable:hover .stats-day-bar {
+  filter: brightness(1.25);
+}
+
+.stats-day-bar-wrap.is-clickable .stats-day-bar,
+.stats-rating-bar-wrap.is-clickable .stats-rating-bar,
+.stats-month-bar-wrap.is-clickable .stats-month-bar {
+  cursor: pointer;
+}
+
+.stats-section-hint.is-live {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* Letterboxd-style title on hover, kept off the art otherwise. */
+.stats-poster-hover-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1.6rem 0.45rem 0.45rem;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.stats-poster-img-wrap:hover .stats-poster-hover-name {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stats-grow,
+  .tv-active-filters {
+    animation: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .stats-media-divider {
+    margin: 2.25rem 0 1.25rem;
+    font-size: 1rem;
+  }
+
+  .stats-section-hint {
+    display: none;
+  }
+
+  /* The week's dates are the point of the By Week hint, so it stays. */
+  .stats-section-hint.keep {
+    display: inline;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.7rem;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   STATS — RESPONSIVE
+   ═══════════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 1200px) {
+  .stats-poster-grid {
+    grid-template-columns: repeat(8, 1fr);
+  }
+}
+
+@media (max-width: 1024px) {
+  .stats-poster-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .stats-year-display {
+    font-size: 3.5rem;
+  }
+
+  .stats-counters {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .stats-counter-value {
+    font-size: 2rem;
+  }
+
+  .stats-poster-grid {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+  }
+
+  .stats-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stats-averages {
+    gap: 1rem;
+  }
+
+  .stats-avg-value {
+    font-size: 1.6rem;
+  }
+
+  .stats-hero {
+    padding: 2rem 1rem 1.5rem;
+  }
+
+  .stats-month-bars {
+    height: 120px;
+    gap: 0.35rem;
+  }
+
+  .stats-month-chart {
+    padding: 1rem;
+  }
+
+  .stats-month-label {
+    font-size: 0.6rem;
+  }
+
+  .stats-month-count {
+    font-size: 0.6rem;
+  }
+}
+
+@media (min-width: 1440px) {
+  .stats-poster-grid {
+    grid-template-columns: repeat(14, 1fr);
+  }
+}
+
+@media (min-width: 1600px) {
+  .stats-poster-grid {
+    grid-template-columns: repeat(16, 1fr);
+  }
+}
+
+@media (min-width: 1800px) {
+  .stats-poster-grid {
+    grid-template-columns: repeat(18, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .stats-poster-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .stats-counters {
+    gap: 0.5rem;
+  }
+
+  .stats-counter-card {
+    padding: 0.75rem;
+  }
+
+  .stats-counter-value {
+    font-size: 1.6rem;
+  }
+
+  .stats-counter-label {
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+  }
+
+  .stats-day-bar {
+    width: 28px;
+  }
+
+  .stats-week-bars {
+    height: 80px;
+  }
+
+  .stats-month-bars {
+    height: 90px;
+    gap: 0.25rem;
+  }
+
+  .stats-month-chart {
+    padding: 0.75rem;
+  }
+
+  .stats-month-label {
+    font-size: 0.55rem;
+  }
+
+  .stats-month-count {
+    font-size: 0.55rem;
+  }
+}

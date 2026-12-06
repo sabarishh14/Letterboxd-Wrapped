@@ -1,0 +1,80 @@
+import { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import { poster as posterUrl } from '../lib/format.js';
+
+const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** A number that counts up when it first shows, and eases to a new value (another year). From DailyTrack. */
+export function CountUp({ value, decimals = 0, duration = 900 }) {
+  const [shown, setShown] = useState(() => (reducedMotion() ? value : 0));
+  const shownRef = useRef(shown);
+  useEffect(() => {
+    if (typeof value !== 'number' || Number.isNaN(value)) return undefined;
+    if (reducedMotion()) { shownRef.current = value; setShown(value); return undefined; }
+    const from = shownRef.current || 0;
+    const startedAt = performance.now();
+    let frame;
+    const tick = (now) => {
+      const t = Math.min(1, (now - startedAt) / duration);
+      const next = from + (value - from) * (1 - Math.pow(1 - t, 3));
+      shownRef.current = next;
+      setShown(next);
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value, duration]);
+  if (typeof value !== 'number' || Number.isNaN(value)) return <>{value ?? '—'}</>;
+  return <>{decimals > 0 ? shown.toFixed(decimals) : Math.round(shown).toLocaleString('en-IN')}</>;
+}
+
+/** A section that rises into place the first time it scrolls into view. */
+export function Reveal({ children, delay = 0, className = 'stats-section', as = 'div' }) {
+  const Tag = motion[as];
+  return (
+    <Tag
+      className={className}
+      initial={{ opacity: 0, y: 28, scale: 0.985 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, margin: '-60px' }}
+      transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {children}
+    </Tag>
+  );
+}
+
+/** Stars for a rating, ½ for a half. */
+export function Stars({ rating, className = 'stars' }) {
+  if (!rating) return null;
+  const full = Math.floor(rating);
+  return <span className={className} aria-label={`${rating} stars`}>{'★'.repeat(full)}{rating % 1 ? '½' : ''}</span>;
+}
+
+/** A film's poster, or its name on a plain card while there's none. */
+export function Poster({ path, name, size = 'w342', className }) {
+  const [failed, setFailed] = useState(false);
+  const src = posterUrl(path, size);
+  if (!src || failed) return <div className="poster-ph">{name}</div>;
+  return <img className={className} src={src} alt={name} loading="lazy" onError={() => setFailed(true)} />;
+}
+
+/** The mark: a strip of film, wrapped like a present. */
+export function Logo({ size = 32 }) {
+  return (
+    <svg className="brand-mark" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
+      <defs>
+        <linearGradient id="lw-g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="var(--accent)" />
+          <stop offset="1" stopColor="var(--accent2)" />
+        </linearGradient>
+      </defs>
+      <rect x="4" y="8" width="40" height="32" rx="9" fill="url(#lw-g)" />
+      {[0, 1, 2, 3].map(i => <rect key={`t${i}`} x={9 + i * 9} y="11" width="5" height="4" rx="1.2" fill="var(--bg)" opacity="0.85" />)}
+      {[0, 1, 2, 3].map(i => <rect key={`b${i}`} x={9 + i * 9} y="33" width="5" height="4" rx="1.2" fill="var(--bg)" opacity="0.85" />)}
+      <rect x="21" y="8" width="6" height="32" fill="var(--bg)" opacity="0.28" />
+      <path d="M24 18c-3-5-9-4-8 0 1 3 8 3 8 3s7 0 8-3c1-4-5-5-8 0Z" fill="#fff" />
+      <circle cx="24" cy="20.5" r="2.2" fill="#fff" />
+    </svg>
+  );
+}

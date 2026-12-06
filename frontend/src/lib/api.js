@@ -1,0 +1,45 @@
+/**
+ * The backend (a Hugging Face Space, backend/): the two things a browser can't
+ * do. Only a username, or film titles and years, are ever sent.
+ */
+export const API_BASE = (import.meta.env?.VITE_API_URL || 'http://localhost:7860').replace(/\/$/, '');
+const BATCH = 40;
+
+async function call(path, options = {}) {
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
+  } catch {
+    throw new Error('Can\'t reach the server. Check your connection and try again.');
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `The server answered ${res.status}. Try again in a moment.`);
+  return body;
+}
+
+/** Wakes the Space (a free one sleeps) so the first real call is quick. */
+export const ping = () => call('/v1/health').catch(() => null);
+
+/** Films TMDB finds for a name, to pick the right one by hand. */
+export const searchFilms = (q, year) => call(`/v1/search?q=${encodeURIComponent(q)}${year ? `&year=${encodeURIComponent(year)}` : ''}`);
+
+/** A member's latest diary entries from their public feed. */
+export const fetchFeed = (username) => call(`/v1/rss/${encodeURIComponent(username.trim())}`);
+
+/**
+ * TMDB's facts for each film ([{key, title, year, tmdb_id}]), in batches.
+ * Calls onBatch({done, total, films}) after each, so progress shows and what's
+ * matched can be kept even if a later batch fails.
+ */
+export async function matchFilms(films, onBatch) {
+  const found = {};
+  for (let i = 0; i < films.length; i += BATCH) {
+    const batch = films.slice(i, i + BATCH);
+    const { films: answers } = await call('/v1/match', { method: 'POST', body: JSON.stringify({ films: batch }) });
+    const part = {};
+    for (const a of answers) part[a.key] = a.film ?? null;
+    Object.assign(found, part);
+    await onBatch?.({ done: Math.min(i + BATCH, films.length), total: films.length, films: part, last: batch.at(-1)?.title });
+  }
+  return found;
+}

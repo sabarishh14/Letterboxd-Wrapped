@@ -1,0 +1,143 @@
+// The browser-side logic: reading the export, merging, and the stats.
+//   npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import JSZip from 'jszip';
+import { parseCsv } from './csv.js';
+import { readExport, isTheatreTag, ExportError } from './letterboxdExport.js';
+import { mergeWatches, filmKeyOf, unmatchedFilms, isTheatre } from './diary.js';
+import { computeStats } from './stats.js';
+import { chartWeek, isoWeek, parseDay, weekLabel } from './format.js';
+
+const DIARY = `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date
+2024-01-02,Heat,1995,https://boxd.it/a,4.5,,"theatre, imax",2024-01-01
+2024-01-03,"Crouching Tiger, Hidden Dragon",2000,https://boxd.it/b,5,,,2024-01-02
+2024-03-10,Heat,1995,https://boxd.it/c,4,Yes,,2024-03-09
+2023-12-31,Paterson,2016,https://boxd.it/d,,,with-friends,2023-12-31
+`;
+const REVIEWS = `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date
+2024-01-03,"Crouching Tiger, Hidden Dragon",2000,https://boxd.it/b,5,,"Wow.
+Just ""wow"", truly.",,2024-01-02
+`;
+const LIKES = `Date,Name,Year,Letterboxd URI
+2024-03-10,Heat,1995,https://boxd.it/x
+`;
+const WATCHED = `Date,Name,Year,Letterboxd URI
+2020-01-01,Heat,1995,https://boxd.it/x
+2020-01-01,Alien,1979,https://boxd.it/y
+`;
+
+async function exportZip({ folder = 'letterboxd-someone-2024-12-01', extra = {} } = {}) {
+  const zip = new JSZip();
+  const put = (path, text) => zip.file(folder ? `${folder}/${path}` : path, text);
+  put('diary.csv', DIARY);
+  put('reviews.csv', REVIEWS);
+  put('likes/films.csv', LIKES);
+  put('watched.csv', WATCHED);
+  put('deleted/diary.csv', DIARY.replace('Heat,1995', 'Deleted Film,1999'));
+  Object.entries(extra).forEach(([p, t]) => put(p, t));
+  return zip.generateAsync({ type: 'uint8array' });
+}
+
+test('csv: quoted commas, quotes and line breaks', () => {
+  const rows = parseCsv(REVIEWS);
+  assert.equal(rows[0].Name, 'Crouching Tiger, Hidden Dragon');
+  assert.equal(rows[0].Review, 'Wow.\nJust "wow", truly.');
+});
+
+test('export: diary, reviews, likes and watched; deleted/ left out', async () => {
+  const { watches, watched } = await readExport(await exportZip());
+  assert.deepEqual(watches.map(w => [w.title, w.date]), [
+    ['Paterson', '2023-12-31'], ['Heat', '2024-01-01'], ['Crouching Tiger, Hidden Dragon', '2024-01-02'], ['Heat', '2024-03-09'],
+  ]);
+  const tiger = watches[2];
+  assert.equal(tiger.review, 'Wow.\nJust "wow", truly.');
+  assert.equal(tiger.rating, 5);
+  // A like goes on the film's latest watch.
+  assert.deepEqual(watches.filter(w => w.title === 'Heat').map(w => w.liked), [false, true]);
+  assert.deepEqual(watches[1].tags, ['theatre', 'imax']);
+  assert.equal(watches[3].rewatch, true);
+  assert.deepEqual(watched, [{ title: 'Alien', year: '1979' }]);
+});
+
+test('export: a ZIP without a folder, and diary.csv alone', async () => {
+  assert.equal((await readExport(await exportZip({ folder: '' }))).watches.length, 4);
+  const lone = await readExport(new TextEncoder().encode(DIARY), 'diary.csv');
+  assert.equal(lone.watches.length, 4);
+});
+
+test('export: anything else is refused', async () => {
+  await assert.rejects(readExport(new TextEncoder().encode('hello,world\n1,2'), 'x.csv'), ExportError);
+  await assert.rejects(readExport(new Uint8Array([0x50, 0x4b, 1, 2, 3])), ExportError);
+});
+
+test('theatre tags', () => {
+  for (const t of ['theatre', 'Theater', 'in-cinema', 'big screen', 'overall-theatres', 'theatres-2024']) assert.ok(isTheatreTag(t), t);
+  for (const t of ['imax', 'theatrical', 'pvr']) assert.ok(!isTheatreTag(t), t);
+  assert.equal(isTheatre({ tags: ['imax'], theatre: true }), true);
+  assert.equal(isTheatre({ tags: ['theatre'], theatre: false }), false);
+  assert.equal(isTheatre({ tags: ['theatre'], theatre: null }), true);
+});
+
+test('merge: the same watch never twice; each source fills in what was missing', async () => {
+  const { watches } = await readExport(await exportZip());
+  let { entries, added } = mergeWatches([], watches, 'export');
+  assert.equal(added, 4);
+  ({ entries, added } = mergeWatches(entries, watches, 'export'));
+  assert.equal(added, 0);
+  const rss = [{ title: 'Paterson', year: '2016', date: '2023-12-31', rating: 4, liked: true, tmdb_id: 370755, review: 'Calm.' },
+               { title: 'Perfect Days', year: '2023', date: '2024-12-05', rating: 4.5, tmdb_id: 976893 }];
+  const r = mergeWatches(entries, rss, 'rss');
+  assert.equal(r.added, 1);
+  assert.equal(r.updated, 1);
+  const paterson = r.entries.find(e => e.title === 'Paterson');
+  assert.deepEqual([paterson.rating, paterson.liked, paterson.tmdbId, paterson.review, paterson.tags],
+                   [4, true, 370755, 'Calm.', ['with-friends']]);
+  assert.equal(r.entries.at(-1).title, 'Perfect Days');     // oldest first
+  assert.deepEqual(unmatchedFilms(r.entries, { [filmKeyOf('Heat', '1995')]: { runtime: 170 } }).map(f => f.title).sort(),
+                   ['Crouching Tiger, Hidden Dragon', 'Paterson', 'Perfect Days']);
+});
+
+test('weeks: ISO weeks, folded like the chart', () => {
+  assert.equal(isoWeek(parseDay('2024-12-30')), 1);
+  assert.equal(isoWeek(parseDay('2021-01-01')), 53);
+  assert.equal(isoWeek(parseDay('2023-01-01')), 52);
+  assert.equal(chartWeek(parseDay('2021-01-01')), 1);
+  assert.equal(chartWeek(parseDay('2024-12-30')), 52);
+  assert.equal(weekLabel(2024, 1), 'Week 1 · 1–7 Jan');
+});
+
+test('stats: the numbers DailyTrack shows', async () => {
+  const { watches } = await readExport(await exportZip());
+  const { entries } = mergeWatches([], watches, 'export');
+  const films = {
+    [filmKeyOf('Heat', '1995')]: { tmdb_id: 949, runtime: 170, release_date: '1995-12-15', release_year: 1995, language: 'en', director: 'Michael Mann', genres: ['Crime', 'Drama'], poster_path: '/h.jpg' },
+    [filmKeyOf('Crouching Tiger, Hidden Dragon', '2000')]: { tmdb_id: 146, runtime: 120, release_date: '2000-07-06', release_year: 2000, language: 'zh', director: 'Ang Lee', genres: ['Action'] },
+    [filmKeyOf('Paterson', '2016')]: null,
+  };
+  const today = new Date(2024, 11, 31);
+  const s = computeStats(entries, films, '2024', today);
+  assert.equal(s.films_logged, 2);
+  assert.equal(s.total_entries, 3);
+  assert.equal(s.total_likes, 1);
+  assert.equal(s.total_hours, Math.round(((170 + 120 + 170) / 60) * 10) / 10);
+  assert.deepEqual(s.highest_rated.map(m => [m.name, m.rating]), [['Crouching Tiger, Hidden Dragon', 5], ['Heat', 4.5]]);
+  assert.deepEqual(s.most_rewatched.map(m => [m.name, m.watch_count]), [['Heat', 2]]);
+  assert.equal(s.theatre_stats.total_visits, 1);
+  assert.deepEqual(s.theatre_stats.supplementary_tags, { imax: 1 });
+  assert.deepEqual(s.longest_streak, { length: 2, start: 'Jan 01, 2024', end: 'Jan 02, 2024' });
+  assert.deepEqual(s.rating_distribution, { '4.5': 1, '5.0': 1, '4.0': 1 });
+  assert.equal(s.by_month[0], 2);
+  assert.equal(s.by_day.reduce((a, b) => a + b, 0), 3);
+  assert.equal(s.extremes.longest.name, 'Heat');
+  assert.equal(s.extremes.oldest.name, 'Heat');
+  assert.equal(s.extremes.newest.name, 'Crouching Tiger, Hidden Dragon');
+  assert.deepEqual(s.films_by_language.map(l => l.language).sort(), ['Chinese', 'English']);
+  assert.deepEqual(s.wrapped.top_directors[0], { name: 'Ang Lee', count: 1 });
+  assert.equal(s.wrapped.five_stars, 1);
+
+  const all = computeStats(entries, films, 'all', today);
+  assert.deepEqual(all.available_years, [2024, 2023]);
+  assert.deepEqual(all.films_by_year, [{ year: 2023, count: 1 }, { year: 2024, count: 2 }]);
+  assert.equal(all.films_by_language.find(l => l.code === 'unknown').count, 1);
+});

@@ -1,0 +1,110 @@
+import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ExternalLink, Heart, Repeat, Search, X } from 'lucide-react';
+import { Poster, Stars } from './ui.jsx';
+import { isTheatre, otherTags } from '../lib/diary.js';
+import { searchFilms } from '../lib/api.js';
+import { useStore } from '../store.jsx';
+import { TMDB_IMG, dayLabel, languageLabel, releaseLabel, runtimeLabel } from '../lib/format.js';
+
+/** Picking the right film by hand: same-name films (two "Leo"s in 2023), or one TMDB didn't find. */
+function FixMatch({ filmKey, title, year, onDone }) {
+  const { rematch } = useStore();
+  const [q, setQ] = useState(title);
+  const [y, setY] = useState(year || '');
+  const [results, setResults] = useState(null);
+  const [state, setState] = useState('');
+  const find = async (e) => {
+    e?.preventDefault();
+    setState('searching');
+    try {
+      setResults((await searchFilms(q, y)).results);
+      setState('');
+    } catch (err) { setState(err.message); }
+  };
+  const pick = async (id) => {
+    setState('saving');
+    try { await rematch(filmKey, id); onDone(); } catch (err) { setState(err.message); }
+  };
+  return (
+    <motion.div className="fix" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+      <form className="row" onSubmit={find} style={{ flexWrap: 'nowrap' }}>
+        <label className="field" style={{ flex: 1 }}><Search size={15} style={{ color: 'var(--text2)' }} /><input value={q} onChange={e => setQ(e.target.value)} /></label>
+        <label className="field" style={{ width: 92, flex: '0 0 auto' }}><input value={y} onChange={e => setY(e.target.value)} placeholder="Year" inputMode="numeric" /></label>
+        <button className="btn btn-primary btn-sm" disabled={!q.trim() || state === 'searching'}>Search</button>
+      </form>
+      {state && state !== 'searching' && state !== 'saving' && <p className="small" style={{ color: 'var(--neg)' }}>{state}</p>}
+      {results && (results.length ? (
+        <div className="fix-results">
+          {results.map(r => (
+            <button key={r.tmdb_id} className="fix-result" onClick={() => pick(r.tmdb_id)} disabled={state === 'saving'}>
+              <div className="poster"><Poster path={r.poster_path} name={r.title} size="w185" /></div>
+              <b>{r.title}</b>
+              <span className="muted small">{[r.year, r.language && languageLabel(r.language)].filter(Boolean).join(' · ')}</span>
+            </button>
+          ))}
+        </div>
+      ) : <p className="muted small">Nothing by that name. Try fewer words, or no year.</p>)}
+    </motion.div>
+  );
+}
+
+/** One film: its facts, and every time it was watched, with the theatre switch for each. */
+export default function FilmModal({ filmKey, entries, films, onClose, onTheatre }) {
+  const [fixing, setFixing] = useState(false);
+  const film = films[filmKey];
+  const watches = entries.filter(e => e.filmKey === filmKey).sort((a, b) => (a.date < b.date ? 1 : -1));
+  if (!watches.length) return null;
+  const first = watches[0];
+  const backdrop = film?.backdrop_path ? `${TMDB_IMG}/w1280${film.backdrop_path}` : null;
+  const facts = [releaseLabel(film) || first.year, film?.director && `Directed by ${film.director}`, runtimeLabel(film?.runtime),
+                 film?.language && languageLabel(film.language)].filter(Boolean);
+  const letterboxd = watches.find(w => w.link)?.link;
+
+  return (
+    <motion.div className="modal-backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <motion.div className="modal" role="dialog" aria-label={first.title} onClick={e => e.stopPropagation()}
+        initial={{ opacity: 0, y: 40, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 30, scale: 0.97 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
+        <button className="icon-btn modal-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
+        <div className="modal-hero" style={{ backgroundImage: backdrop ? `url(${backdrop})` : 'linear-gradient(135deg, rgba(var(--accent-rgb),.35), rgba(var(--accent2-rgb),.25))' }} />
+        <div className="modal-head">
+          <motion.div className="poster" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }}>
+            <Poster path={film?.poster_path} name={first.title} />
+          </motion.div>
+          <div>
+            <h2>{first.title}</h2>
+            <div className="sub">{facts.join(' · ')}</div>
+            {film?.genres?.length > 0 && <div className="genre-row">{film.genres.map(g => <span key={g} className="tag">{g}</span>)}</div>}
+          </div>
+        </div>
+        <div className="modal-body">
+          <h3>{watches.length === 1 ? 'Your watch' : `Your ${watches.length} watches`}</h3>
+          {watches.map((w, i) => (
+            <motion.div key={w.id} className="watch" initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 + i * 0.05 }}>
+              <div className="watch-top">
+                <span className="date">{dayLabel(w.date)}</span>
+                <Stars rating={w.rating} />
+                {w.liked && <Heart size={15} fill="#ff6b8b" color="#ff6b8b" aria-label="Liked" />}
+                {w.rewatch && <span className="tag"><Repeat size={11} style={{ verticalAlign: '-1px' }} /> Rewatch</span>}
+                {otherTags(w).map(t => <span key={t} className="tag">{t}</span>)}
+                <label className="theatre-toggle">
+                  🍿 In a theatre
+                  <button className={`switch ${isTheatre(w) ? 'on' : ''}`} role="switch" aria-checked={isTheatre(w)} aria-label="Watched in a theatre"
+                    onClick={() => onTheatre(w.id, !isTheatre(w))} />
+                </label>
+              </div>
+              {w.review && <div className="review">{w.review}</div>}
+            </motion.div>
+          ))}
+          <AnimatePresence>{fixing && <FixMatch key="fix" filmKey={filmKey} title={first.title} year={first.year} onDone={() => setFixing(false)} />}</AnimatePresence>
+          <div className="links">
+            <button className="btn btn-ghost btn-sm" onClick={() => setFixing(f => !f)}>{film ? 'Wrong film?' : 'Find it on TMDB'}</button>
+            {letterboxd && <a className="btn btn-ghost btn-sm" href={letterboxd} target="_blank" rel="noopener noreferrer">Open on Letterboxd <ExternalLink size={14} /></a>}
+            {film?.tmdb_id && <a className="btn btn-ghost btn-sm" href={`https://www.themoviedb.org/movie/${film.tmdb_id}`} target="_blank" rel="noopener noreferrer">TMDB <ExternalLink size={14} /></a>}
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
