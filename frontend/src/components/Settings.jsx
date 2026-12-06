@@ -78,7 +78,7 @@ export default function Settings({ onClose }) {
         <section>
           <h3>Import your export</h3>
           <ImportDrop compact />
-          <p className="muted small">Get it from <ExportLink />. Importing again only adds what's new, and fills in tags and reviews.</p>
+          <p className="muted small"><ExportLink>Download a fresh export</ExportLink> and drop it here. Importing again only adds what's new, and fills in tags and reviews.</p>
         </section>
 
         <section>

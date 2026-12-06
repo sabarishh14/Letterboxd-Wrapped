@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ExternalLink, Play, RefreshCw, Tag } from 'lucide-react';
+import { Download, Play, RefreshCw, Tag } from 'lucide-react';
 import { BarChart, DayChart, RatingChart, TheatreYears, WeekChart, monthItems } from './Charts.jsx';
 import { CountUp, Poster, Reveal, Stars } from './ui.jsx';
 import { EXPORT_URL, ImportButton } from './Start.jsx';
@@ -140,7 +140,7 @@ export default function StatsPage({ stats: d, year, years, setYear, onPlay, onOp
               <div className="unmatched feed-only">
                 <span>Your feed only brings your latest ~50 watches, without tags. <b>Import your export</b> for your whole history.</span>
                 <div className="row">
-                  <a className="btn btn-ghost btn-sm" href={EXPORT_URL} target="_blank" rel="noopener noreferrer">Get your export <ExternalLink size={14} /></a>
+                  <a className="btn btn-ghost btn-sm" href={EXPORT_URL} target="_blank" rel="noopener noreferrer"><Download size={14} /> Download export</a>
                   <ImportButton />
                 </div>
               </div>

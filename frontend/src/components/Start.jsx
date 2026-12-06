@@ -1,17 +1,17 @@
 import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, AtSign, ExternalLink, FileArchive, Rss, Upload } from 'lucide-react';
+import { ArrowRight, AtSign, Download, FileArchive, Rss, Upload } from 'lucide-react';
 import { useStore } from '../store.jsx';
 
-/** Letterboxd's page where the export is made (you sign in there). */
-export const EXPORT_URL = 'https://letterboxd.com/settings/data/';
+/** Letterboxd's export: the ZIP downloads straight away (after signing in, if asked). */
+export const EXPORT_URL = 'https://letterboxd.com/data/export/';
 const ACCEPT = '.zip,.csv,application/zip,text/csv';
 
-/** A link to that page. */
-export function ExportLink({ children = 'Settings → Data → Export your data' }) {
+/** A link that downloads it. */
+export function ExportLink({ children = 'Download your export from Letterboxd' }) {
   return (
     <a className="export-link" href={EXPORT_URL} target="_blank" rel="noopener noreferrer">
-      {children} <ExternalLink size={13} />
+      <Download size={13} /> {children}
     </a>
   );
 }
@@ -102,7 +102,7 @@ export default function Start() {
             <div><h2>Import your history</h2><div className="tag-line">Everything you've ever logged, tags included</div></div>
           </div>
           <div className="steps">
-            <span>1. On Letterboxd: <ExportLink /></span>
+            <span>1. <ExportLink /></span>
             <span>2. Drop the ZIP it downloads here</span>
           </div>
           <ImportDrop />

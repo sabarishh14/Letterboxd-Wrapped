@@ -1,5 +1,5 @@
 /**
- * Reading a Letterboxd data export (Settings → Data → Export your data), in the
+ * Reading a Letterboxd data export (letterboxd.com/data/export/), in the
  * browser: the ZIP, or its diary.csv on its own. Its diary is every logged
  * watch; reviews.csv adds the review written for a watch, likes/films.csv the
  * ♥, and watched.csv the films marked watched without a diary entry.

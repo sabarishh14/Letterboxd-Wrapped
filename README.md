@@ -2,7 +2,7 @@
 
 Your Letterboxd diary, turned into stats and a year-in-film story you can play and share.
 
-- **Import your history.** Drop the ZIP from Letterboxd's *Settings → Data → Export your data*. Every watch, rating and tag comes in.
+- **Import your history.** [Download your export](https://letterboxd.com/data/export/) from Letterboxd and drop the ZIP in. Every watch, rating and tag comes in.
 - **Stay up to date.** Connect a public username and the newest diary entries (about the last 50) come in from Letterboxd's feed each time you open the site.
 - **Theatre trips.** A watch tagged `theatre`, `cinema` or the like counts as a theatre trip. The feed has no tags, so watches from it can be marked by hand.
 - **Your Wrapped.** A full-screen story for any year, ending in a card you can save as an image.
