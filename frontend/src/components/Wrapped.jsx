@@ -11,6 +11,7 @@ import { MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, dayLabel, languageLabel, peak
 // shown only when there's something to say; the last is a card to save.
 
 const SLIDE_MS = 6500;
+const LIST_MS = 9000;      // a top five with a list to open: time to read it, and to tap
 const PALETTES = {
   midnight: ['linear-gradient(160deg,#312e81,#6366f1 45%,#06b6d4)', 'linear-gradient(165deg,#4c1d95,#7c3aed 50%,#db2777)',
        'linear-gradient(160deg,#0c4a6e,#0891b2 50%,#22d3ee)', 'linear-gradient(160deg,#7c2d12,#ea580c 50%,#f59e0b)',
@@ -67,7 +68,8 @@ function Also({ films, onMore }) {
   const rest = names.length - shown;
   const stars = <Stars rating={films[0].rating} className="stars-white" />;
   if (!rest) return <p className="also">Also {stars}: <b>{names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]}</b></p>;
-  return <button className="also" onClick={() => onMore(films)}>Also {stars}: <b>{names.slice(0, shown).join(', ')} and <u>{rest} more</u></b></button>;
+  // Only "4 more" opens the list: a tap anywhere else moves the story, as it does all over.
+  return <p className="also">Also {stars}: <b>{names.slice(0, shown).join(', ')} and <button onClick={() => onMore(films)}>{rest} more</button></b></p>;
 }
 
 /** All of them with their posters, over the paused story. */
@@ -96,7 +98,7 @@ function comparison({ now, then, before, soFar }) {
 
 /** Five films, best first, one row each, then any others rated the same as the fifth. */
 function topSlide(id, kicker, title, { films, also }) {
-  return { id, render: ({ onMore }) => (
+  return { id, ms: also.length ? LIST_MS : SLIDE_MS, render: ({ onMore }) => (
     <>
       <motion.div className="kicker" {...rise(0.1)}>{kicker}</motion.div>
       <motion.h2 {...rise(0.25)}>{title}</motion.h2>
@@ -374,6 +376,7 @@ export default function Wrapped({ stats, year, theme, onClose }) {
   const [elapsed, setElapsed] = useState(0);
   const [more, setMore] = useState(null);
   const slide = slides[index];
+  const slideMs = slide.ms || SLIDE_MS;
   // Holding pauses; letting go after a hold doesn't also skip, like a story.
   const heldSince = useRef(0);
   const hold = { onPointerDown: () => { heldSince.current = Date.now(); setPaused(true); },
@@ -391,7 +394,7 @@ export default function Wrapped({ stats, year, theme, onClose }) {
     let frame;
     const tick = (now) => {
       const t = now - started;
-      if (t >= SLIDE_MS) { go(1); return; }
+      if (t >= slideMs) { go(1); return; }
       setElapsed(t);
       frame = requestAnimationFrame(tick);
     };
@@ -424,7 +427,7 @@ export default function Wrapped({ stats, year, theme, onClose }) {
         <div className="story-bg" style={{ background: palette[index % palette.length] }} />
         <div className="story-bars">
           {slides.map((s, i) => (
-            <div key={s.id}><div style={{ width: i < index ? '100%' : i === index ? (slide.last ? '100%' : `${(elapsed / SLIDE_MS) * 100}%`) : '0%' }} /></div>
+            <div key={s.id}><div style={{ width: i < index ? '100%' : i === index ? (slide.last ? '100%' : `${(elapsed / slideMs) * 100}%`) : '0%' }} /></div>
           ))}
         </div>
         <div className="story-top">

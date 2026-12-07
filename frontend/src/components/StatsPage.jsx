@@ -233,7 +233,7 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
           {/* ─── BY WEEK ─── */}
           <Reveal><WeekChart byWeek={d.by_week} year={year} onOpenWeek={week => filterTo({ week })} /></Reveal>
 
-          {year !== 'all' && <Reveal><Calendar year={year} byDate={d.by_date} today={d.today} onOpenDay={date => filterTo({ date })} /></Reveal>}
+          {year !== 'all' && <Reveal><Calendar year={year} byDate={d.by_date} theatreDays={d.theatre_days} today={d.today} onOpenDay={date => filterTo({ date })} /></Reveal>}
 
           {/* ─── BY YEAR (all time) ─── */}
           {year === 'all' && d.films_by_year.length > 0 && (

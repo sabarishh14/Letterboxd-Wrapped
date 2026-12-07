@@ -3,20 +3,22 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, Popcorn, Repeat, Search, X } from 'lucide-react';
 import { Poster, Stars } from './ui.jsx';
 import { isTheatre, peopleOn } from '../lib/diary.js';
-import { MONTHS_LONG, WEEKDAYS_LONG, chartWeek, dayLabel, languageLabel, parseDay, starsLabel, weekLabel } from '../lib/format.js';
+import { MONTHS_LONG, WEEKDAYS_LONG, chartWeek, dayLabel, languageLabel, parseDay, plural, starsLabel, weekLabel } from '../lib/format.js';
 import { countryLabel } from '../lib/region.js';
 
 const PAGE = 60;
 const JOBS = ['directors', 'cast', 'composers'];
 
-/** Every watch, filtered the way a stats chart asked (or by the visitor), newest first. */
+/** Every watch, filtered the way a stats chart asked (or by the visitor), newest first. Where the chart
+ *  counts films (a person's, a country's), a film watched twice is there once. */
 export default function FilmsPage({ entries, films, filter, setFilter, onOpen }) {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('new');
   const [shown, setShown] = useState(PAGE);
   useEffect(() => setShown(PAGE), [filter, q, sort]);
 
-  const list = useMemo(() => {
+  const byFilm = !!(filter.person || filter.country || filter.decade || filter.language);
+  const { list, watches, times } = useMemo(() => {
     const wantYear = filter.year && filter.year !== 'all' ? Number(filter.year) : null;
     const needle = q.trim().toLowerCase();
     const out = entries.filter(e => {
@@ -42,8 +44,12 @@ export default function FilmsPage({ entries, films, filter, setFilter, onOpen })
       rating: (a, b) => (b.rating || 0) - (a.rating || 0) || (a.date < b.date ? 1 : -1),
       runtime: (a, b) => (films[b.filmKey]?.runtime || 0) - (films[a.filmKey]?.runtime || 0),
     }[sort];
-    return out.sort(cmp);
-  }, [entries, films, filter, q, sort]);
+    out.sort(cmp);
+    const times = {};
+    const once = out.filter(e => { times[e.filmKey] = (times[e.filmKey] || 0) + 1; return times[e.filmKey] === 1; });
+    return { list: byFilm ? once : out, watches: out.length, times };
+  }, [entries, films, filter, q, sort, byFilm]);
+  const filmCount = Object.keys(times).length;
 
   const chips = [
     filter.year && filter.year !== 'all' && ['year', filter.year],
@@ -82,7 +88,7 @@ export default function FilmsPage({ entries, films, filter, setFilter, onOpen })
             <button aria-label={`Clear ${key}`} onClick={() => setFilter({ ...filter, [key]: key === 'year' ? 'all' : undefined })}><X size={14} /></button>
           </motion.span>
         ))}
-        <span className="films-count">{list.length.toLocaleString('en-IN')} {list.length === 1 ? 'watch' : 'watches'}</span>
+        <span className="films-count">{plural(filmCount, 'film', 'films')}{watches !== filmCount && ` · ${plural(watches, 'watch', 'watches')}`}</span>
       </div>
 
       {list.length === 0 ? (
@@ -94,7 +100,7 @@ export default function FilmsPage({ entries, films, filter, setFilter, onOpen })
               const f = films[e.filmKey];
               return (
                 <motion.button
-                  key={e.id}
+                  key={byFilm ? e.filmKey : e.id}
                   className="film-card"
                   layout
                   initial={{ opacity: 0, y: 16, scale: 0.96 }}
@@ -107,7 +113,8 @@ export default function FilmsPage({ entries, films, filter, setFilter, onOpen })
                     <Poster path={f?.poster_path} name={e.title} />
                     <div className="badges">
                       {isTheatre(e) && <span title="In a theatre">🍿</span>}
-                      {e.rewatch && <span title="Rewatch"><Repeat size={11} /></span>}
+                      {byFilm && times[e.filmKey] > 1 && <span title={`Watched ${times[e.filmKey]} times`}>×{times[e.filmKey]}</span>}
+                      {!byFilm && e.rewatch && <span title="Rewatch"><Repeat size={11} /></span>}
                       {e.liked && <span title="Liked"><Heart size={11} fill="#ff6b8b" color="#ff6b8b" /></span>}
                     </div>
                   </div>

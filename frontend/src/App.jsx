@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useStore } from './store.jsx';
 import { computeStats } from './lib/stats.js';
-import { isSeries } from './lib/diary.js';
+import { isSeries, oneFilmEach } from './lib/diary.js';
 import { homeCountry } from './lib/region.js';
 import { Busy, Footer, Toast, TopBar } from './components/Chrome.jsx';
 import Start from './components/Start.jsx';
@@ -24,7 +24,7 @@ const pageMotion = {
 export default function App() {
   const { ready, entries: all, films, settings, busy, setTheatre, retryUnmatched } = useStore();
   // Series (Letterboxd lists some miniseries) are kept, but nothing counts or shows them.
-  const entries = useMemo(() => all.filter(e => !isSeries(films[e.filmKey])), [all, films]);
+  const entries = useMemo(() => oneFilmEach(all.filter(e => !isSeries(films[e.filmKey])), films), [all, films]);
   const [page, setPage] = useState('stats');
   const [year, setYear] = useState(null);
   const [filter, setFilter] = useState({ year: 'all' });

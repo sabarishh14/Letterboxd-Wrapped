@@ -15,10 +15,9 @@ export function Compare({ compare: c }) {
     <>
       <div className="stats-section-header">
         <span className="stats-section-title">🆚 Compared with {c.before}</span>
-        {c.soFar && <span className="stats-section-hint">Both up to today's date</span>}
       </div>
       <div className="compare">
-        <div className="compare-headline">{headline}</div>
+        <div className="compare-headline">{headline}{c.soFar && <small>You finished {c.before} on {plural(c.whole, 'film', 'films')}.</small>}</div>
         <div className="compare-rows">
           {rows.map(([label, key]) => {
             const change = Math.round((c.now[key] - c.then[key]) * 10) / 10;
@@ -27,7 +26,7 @@ export function Compare({ compare: c }) {
               <div key={key}>
                 <span>{label}</span>
                 <b>{show(c.now[key])}</b>
-                <small>{change ? `${change > 0 ? '▲' : '▼'} ${show(Math.abs(change))}` : 'Same'} · {show(c.then[key])} in {c.before}</small>
+                <small>{change ? `${change > 0 ? '▲' : '▼'} ${show(Math.abs(change))}` : 'Same'} · {show(c.then[key])} {c.soFar ? `by ${dayLabel(c.until)}` : `in ${c.before}`}</small>
               </div>
             );
           })}
@@ -69,17 +68,18 @@ export function People({ people, onOpen }) {
 const firstOf = (year, month) => (new Date(year, month, 1).getDay() + 6) % 7;      // Monday first
 const daysIn = (year, month) => new Date(year, month + 1, 0).getDate();
 
-/** Every day of a year, a month at a time: the more films, the stronger the colour. */
-export function Calendar({ year, byDate, today, onOpenDay }) {
+/** Every day of a year, a month at a time: the more films, the stronger the colour. Popcorn for a theatre trip. */
+export function Calendar({ year, byDate, theatreDays, today, onOpenDay }) {
   const [over, setOver] = useState(null);
   const y = Number(year);
   const days = Object.keys(byDate).length;
-  const says = (iso) => `${dayLabel(iso)} · ${byDate[iso].length > 2 ? `${byDate[iso].slice(0, 2).join(', ')} and ${byDate[iso].length - 2} more` : byDate[iso].join(', ')}`;
+  const trips = new Set(theatreDays);
+  const says = (iso) => `${trips.has(iso) ? '🍿 ' : ''}${dayLabel(iso)} · ${byDate[iso].length > 2 ? `${byDate[iso].slice(0, 2).join(', ')} and ${byDate[iso].length - 2} more` : byDate[iso].join(', ')}`;
   return (
     <>
       <div className="stats-section-header">
         <span className="stats-section-title">🗓️ Calendar</span>
-        <span className={`stats-section-hint keep ${over ? 'is-live' : ''}`}>{over ? says(over) : `${plural(days, 'day', 'days')} with a film`}</span>
+        <span className={`stats-section-hint keep ${over ? 'is-live' : ''}`}>{over ? says(over) : `${plural(days, 'day', 'days')}${trips.size ? ` · ${trips.size} 🍿` : ' with a film'}`}</span>
       </div>
       <div className="calendar" onMouseLeave={() => setOver(null)}>
         <div className="calendar-months">
@@ -91,14 +91,14 @@ export function Calendar({ year, byDate, today, onOpenDay }) {
                   const iso = isoDay(new Date(y, m, i + 1));
                   const place = i === 0 ? { gridColumnStart: firstOf(y, m) + 1 } : undefined;
                   if (!byDate[iso]) return <i key={iso} style={place} className={iso > today ? 'later' : ''} />;
-                  return <button key={iso} style={place} className={`films-${Math.min(3, byDate[iso].length)}`} aria-label={says(iso)}
+                  return <button key={iso} style={place} className={`films-${Math.min(3, byDate[iso].length)} ${trips.has(iso) ? 'theatre' : ''}`} aria-label={`${says(iso)}${trips.has(iso) ? ', in a theatre' : ''}`}
                     onMouseEnter={() => setOver(iso)} onFocus={() => setOver(iso)} onBlur={() => setOver(null)} onClick={() => onOpenDay(iso)} />;
                 })}
               </div>
             </div>
           ))}
         </div>
-        <div className="calendar-key"><i /> None <i className="films-1" /> 1 film <i className="films-2" /> 2 <i className="films-3" /> 3 or more</div>
+        <div className="calendar-key"><i /> None <i className="films-1" /> 1 film <i className="films-2" /> 2 <i className="films-3" /> 3 or more{trips.size > 0 && <><i className="theatre" /> Theatre</>}</div>
       </div>
     </>
   );

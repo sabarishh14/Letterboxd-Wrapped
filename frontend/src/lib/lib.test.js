@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { parseCsv } from './csv.js';
 import { readExport, isTheatreTag, usernameOf, ExportError } from './letterboxdExport.js';
-import { mergeWatches, filmKeyOf, unmatchedFilms, isTheatre, titleMatched, isSeries, outdatedFilms } from './diary.js';
+import { mergeWatches, filmKeyOf, unmatchedFilms, isTheatre, titleMatched, isSeries, outdatedFilms, oneFilmEach } from './diary.js';
 import { computeStats } from './stats.js';
 import { themeOf } from './themes.js';
 import { countryLabel, homeCountry } from './region.js';
@@ -249,10 +249,12 @@ test('more stats: people, release days, last year, milestones, places and decade
   assert.deepEqual(s.people.cast.map(p => [p.name, p.count]), [['Vijay', 2], ['Trisha', 1]]);
   assert.deepEqual(s.people.directors.map(p => [p.name, p.count]), [['Ethan Coen', 2], ['Joel Coen', 1]]);
   assert.deepEqual([s.compare.before, s.compare.soFar, s.compare.now.films, s.compare.then.films], [2025, true, 5, 1]);
+  assert.deepEqual([s.compare.until, s.compare.whole], ['2025-06-01', 2]);
   assert.deepEqual(s.films_by_country, [{ code: 'US', count: 2 }, { code: 'GB', count: 1 }, { code: 'IN', count: 1 }]);
   assert.deepEqual(s.films_by_decade.map(d => [d.decade, d.count]), [[1990, 1], [2000, 0], [2010, 0], [2020, 4]]);
   assert.deepEqual([s.milestones.map(m => [m.n, m.name]), s.next_milestone], [[[1, 'Day one']], { n: 25, left: 20 }]);
   assert.deepEqual(s.by_date['2026-02-02'], ['Day one']);
+  assert.deepEqual(s.theatre_days, ['2026-01-14']);
   assert.equal(computeStats(entries, films, '2025', new Date(2026, 5, 1)).compare, null);
   assert.deepEqual(outdatedFilms(entries.slice(2, 4), { ...films, [entries[2].filmKey]: { tmdb_id: 3, facts: 2 } }, 2), [{ key: entries[3].filmKey, title: '', tmdb_id: 4 }]);
 });
@@ -263,4 +265,14 @@ test('country: from the time zone, whatever the browser speaks', () => {
   assert.equal(homeCountry('America/Chicago', 'ta-IN'), 'US');
   assert.equal(homeCountry('UTC', 'fr-FR'), 'FR');
   assert.equal(countryLabel('IN'), 'India');
+});
+
+test('a film Letterboxd renamed counts once, and so does a watch both names have', () => {
+  const watch = (title, year, date, more = {}) => ({ id: `${title}@${date}`, filmKey: filmKeyOf(title, year), title, year, date, rating: null, tags: [], theatre: null, ...more });
+  const entries = [watch('F1', '2025', '2025-06-27', { tags: ['theatre'] }), watch('F1: The Movie', '2025', '2025-06-27', { rating: 4 }),
+    watch('F1: The Movie', '2025', '2025-09-01'), watch('Heat', '1995', '2025-09-02'), watch('Wrongly Matched', '1995', '2025-09-03')];
+  const films = { 'f1|2025': { tmdb_id: 1 }, 'f1: the movie|2025': { tmdb_id: 1 }, 'heat|1995': { tmdb_id: 2 }, 'wrongly matched|1995': { tmdb_id: 2 } };
+  const merged = oneFilmEach(entries, films);
+  assert.deepEqual(merged.map(e => [e.filmKey, e.date]), [['f1|2025', '2025-06-27'], ['f1|2025', '2025-09-01'], ['heat|1995', '2025-09-02'], ['wrongly matched|1995', '2025-09-03']]);
+  assert.deepEqual([merged[0].rating, merged[0].tags], [4, ['theatre']]);
 });

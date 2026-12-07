@@ -105,6 +105,36 @@ export const outdatedFilms = (entries, films, facts) => filmsNamed(entries)
   .filter(({ key }) => films[key]?.tmdb_id && !isSeries(films[key]) && (films[key].facts || 1) < facts)
   .map(({ key }) => ({ key, title: '', tmdb_id: films[key].tmdb_id }));
 
+const plainTitle = (title) => title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** Letterboxd sometimes renames a film (F1, then F1: The Movie) or changes its year, so the export and
+ *  the feed can name one film two ways. Those count as one film here, and a watch both have as one
+ *  watch. Only for names that go together: two others on one TMDB film are a wrong match, to be fixed. */
+export function oneFilmEach(entries, films) {
+  const byId = new Map(), keys = new Map();
+  for (const { filmKey, title } of entries) {
+    const id = films[filmKey]?.tmdb_id, name = plainTitle(title);
+    if (!id || isSeries(films[filmKey]) || keys.has(filmKey)) continue;
+    const same = (byId.get(id) || []).find(f => f.name === name || f.name.startsWith(`${name} `) || name.startsWith(`${f.name} `));
+    keys.set(filmKey, same ? same.filmKey : filmKey);
+    if (!same) byId.set(id, [...(byId.get(id) || []), { filmKey, name }]);
+  }
+  const out = [], seen = new Map();
+  for (const e of entries) {
+    const filmKey = keys.get(e.filmKey) || e.filmKey;
+    const watch = entryIdOf(filmKey, e.date);
+    if (seen.has(watch)) {
+      const kept = out[seen.get(watch)];
+      out[seen.get(watch)] = { ...kept, rating: kept.rating || e.rating, review: kept.review || e.review, liked: kept.liked || e.liked,
+        rewatch: kept.rewatch || e.rewatch, theatre: kept.theatre ?? e.theatre, tags: [...new Set([...(kept.tags || []), ...(e.tags || [])])] };
+    } else {
+      seen.set(watch, out.length);
+      out.push(filmKey === e.filmKey ? e : { ...e, filmKey });
+    }
+  }
+  return out;
+}
+
 /** Who did a job on a film ('directors', 'cast' or 'composers'): [{name, photo}]. */
 export const peopleOn = (film, job) => film?.[job] || (job === 'directors' && film?.director ? [{ name: film.director }] : []);
 

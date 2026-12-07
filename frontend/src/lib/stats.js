@@ -238,7 +238,8 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
     const before = Number(year) - 1, soFar = Number(year) === today.getFullYear();
     const until = `${before}${soFar ? isoDay(today).slice(4) : '-12-31'}`;
     const then = entries.filter(e => yearOf(e.date) === before && e.date <= until);
-    if (then.length && logs.length) compare = { before, soFar, now: totals(logs, films), then: totals(then, films) };
+    const whole = new Set(entries.filter(e => yearOf(e.date) === before).map(e => e.filmKey)).size;
+    if (then.length && logs.length) compare = { before, soFar, until, whole, now: totals(logs, films), then: totals(then, films) };
   }
 
   // The 100th film and the like: of the year, or of the whole diary. A rewatch isn't another film.
@@ -250,6 +251,7 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
 
   const by_date = {};
   for (const e of logs) (by_date[e.date] ||= []).push(e.title);
+  const theatre_days = [...new Set(logs.filter(isTheatre).map(e => e.date))];
 
   const places = {}, decades = {};
   for (const key of uniqueKeys) {
@@ -277,7 +279,7 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
     by_week, by_month, by_day, rating_distribution, theatre_stats,
     extremes: { longest, shortest, oldest, newest },
     films_by_year, films_by_language, films_by_country, films_by_decade, most_rewatched, longest_streak,
-    people, first_day, first_days, compare, milestones, next_milestone, by_date,
+    people, first_day, first_days, compare, milestones, next_milestone, by_date, theatre_days,
     wrapped: {
       top_all: topFive(allRated),
       top_released: topFive(year === 'all' ? [] : allRated.filter(m => m.release_year === Number(year))),

@@ -1183,6 +1183,7 @@
 .compare, .people-group, .calendar { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem 1.5rem; }
 .compare { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.1rem 2.5rem; }
 .compare-headline { flex: 1 1 240px; font-family: var(--font-display); font-size: 1.35rem; font-weight: 800; line-height: 1.2; }
+.compare-headline small { display: block; margin-top: 0.3rem; font-family: var(--font-body); font-size: 0.85rem; font-weight: 500; color: var(--text3); }
 .compare-rows { flex: 3 1 480px; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem; }
 .compare-rows > div { display: flex; flex-direction: column; gap: 0.1rem; }
 .compare-rows span { font-size: 0.75rem; color: var(--text3); }
@@ -1202,6 +1203,7 @@
 .calendar-months > div > span { display: block; margin-bottom: 0.4rem; font-size: 0.75rem; font-weight: 600; color: var(--text3); }
 .calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
 .calendar-days > *, .calendar-key i { display: block; aspect-ratio: 1; border-radius: 3px; background: var(--bg3); }
+[data-theme="midnight"] .calendar-days > i, [data-theme="midnight"] .calendar-key i:first-child { background: #202a40; }
 [data-theme="matinee"] .calendar-days > i, [data-theme="matinee"] .calendar-key i:first-child { background: var(--bg2); }
 [data-theme="matinee"] .calendar .films-1 { background: rgba(var(--accent-rgb), 0.5); }
 [data-theme="matinee"] .calendar .films-2 { background: rgba(var(--accent-rgb), 0.75); }
@@ -1209,11 +1211,15 @@
 .calendar .films-1 { background: rgba(var(--accent-rgb), 0.42); }
 .calendar .films-2 { background: rgba(var(--accent-rgb), 0.7); }
 .calendar .films-3 { background: var(--accent); }
+.calendar .theatre { position: relative; }
+.calendar .theatre::after { content: ''; position: absolute; inset: 8%; background: url('../assets/popcorn.png') center / contain no-repeat; }
+.calendar-key .theatre { width: 16px; background: none !important; }
+.calendar-key .theatre::after { inset: 0; }
 .calendar-days button { cursor: pointer; transition: transform 0.15s; }
 .calendar-days button:hover, .calendar-days button:focus-visible { transform: scale(1.25); outline: 2px solid var(--text); outline-offset: 0; }
-.calendar-key { display: flex; align-items: center; gap: 0.35rem; margin-top: 1.1rem; font-size: 0.75rem; color: var(--text3); }
+.calendar-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 1.1rem; font-size: 0.75rem; color: var(--text3); }
 .calendar-key i { width: 12px; }
-.calendar-key i + i, .calendar-key i:not(:first-child) { margin-left: 0.6rem; }
+.calendar-key i:not(:first-child) { margin-left: 0.5rem; }
 
 .milestones { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.75rem; }
 .milestones button { display: flex; align-items: center; gap: 0.9rem; min-width: 0; padding: 0.65rem; border-radius: 12px; border: 1px solid var(--border); background: var(--bg2); text-align: left; transition: border-color 0.2s, transform 0.2s; }
