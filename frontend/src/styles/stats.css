@@ -1203,8 +1203,8 @@
 .calendar-months > div > span { display: block; margin-bottom: 0.4rem; font-size: 0.75rem; font-weight: 600; color: var(--text3); }
 .calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
 .calendar-days > *, .calendar-key i { display: block; aspect-ratio: 1; border-radius: 3px; background: var(--bg3); }
-[data-theme="midnight"] .calendar-days > i, [data-theme="midnight"] .calendar-key i:first-child { background: #202a40; }
-[data-theme="matinee"] .calendar-days > i, [data-theme="matinee"] .calendar-key i:first-child { background: var(--bg2); }
+[data-theme="midnight"] .calendar-days > i { background: #202a40; }
+[data-theme="matinee"] .calendar-days > i { background: var(--bg2); }
 [data-theme="matinee"] .calendar .films-1 { background: rgba(var(--accent-rgb), 0.5); }
 [data-theme="matinee"] .calendar .films-2 { background: rgba(var(--accent-rgb), 0.75); }
 .calendar-days .later { opacity: 0.4; }
@@ -1217,9 +1217,14 @@
 .calendar-key .theatre::after { inset: 0; }
 .calendar-days button { cursor: pointer; transition: transform 0.15s; }
 .calendar-days button:hover, .calendar-days button:focus-visible { transform: scale(1.25); outline: 2px solid var(--text); outline-offset: 0; }
-.calendar-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 1.1rem; font-size: 0.75rem; color: var(--text3); }
+.calendar-days .faded { opacity: 0.14; }
+.calendar-key { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
+.calendar-key button { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.75rem; border-radius: 999px; border: 1px solid var(--border2); font-size: 0.8rem; color: var(--text3); transition: border-color 0.2s, background 0.2s; }
+.calendar-key button:hover, .calendar-key button.active { border-color: var(--accent); }
+.calendar-key button.active { background: rgba(var(--accent-rgb), 0.14); color: var(--text); }
+.calendar-key b { color: var(--text); }
 .calendar-key i { width: 12px; }
-.calendar-key i:not(:first-child) { margin-left: 0.5rem; }
+.calendar-note { margin-top: 0.8rem; font-size: 0.78rem; color: var(--text3); }
 
 .milestones { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.75rem; }
 .milestones button { display: flex; align-items: center; gap: 0.9rem; min-width: 0; padding: 0.65rem; border-radius: 12px; border: 1px solid var(--border); background: var(--bg2); text-align: left; transition: border-color 0.2s, transform 0.2s; }
