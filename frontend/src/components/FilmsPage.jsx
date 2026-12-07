@@ -1,131 +1,208 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Heart, Popcorn, Repeat, Search, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
+import { ArrowUpDown, Heart, MessageSquareText, Popcorn, Repeat, Search, SlidersHorizontal, Star, Ticket, X } from 'lucide-react';
+import Dropdown from './Dropdown.jsx';
 import { Poster, Stars } from './ui.jsx';
-import { isTheatre, peopleOn } from '../lib/diary.js';
-import { MONTHS_LONG, WEEKDAYS_LONG, chartWeek, dayLabel, languageLabel, parseDay, plural, starsLabel, weekLabel } from '../lib/format.js';
-import { countryLabel } from '../lib/region.js';
+import { isTheatre } from '../lib/diary.js';
+import { FILTERS, RATINGS, SORTS, TOGGLES, activeFilters, activeToggles, applyFilter, choicesFor, contextOf, listsFilms, picksOf, ratedUpFrom, textOf } from '../lib/filters.js';
+import { MONTHS_LONG, MONTHS_SHORT, plural } from '../lib/format.js';
 
 const PAGE = 60;
-const JOBS = ['directors', 'cast', 'composers'];
+const ICONS = { theatre: Popcorn, firstDay: Ticket, liked: Heart, rewatch: Repeat, review: MessageSquareText };
+const VIEWS = [['films', 'Show once'], ['watches', 'Show each watch']];
+const monthIndex = (iso) => Number(iso.slice(5, 7)) - 1;
 
-/** Every watch, filtered the way a stats chart asked (or by the visitor), newest first. Where the chart
- *  counts films (a person's, a country's), a film watched twice is there once. */
-export default function FilmsPage({ entries, films, filter, setFilter, onOpen }) {
+/** Headings for a list in the order it was watched: months, or years when months would have a film or
+ *  two each, or none. {length: how much of the date names one, counts: {'2026-11': 12}} */
+function headings(list) {
+  for (const length of [7, 4]) {
+    const counts = {};
+    for (const e of list) counts[e.date.slice(0, length)] = (counts[e.date.slice(0, length)] || 0) + 1;
+    if (list.length >= 3 * Object.keys(counts).length) return { length, counts };
+  }
+  return null;
+}
+
+/** Two buttons to choose between. */
+function Switch({ label, options, value, onChange }) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map(([key, text]) => <button key={key} aria-pressed={value === key} className={value === key ? 'active' : ''} onClick={() => onChange(key)}>{text}</button>)}
+    </div>
+  );
+}
+
+/** Five stars, each in two halves: picks that rating and everything above it. */
+function StarPicker({ from, onPick }) {
+  const [over, setOver] = useState(null);
+  const lit = over ?? from ?? 0;
+  return (
+    <div className="star-picker">
+      <span>At least</span>
+      <div onPointerLeave={() => setOver(null)}>
+        {[1, 2, 3, 4, 5].map(n => (
+          <span key={n} className="star">
+            <Star />
+            <i style={{ width: `${Math.max(0, Math.min(1, lit - n + 1)) * 100}%` }}><Star fill="currentColor" /></i>
+            {[n - 0.5, n].map(r => (
+              <button key={r} aria-label={`At least ${r} ${r === 1 ? 'star' : 'stars'}`} aria-pressed={from === r} onClick={() => onPick(r)}
+                      onPointerEnter={e => { if (e.pointerType === 'mouse') setOver(r); }} />
+            ))}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Card({ e, film, times, theatre, byFilm, date, onOpen, index }) {
+  return (
+    <motion.button className="film-card" onClick={() => onOpen(e.filmKey)}
+      initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: Math.min(index % PAGE, 16) * 0.02 }}>
+      <div className="poster">
+        <Poster path={film?.poster_path} name={e.title} />
+        <div className="badges">
+          {theatre && <span title="In a theatre">🍿</span>}
+          {byFilm && times > 1 && <span title={`Watched ${times} times`}>×{times}</span>}
+          {!byFilm && e.rewatch && <span title="Rewatch"><Repeat size={11} /></span>}
+          {e.liked && <span title="Liked"><Heart size={11} fill="#ff6b8b" color="#ff6b8b" /></span>}
+        </div>
+      </div>
+      <div className="title">{e.title}</div>
+      <div className="meta"><span>{date}</span><Stars rating={e.rating} /></div>
+    </motion.button>
+  );
+}
+
+/** One filter's dropdown. Where a film can have several (its genres, its actors), two or more picks can
+ *  mean any of them or all of them together. */
+function FilterDrop({ f, entries, films, filter, context, q, setFilter }) {
+  const picked = picksOf(filter, f.key);
+  const choices = useCallback(() => choicesFor(f.key, entries, films, filter, context, q), [f, entries, films, filter, context, q]);
+  const change = (values) => setFilter({ ...filter, [f.key]: values });
+  const from = f.key === 'rating' ? ratedUpFrom(picked) : null;
+  return (
+    <Dropdown label={f.label} picked={picked} shown={textOf(f, filter)} choices={choices} onChange={change}>
+      {f.key === 'rating' && <StarPicker from={from} onPick={r => change(from === r ? [] : RATINGS.filter(x => x >= r))} />}
+      {f.several && (
+        <div className="dd-match">
+          <Switch label="Match" options={[['any', 'Any of them'], ['all', 'All together']]} value={filter.together?.[f.key] ? 'all' : 'any'}
+                  onChange={how => setFilter({ ...filter, together: { ...filter.together, [f.key]: how === 'all' } })} />
+        </div>
+      )}
+    </Dropdown>
+  );
+}
+
+/** The whole diary, filtered the way a stats chart asked or by hand. A film seen twice is there twice
+ *  as watches, or once when it's films being looked at (an actor's, a country's). */
+export default function FilmsPage({ entries, films, country, filter, setFilter, onOpen }) {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('new');
   const [shown, setShown] = useState(PAGE);
+  const [more, setMore] = useState(false);
   useEffect(() => setShown(PAGE), [filter, q, sort]);
 
-  const byFilm = !!(filter.person || filter.country || filter.decade || filter.language);
-  const { list, watches, times } = useMemo(() => {
-    const wantYear = filter.year && filter.year !== 'all' ? Number(filter.year) : null;
-    const needle = q.trim().toLowerCase();
-    const out = entries.filter(e => {
-      const d = parseDay(e.date);
-      if (wantYear && d.getFullYear() !== wantYear) return false;
-      if (filter.month && d.getMonth() + 1 !== filter.month) return false;
-      if (filter.week && chartWeek(d) !== filter.week) return false;
-      if (filter.weekday != null && (d.getDay() + 6) % 7 !== filter.weekday) return false;
-      if (filter.rating && e.rating !== filter.rating) return false;
-      if (filter.language && ((films[e.filmKey]?.language || 'unknown').toLowerCase() !== filter.language)) return false;
-      if (filter.theatre && !isTheatre(e)) return false;
-      const film = films[e.filmKey];
-      if (filter.date && e.date !== filter.date) return false;
-      if (filter.country && !film?.countries?.includes(filter.country)) return false;
-      if (filter.decade && Math.floor((film?.release_year || Number(e.year)) / 10) * 10 !== filter.decade) return false;
-      if (filter.person && !peopleOn(film, filter.person.job).some(p => p.name === filter.person.name)) return false;
-      if (needle && !e.title.toLowerCase().includes(needle) && !JOBS.some(job => peopleOn(film, job).some(p => p.name.toLowerCase().includes(needle)))) return false;
-      return true;
-    });
-    const cmp = {
-      new: (a, b) => (a.date < b.date ? 1 : -1),
-      old: (a, b) => (a.date < b.date ? -1 : 1),
-      rating: (a, b) => (b.rating || 0) - (a.rating || 0) || (a.date < b.date ? 1 : -1),
-      runtime: (a, b) => (films[b.filmKey]?.runtime || 0) - (films[a.filmKey]?.runtime || 0),
-    }[sort];
-    out.sort(cmp);
-    const times = {};
-    const once = out.filter(e => { times[e.filmKey] = (times[e.filmKey] || 0) + 1; return times[e.filmKey] === 1; });
-    return { list: byFilm ? once : out, watches: out.length, times };
-  }, [entries, films, filter, q, sort, byFilm]);
-  const filmCount = Object.keys(times).length;
+  const context = useMemo(() => contextOf(entries, country), [entries, country]);
+  const byFilm = listsFilms(filter);
+  const order = SORTS.find(s => s.value === sort);
+  const { list, heads, seen, watches, hours, rating } = useMemo(() => {
+    const all = applyFilter(entries, films, filter, context, q).sort((a, b) => order.cmp(a, b, films));
+    const seen = new Map();                                              // film → {times, theatre}
+    const once = [];
+    for (const e of all) {
+      const before = seen.get(e.filmKey);
+      if (!before) once.push(e);
+      seen.set(e.filmKey, { times: (before?.times || 0) + 1, theatre: before?.theatre || isTheatre(e) });
+    }
+    const list = byFilm ? once : all;
+    const rated = all.filter(e => e.rating > 0);
+    return {
+      list, heads: order.months ? headings(list) : null, seen, watches: all.length,
+      hours: Math.round(all.reduce((sum, e) => sum + (films[e.filmKey]?.runtime || 0), 0) / 60),
+      rating: rated.length ? rated.reduce((sum, e) => sum + e.rating, 0) / rated.length : null,
+    };
+  }, [entries, films, filter, context, q, order, byFilm]);
 
+  const picked = activeFilters(filter), on = activeToggles(filter);
+  const clear = () => { setFilter({ year: 'all' }); setQ(''); };
+
+  const drop = (f) => <FilterDrop key={f.key} {...{ f, entries, films, filter, context, q, setFilter }} />;
+  const toggle = (t) => {
+    const Icon = ICONS[t.key];
+    return (
+      <button key={t.key} className={`dd-btn ${filter[t.key] ? 'active' : ''}`} aria-pressed={!!filter[t.key]} onClick={() => setFilter({ ...filter, [t.key]: !filter[t.key] })}>
+        <Icon size={15} /><span>{t.label}</span>
+      </button>
+    );
+  };
+  // What's picked under More filters, each with a way to take it off.
   const chips = [
-    filter.year && filter.year !== 'all' && ['year', filter.year],
-    filter.month && ['month', MONTHS_LONG[filter.month - 1]],
-    filter.week && ['week', weekLabel(filter.year, filter.week)],
-    filter.weekday != null && ['weekday', `${WEEKDAYS_LONG[filter.weekday]}s`],
-    filter.rating && ['rating', starsLabel(filter.rating)],
-    filter.language && ['language', languageLabel(filter.language)],
-    filter.date && ['date', dayLabel(filter.date)],
-    filter.country && ['country', countryLabel(filter.country)],
-    filter.decade && ['decade', `${filter.decade}s`],
-    filter.person && ['person', `${{ directors: 'Directed by ', cast: 'With ', composers: 'Music by ' }[filter.person.job]}${filter.person.name}`],
-    filter.theatre && ['theatre', 'In a theatre'],
-  ].filter(Boolean);
+    ...picked.filter(f => f.group).flatMap(f => picksOf(filter, f.key).map(v => [
+      `${f.key} ${v}`, (f.chip || f.text)(v, filter), () => setFilter({ ...filter, [f.key]: picksOf(filter, f.key).filter(x => x !== v) })])),
+    ...on.filter(t => t.group).map(t => [t.key, t.label, () => setFilter({ ...filter, [t.key]: false })]),
+  ];
+
+  const cards = [];
+  let head = null;
+  list.slice(0, shown).forEach((e, i) => {
+    const its = heads && e.date.slice(0, heads.length);
+    if (its !== head) {
+      head = its;
+      cards.push(<h3 key={its} className="films-month">{heads.length === 7 && MONTHS_LONG[monthIndex(e.date)]} {its.slice(0, 4)}<span>{heads.counts[its]}</span></h3>);
+    }
+    const { times, theatre } = seen.get(e.filmKey);
+    cards.push(
+      <Card key={byFilm ? e.filmKey : e.id} e={e} film={films[e.filmKey]} times={times} theatre={byFilm ? theatre : isTheatre(e)} byFilm={byFilm}
+            date={`${Number(e.date.slice(8))} ${MONTHS_SHORT[monthIndex(e.date)]}${heads ? '' : ` ’${e.date.slice(2, 4)}`}`} onOpen={onOpen} index={i} />,
+    );
+  });
 
   return (
     <div>
       <div className="films-toolbar">
         <label className="field">
           <Search size={16} style={{ color: 'var(--text2)' }} />
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search films, actors, directors" />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search films or people" />
+          {q && <button className="field-clear" onClick={() => setQ('')} aria-label="Clear search"><X size={15} /></button>}
         </label>
-        <select value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort">
-          <option value="new">Newest first</option>
-          <option value="old">Oldest first</option>
-          <option value="rating">Highest rated</option>
-          <option value="runtime">Longest</option>
-        </select>
-        <button className={`filter-chip ${filter.theatre ? '' : 'off'}`} style={filter.theatre ? undefined : { background: 'var(--card)', color: 'var(--text3)', borderColor: 'var(--border2)' }}
-                onClick={() => setFilter({ ...filter, theatre: !filter.theatre })}>
-          <Popcorn size={14} /> Theatre
+        <Dropdown single label="Sort by" icon={<ArrowUpDown size={15} />} picked={[sort]} shown={order.text} choices={() => SORTS} onChange={([s]) => setSort(s)} />
+      </div>
+      <div className="films-main">
+        {FILTERS.filter(f => !f.group).map(drop)}
+        {TOGGLES.filter(t => !t.group).map(toggle)}
+        <button className="dd-btn more-btn" onClick={() => setMore(!more)} aria-expanded={more} aria-label={more ? 'Fewer filters' : 'More filters'}>
+          <SlidersHorizontal size={15} /><span>{more ? 'Fewer filters' : 'More filters'}</span>{chips.length > 0 && <b>{chips.length}</b>}
         </button>
-        {chips.filter(([k]) => k !== 'theatre').map(([key, label]) => (
-          <motion.span key={key} className="filter-chip" layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}>
-            {label}
-            <button aria-label={`Clear ${key}`} onClick={() => setFilter({ ...filter, [key]: key === 'year' ? 'all' : undefined })}><X size={14} /></button>
-          </motion.span>
-        ))}
-        <span className="films-count">{plural(filmCount, 'film', 'films')}{watches !== filmCount && ` · ${plural(watches, 'watch', 'watches')}`}</span>
       </div>
 
-      {list.length === 0 ? (
-        <div className="empty">No watches match that.</div>
-      ) : (
-        <motion.div className="films-grid" layout>
-          <AnimatePresence mode="popLayout">
-            {list.slice(0, shown).map((e, i) => {
-              const f = films[e.filmKey];
-              return (
-                <motion.button
-                  key={byFilm ? e.filmKey : e.id}
-                  className="film-card"
-                  layout
-                  initial={{ opacity: 0, y: 16, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.3, delay: Math.min(i % PAGE, 20) * 0.02 }}
-                  onClick={() => onOpen(e.filmKey)}
-                >
-                  <div className="poster">
-                    <Poster path={f?.poster_path} name={e.title} />
-                    <div className="badges">
-                      {isTheatre(e) && <span title="In a theatre">🍿</span>}
-                      {byFilm && times[e.filmKey] > 1 && <span title={`Watched ${times[e.filmKey]} times`}>×{times[e.filmKey]}</span>}
-                      {!byFilm && e.rewatch && <span title="Rewatch"><Repeat size={11} /></span>}
-                      {e.liked && <span title="Liked"><Heart size={11} fill="#ff6b8b" color="#ff6b8b" /></span>}
-                    </div>
-                  </div>
-                  <div className="title">{e.title}</div>
-                  <div className="meta"><span>{dayLabel(e.date)}</span><Stars rating={e.rating} /></div>
-                </motion.button>
-              );
-            })}
-          </AnimatePresence>
+      {more && (
+        <motion.div className="films-panel" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+          <div><h4>When you watched</h4><div className="films-drops">{FILTERS.filter(f => f.group === 'when').map(drop)}</div></div>
+          <div><h4>The film</h4><div className="films-drops">{FILTERS.filter(f => f.group === 'film').map(drop)}</div></div>
+          <div><h4>Only</h4><div className="films-toggles">{TOGGLES.filter(t => t.group).map(toggle)}</div></div>
+          <div><h4>Watched twice?</h4><Switch label="Films watched twice" options={VIEWS} value={byFilm ? 'films' : 'watches'} onChange={view => setFilter({ ...filter, view })} /></div>
         </motion.div>
       )}
+      {!more && chips.length > 0 && (
+        <div className="films-chips">
+          {chips.map(([key, text, remove]) => <span key={key} className="filter-chip">{text}<button aria-label={`Remove ${text}`} onClick={remove}><X size={14} /></button></span>)}
+        </div>
+      )}
+
+      <div className="films-about">
+        <span>
+          <b>{plural(seen.size, 'film', 'films')}</b>
+          {watches !== seen.size && <span>{plural(watches, 'watch', 'watches')}</span>}
+          {hours > 0 && <span>{plural(hours, 'hour', 'hours')}</span>}
+          {rating && <span>★ {rating.toFixed(1)} avg</span>}
+        </span>
+        {(picked.length + on.length > 0 || q) && <button onClick={clear}>Clear all</button>}
+      </div>
+
+      {list.length === 0
+        ? <div className="empty">Nothing matches all of that.<br /><button className="btn btn-ghost btn-sm" onClick={clear} style={{ marginTop: '1rem' }}>Clear filters</button></div>
+        : <div className="films-grid">{cards}</div>}
       {list.length > shown && (
         <div style={{ textAlign: 'center', marginTop: '1.5rem' }}>
           <button className="btn btn-ghost" onClick={() => setShown(s => s + PAGE)}>Show {Math.min(PAGE, list.length - shown)} more</button>

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Play, RefreshCw, Tag } from 'lucide-react';
-import { BarChart, DayChart, RatingChart, TheatreYears, WeekChart, monthItems } from './Charts.jsx';
-import { Calendar, Compare, Milestones, People } from './StatsMore.jsx';
+import { BarChart, DayChart, RatingChart, TheatreYears, WeekChart } from './Charts.jsx';
+import { Calendar, Compare, FilmDays, Milestones, People } from './StatsMore.jsx';
+import { Countries, Decades, Languages, Months } from './StatsTiles.jsx';
 import { CountUp, Poster, Reveal, Stars } from './ui.jsx';
 import { ConnectForm, ExportLink, ImportButton } from './Start.jsx';
-import { MONTHS_LONG, peakIndex, plural, poster, releaseLabel } from '../lib/format.js';
+import { plural, poster, releaseLabel } from '../lib/format.js';
 import { countryLabel } from '../lib/region.js';
 
 // DailyTrack's movie stats sections, in the same order, for one year or all time, with this app's own in between.
@@ -119,7 +120,6 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
   useEffect(() => setHrFilter('current'), [year]);
   const filterTo = (slice) => onFilter({ year, ...slice });
   const highest = year === 'all' ? d.highest_rated : hrFilter === 'current' ? d.highest_rated_current : d.highest_rated_older;
-  const peakMonth = peakIndex(d.by_month);
 
   return (
     <div className="stats-container">
@@ -210,7 +210,7 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
             </Reveal>
           )}
 
-          {Object.values(d.people).some(list => list[0]?.count > 1) && <Reveal><People people={d.people} onOpen={person => filterTo({ person })} /></Reveal>}
+          {Object.values(d.people).some(list => list[0]?.count > 1) && <Reveal><People people={d.people} onOpen={person => filterTo({ [person.job]: person.name })} /></Reveal>}
 
           {/* ─── RELEASE DAY ─── */}
           {d.first_day.length > 0 && (
@@ -234,6 +234,7 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
           <Reveal><WeekChart byWeek={d.by_week} year={year} onOpenWeek={week => filterTo({ week })} /></Reveal>
 
           {year !== 'all' && <Reveal><Calendar key={year} year={year} films={d.films_logged} watches={d.total_entries} byDate={d.by_date} theatreDays={d.theatre_days} today={d.today} onOpenDay={date => filterTo({ date })} /></Reveal>}
+          {year === 'all' && <Reveal><FilmDays films={d.films_logged} watches={d.total_entries} byDate={d.by_date} theatreDays={d.theatre_days} onFilter={filterTo} /></Reveal>}
 
           {/* ─── BY YEAR (all time) ─── */}
           {year === 'all' && d.films_by_year.length > 0 && (
@@ -244,40 +245,11 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
             </Reveal>
           )}
 
-          {/* ─── BY LANGUAGE ─── */}
-          {d.films_by_language.length > 0 && (
-            <Reveal>
-              <div className="stats-section-header"><span className="stats-section-title">🌐 Films by Language</span></div>
-              <BarChart scroll minWidth="48px" items={d.films_by_language.map(l => ({ key: l.language, label: l.language, count: l.count, clickable: !!l.code,
-                title: l.code ? `See ${l.language} films` : 'Mixed languages' }))}
-                        onOpen={item => filterTo({ language: d.films_by_language.find(l => l.language === item.key).code })} />
-            </Reveal>
-          )}
-
-          {/* ─── BY COUNTRY, BY DECADE ─── */}
-          {d.films_by_country.length > 0 && (
-            <Reveal>
-              <div className="stats-section-header"><span className="stats-section-title">🌍 Films by Country</span></div>
-              <BarChart scroll minWidth="56px" items={d.films_by_country.map(c => ({ key: c.code, label: countryLabel(c.code, true), count: c.count, title: `See films from ${countryLabel(c.code)}` }))}
-                        onOpen={item => filterTo({ country: item.key })} />
-            </Reveal>
-          )}
-          {d.films_by_decade.length > 1 && (
-            <Reveal>
-              <div className="stats-section-header"><span className="stats-section-title">🕰️ Films by Decade</span></div>
-              <BarChart scroll minWidth="44px" items={d.films_by_decade.map(x => ({ key: x.decade, label: `${x.decade}s`, count: x.count, title: x.count ? `See films from the ${x.decade}s` : undefined }))}
-                        onOpen={item => filterTo({ decade: item.key })} />
-            </Reveal>
-          )}
-
-          {/* ─── BY MONTH ─── */}
-          <Reveal>
-            <div className="stats-section-header">
-              <span className="stats-section-title">📊 By Month</span>
-              {peakMonth >= 0 && <span className="stats-section-hint">Busiest: {MONTHS_LONG[peakMonth]}</span>}
-            </div>
-            <BarChart items={monthItems(d.by_month)} onOpen={item => filterTo({ month: item.month })} />
-          </Reveal>
+          {/* ─── LANGUAGES, COUNTRIES, DECADES, MONTHS ─── */}
+          {d.all_languages.length > 0 && <Reveal><Languages languages={d.all_languages} onOpen={language => filterTo({ language })} /></Reveal>}
+          {d.films_by_country.length > 0 && <Reveal><Countries countries={d.films_by_country} onOpen={from => filterTo({ country: from })} /></Reveal>}
+          {d.films_by_decade.length > 1 && <Reveal><Decades decades={d.films_by_decade} onOpen={decade => filterTo({ decade })} /></Reveal>}
+          <Reveal><Months counts={d.by_month} best={d.month_best} onOpen={month => filterTo({ month })} /></Reveal>
 
           {/* ─── AVERAGES ─── */}
           <Reveal>

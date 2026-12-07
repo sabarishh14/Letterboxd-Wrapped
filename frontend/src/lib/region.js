@@ -28,8 +28,12 @@ export function homeCountry(timeZone, language = globalThis.navigator?.language)
   }
 }
 
+// Films keep the country they were made in; browsers name some of these after what came next.
+const GONE = { SU: 'Soviet Union', YU: 'Yugoslavia', XC: 'Czechoslovakia', XG: 'East Germany', CS: 'Serbia and Montenegro' };
+
 /** "India" for IN; `short` gives "US" and "UK" for the long ones. */
 export function countryLabel(code, short = false) {
+  if (GONE[code]) return GONE[code];
   try {
     return new Intl.DisplayNames(['en'], { type: 'region', style: short ? 'short' : 'long' }).of(code) || code;
   } catch {

@@ -47,4 +47,4 @@ cd backend && python -m unittest discover -s tests
 cd frontend && npm test
 ```
 
-Film data and posters from [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB. Not affiliated with Letterboxd. Popcorn picture from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT).
+Film data and posters from [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB. Not affiliated with Letterboxd. Popcorn picture from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft (MIT). Flags from [Flagpedia](https://flagpedia.net/) (public domain).

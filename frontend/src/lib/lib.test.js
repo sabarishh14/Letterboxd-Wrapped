@@ -7,6 +7,7 @@ import { parseCsv } from './csv.js';
 import { readExport, isTheatreTag, usernameOf, ExportError } from './letterboxdExport.js';
 import { mergeWatches, filmKeyOf, unmatchedFilms, isTheatre, titleMatched, isSeries, outdatedFilms, oneFilmEach } from './diary.js';
 import { computeStats } from './stats.js';
+import { FILTERS, RATINGS, SORTS, applyFilter, choicesFor, contextOf, listsFilms, textOf } from './filters.js';
 import { themeOf } from './themes.js';
 import { countryLabel, homeCountry } from './region.js';
 import { chartWeek, isoWeek, parseDay, weekLabel } from './format.js';
@@ -251,7 +252,8 @@ test('more stats: people, release days, last year, milestones, places and decade
   assert.deepEqual([s.compare.before, s.compare.soFar, s.compare.now.films, s.compare.then.films], [2025, true, 5, 1]);
   assert.deepEqual([s.compare.until, s.compare.whole], ['2025-06-01', 2]);
   assert.deepEqual(s.films_by_country, [{ code: 'US', count: 2 }, { code: 'GB', count: 1 }, { code: 'IN', count: 1 }]);
-  assert.deepEqual(s.films_by_decade.map(d => [d.decade, d.count]), [[1990, 1], [2000, 0], [2010, 0], [2020, 4]]);
+  assert.deepEqual(s.films_by_decade.map(d => [d.decade, d.count]), [[2020, 4], [1990, 1]]);
+  assert.ok(s.films_by_decade[0].top.length === 3 && s.month_best.every((m, i) => !!m === s.by_month[i] > 0));
   assert.deepEqual([s.milestones.map(m => [m.n, m.name]), s.next_milestone], [[[1, 'Day one']], { n: 25, left: 20 }]);
   assert.deepEqual(s.by_date['2026-02-02'], ['Day one']);
   assert.deepEqual(s.theatre_days, ['2026-01-14']);
@@ -275,4 +277,46 @@ test('a film Letterboxd renamed counts once, and so does a watch both names have
   const merged = oneFilmEach(entries, films);
   assert.deepEqual(merged.map(e => [e.filmKey, e.date]), [['f1|2025', '2025-06-27'], ['f1|2025', '2025-09-01'], ['heat|1995', '2025-09-02'], ['wrongly matched|1995', '2025-09-03']]);
   assert.deepEqual([merged[0].rating, merged[0].tags], [4, ['theatre']]);
+});
+
+test('films page: filters add up, and each choice counts what it would show', () => {
+  const films = {
+    vikram: { release_year: 2022, language: 'ta', countries: ['IN'], genres: ['Action'], runtime: 174, cast: [{ name: 'Kamal Haasan' }], composers: [{ name: 'Anirudh' }], releases: { IN: '2022-06-03' } },
+    heat: { release_year: 1995, language: 'en', countries: ['US'], genres: ['Action', 'Crime'], runtime: 170, cast: [{ name: 'Al Pacino' }], director: 'Michael Mann' },
+  };
+  const watch = (filmKey, date, more = {}) => ({ id: `${filmKey}@${date}`, filmKey, title: filmKey, year: '', date, rating: 4, tags: [], ...more });
+  const entries = [
+    watch('vikram', '2022-06-03', { tags: ['theatre'] }), watch('vikram', '2022-06-05', { rewatch: true, rating: null }),
+    watch('heat', '2022-06-05', { rating: 5 }), watch('unknown', '2023-01-02'),
+  ];
+  const context = contextOf(entries, 'IN');
+  const show = (filter, q) => applyFilter(entries, films, filter, context, q).map(e => e.id);
+  assert.equal(show({ year: 'all' }).length, 4);
+  assert.deepEqual(show({ year: 2022, weekday: 6 }), ['vikram@2022-06-05', 'heat@2022-06-05']);
+  assert.deepEqual(show({ perDay: 2, genre: 'Crime' }), ['heat@2022-06-05']);
+  assert.deepEqual(show({ composers: 'Anirudh', firstDay: true, theatre: true }), ['vikram@2022-06-03']);
+  assert.deepEqual(show({ directors: 'Michael Mann' }), ['heat@2022-06-05']);
+  assert.deepEqual(show({ rating: 0 }), ['vikram@2022-06-05']);
+  assert.equal(show({}, 'kamal').length, 2);
+  assert.deepEqual([listsFilms({ year: '2022' }), listsFilms({ genre: 'Action' }), listsFilms({ genre: 'Action', view: 'watches' })], [false, true, false]);
+  assert.deepEqual(choicesFor('genre', entries, films, { year: '2022' }, context).map(c => [c.value, c.count]), [['Action', 2], ['Crime', 1]]);
+  assert.deepEqual(choicesFor('rating', entries, films, { rating: 5 }, context).filter(c => c.count).map(c => [c.text, c.count]), [['★★★★★', 1], ['★★★★', 2], ['Not rated', 1]]);
+  // Several picks: any of them, or all at once.
+  assert.equal(show({ language: ['ta', 'en'] }).length, 3);
+  assert.equal(show({ year: ['2022', '2023'], rating: [4, 5] }).length, 3);
+  assert.equal(show({ genre: ['Action', 'Crime'] }).length, 3);
+  assert.deepEqual(show({ genre: ['Action', 'Crime'], together: { genre: true } }), ['heat@2022-06-05']);
+  assert.equal(show({ genre: [], year: [] }).length, 4);
+  const says = (key, filter) => textOf(FILTERS.find(f => f.key === key), filter);
+  assert.deepEqual([says('language', { language: ['ta', 'en'] }), says('rating', { rating: RATINGS.filter(r => r >= 3.5) }), says('rating', { rating: 4.5 }), says('rating', { rating: [5] }), says('genre', {})],
+    ['Tamil +1', '★★★½ & up', '★★★★½', '★★★★★', null]);
+  for (const f of FILTERS) {
+    for (const c of choicesFor(f.key, entries, films, {}, context)) {
+      const found = applyFilter(entries, films, { [f.key]: c.value }, context);
+      assert.equal(f.films ? new Set(found.map(e => e.filmKey)).size : found.length, c.count, `${f.key}: ${c.text}`);
+    }
+  }
+  const sorted = (value) => [...entries].sort((a, b) => SORTS.find(s => s.value === value).cmp(a, b, films)).map(e => e.filmKey);
+  assert.deepEqual(sorted('shortest'), ['heat', 'vikram', 'vikram', 'unknown']);
+  assert.equal(sorted('lowest').at(-1), 'vikram');
 });

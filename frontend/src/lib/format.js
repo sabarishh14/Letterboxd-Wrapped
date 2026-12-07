@@ -109,6 +109,17 @@ const LANGUAGE_NAMES = {
 
 export const languageLabel = (code) => (!code || code === 'unknown' ? 'Unknown' : LANGUAGE_NAMES[code.toLowerCase()] || code.toUpperCase());
 
+/** A language's name in that language: "தமிழ்" for ta. */
+export function nativeLanguage(code) {
+  const real = { cn: 'zh', sh: 'sr' }[code] || code;                       // TMDB's own codes
+  try {
+    const name = new Intl.DisplayNames([real], { type: 'language' }).of(real);
+    return name && name !== real ? name[0].toLocaleUpperCase(real) + name.slice(1) : languageLabel(code);
+  } catch {
+    return languageLabel(code);
+  }
+}
+
 /** 90 → "1h 30m". */
 export function runtimeLabel(minutes) {
   if (!minutes) return null;

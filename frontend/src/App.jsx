@@ -62,7 +62,7 @@ export default function App() {
             <motion.div key="start" {...pageMotion}><Start /></motion.div>
           ) : page === 'films' ? (
             <motion.div key="films" {...pageMotion}>
-              <FilmsPage entries={entries} films={films} filter={filter} setFilter={setFilter} onOpen={setOpenFilm} />
+              <FilmsPage entries={entries} films={films} country={COUNTRY} filter={filter} setFilter={setFilter} onOpen={setOpenFilm} />
             </motion.div>
           ) : (
             <motion.div key="stats" {...pageMotion}>

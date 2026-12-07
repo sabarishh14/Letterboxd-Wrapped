@@ -13,6 +13,7 @@
  * what the entry lacks. `theatre` is the visitor's own say (true / false), or
  * null to go by the tags.
  */
+import { parseDay } from './format.js';
 import { isTheatreTag } from './letterboxdExport.js';
 
 /** One film, however Letterboxd names it: its title and year, case aside. */
@@ -137,6 +138,19 @@ export function oneFilmEach(entries, films) {
 
 /** Who did a job on a film ('directors', 'cast' or 'composers'): [{name, photo}]. */
 export const peopleOn = (film, job) => film?.[job] || (job === 'directors' && film?.director ? [{ name: film.director }] : []);
+
+/** How many days after a film came out a watch was, or null if that's not known. It came out when it
+ *  did where the visitor is, or else in its own country, or else on its main date. */
+export function daysLate(entry, film, country) {
+  const out = film?.releases?.[country] || film?.releases?.[film.countries?.[0]] || film?.release_date;
+  return /^\d{4}-\d{2}-\d{2}$/.test(out || '') ? Math.round((parseDay(entry.date) - parseDay(out)) / 86400000) : null;
+}
+
+/** Seen the day it came out, or at a preview in a theatre the night before. */
+export function isFirstDay(entry, film, country) {
+  const late = daysLate(entry, film, country);
+  return late === 0 || (late === -1 && isTheatre(entry));
+}
 
 /** Series aren't films: kept, but left out of everything counted. */
 export const isSeries = (film) => film?.media === 'tv';

@@ -68,6 +68,43 @@ export function People({ people, onOpen }) {
 const firstOf = (year, month) => (new Date(year, month, 1).getDay() + 6) % 7;      // Monday first
 const daysIn = (year, month) => new Date(year, month + 1, 0).getDate();
 
+/** How many days had one film, two, three…, and how many a theatre trip, each a button. */
+function DayKinds({ byDate, trips, active, onPick }) {
+  const perDay = {};
+  for (const titles of Object.values(byDate)) perDay[titles.length] = (perDay[titles.length] || 0) + 1;
+  const kinds = Object.entries(perDay).map(([n, count]) => [Number(n), count, `${n}-film ${count === 1 ? 'day' : 'days'}`]);
+  if (trips.size) kinds.push(['theatre', trips.size, `theatre ${trips.size === 1 ? 'day' : 'days'}`]);
+  return (
+    <div className="calendar-key">
+      {kinds.map(([kind, count, label]) => (
+        <button key={kind} className={active === kind ? 'active' : ''} aria-pressed={active === undefined ? undefined : active === kind} onClick={() => onPick(kind)}>
+          <i className={kind === 'theatre' ? 'theatre' : `films-${Math.min(3, kind)}`} /><b>{count.toLocaleString('en-IN')}</b> {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const DaysTotal = ({ films, watches }) => watches > films && (
+  <p className="calendar-note">The days add up to {watches.toLocaleString('en-IN')}: {plural(films, 'film', 'films')}, plus {plural(watches - films, 'repeat watch', 'repeat watches')}.</p>
+);
+
+/** All time has too many days for a calendar: just how many of each kind. Each opens Films on those days. */
+export function FilmDays({ films, watches, byDate, theatreDays, onFilter }) {
+  return (
+    <>
+      <div className="stats-section-header">
+        <span className="stats-section-title">🗓️ Film Days</span>
+        <span className="stats-section-hint keep">{plural(films, 'film', 'films')} · {plural(Object.keys(byDate).length, 'day', 'days')}</span>
+      </div>
+      <div className="calendar film-days">
+        <DayKinds byDate={byDate} trips={new Set(theatreDays)} onPick={kind => onFilter(kind === 'theatre' ? { theatre: true } : { perDay: kind })} />
+        <DaysTotal films={films} watches={watches} />
+      </div>
+    </>
+  );
+}
+
 /** Every day of a year, a month at a time: the more films, the stronger the colour. Popcorn for a theatre trip.
  *  Under it, how many days had one film, two, three…: tapping one shows which days they were. */
 export function Calendar({ year, films, watches, byDate, theatreDays, today, onOpenDay }) {
@@ -76,10 +113,6 @@ export function Calendar({ year, films, watches, byDate, theatreDays, today, onO
   const [only, setOnly] = useState(null);      // a number of films, or 'theatre'
   const days = Object.keys(byDate).length;
   const trips = new Set(theatreDays);
-  const perDay = {};
-  for (const titles of Object.values(byDate)) perDay[titles.length] = (perDay[titles.length] || 0) + 1;
-  const kinds = Object.entries(perDay).map(([n, count]) => [Number(n), count, `${n}-film ${count === 1 ? 'day' : 'days'}`]);
-  if (trips.size) kinds.push(['theatre', trips.size, `theatre ${trips.size === 1 ? 'day' : 'days'}`]);
   const picked = (iso) => only == null || (only === 'theatre' ? trips.has(iso) : byDate[iso].length === only);
   const says = (iso) => `${trips.has(iso) ? '🍿 ' : ''}${dayLabel(iso)} · ${byDate[iso].length > 2 ? `${byDate[iso].slice(0, 2).join(', ')} and ${byDate[iso].length - 2} more` : byDate[iso].join(', ')}`;
   return (
@@ -105,14 +138,8 @@ export function Calendar({ year, films, watches, byDate, theatreDays, today, onO
             </div>
           ))}
         </div>
-        <div className="calendar-key">
-          {kinds.map(([kind, count, label]) => (
-            <button key={kind} className={only === kind ? 'active' : ''} aria-pressed={only === kind} onClick={() => setOnly(only === kind ? null : kind)}>
-              <i className={kind === 'theatre' ? 'theatre' : `films-${Math.min(3, kind)}`} /><b>{count}</b> {label}
-            </button>
-          ))}
-        </div>
-        {watches > films && <p className="calendar-note">The days add up to {watches.toLocaleString('en-IN')}: {plural(films, 'film', 'films')}, plus {plural(watches - films, 'repeat watch', 'repeat watches')}.</p>}
+        <DayKinds byDate={byDate} trips={trips} active={only} onPick={kind => setOnly(only === kind ? null : kind)} />
+        <DaysTotal films={films} watches={watches} />
       </div>
     </>
   );

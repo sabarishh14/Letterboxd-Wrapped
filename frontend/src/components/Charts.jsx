@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, peakIndex, plural, starsLabel, weekLabel } from '../lib/format.js';
+import { WEEKDAYS_LONG, peakIndex, plural, starsLabel, weekLabel } from '../lib/format.js';
 
 // Charts from DailyTrack's StatsCharts.jsx: every bar opens Films on exactly what it counted.
 
@@ -46,7 +46,7 @@ export function WeekChart({ byWeek, year, onOpenWeek }) {
   );
 }
 
-/** Vertical bars with a label under each: months, years, languages. */
+/** Vertical bars with a label under each. */
 export function BarChart({ items, onOpen, scroll = false, growStep = 30, minWidth }) {
   const max = Math.max(...items.map(i => i.count), 1);
   const peak = peakIndex(items.map(i => i.count));
@@ -77,10 +77,6 @@ export function BarChart({ items, onOpen, scroll = false, growStep = 30, minWidt
     </div>
   );
 }
-
-export const monthItems = (byMonth) => (byMonth || []).map((count, i) => ({
-  key: i, label: MONTHS_SHORT[i], count, month: i + 1, title: count ? `See films watched in ${MONTHS_LONG[i]}` : undefined,
-}));
 
 /** Monday to Sunday. */
 export function DayChart({ byDay, onOpenDay }) {
