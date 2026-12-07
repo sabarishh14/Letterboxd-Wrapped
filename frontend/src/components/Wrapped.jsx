@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Download, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { CountUp, Stars } from './ui.jsx';
+import popcorn from '../assets/popcorn.png';
 import { MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, dayLabel, languageLabel, peakIndex, poster, releaseLabel } from '../lib/format.js';
 
 // Wrapped: the year's stats as a story of full-screen slides. Each slide is
@@ -27,25 +28,11 @@ function Img({ path, size = 'w342' }) {
   return path ? <img src={poster(path, size)} alt="" /> : <span className="ph" />;
 }
 
-function Bucket({ count }) {
-  const kernels = Array.from({ length: Math.min(14, Math.max(4, count)) });
+function Bucket() {
   return (
-    <div className="bucket">
-      <svg viewBox="0 0 150 170" width="150" height="170">
-        <defs><clipPath id="cup"><path d="M22 60 L128 60 L114 166 L36 166 Z" /></clipPath></defs>
-        <g clipPath="url(#cup)">
-          <rect x="0" y="60" width="150" height="110" fill="#fff" />
-          {[0, 1, 2, 3, 4].map(i => <rect key={i} x={10 + i * 28} y="60" width="14" height="110" fill="#ef4444" />)}
-        </g>
-        <path d="M22 60 L128 60 L114 166 L36 166 Z" fill="none" stroke="rgba(0,0,0,.25)" strokeWidth="2" />
-      </svg>
-      {kernels.map((_, i) => (
-        <motion.span key={i} style={{ position: 'absolute', left: 30 + ((i * 37) % 90), top: 40, width: 22, height: 22, borderRadius: '50%',
-          background: 'radial-gradient(circle at 35% 35%, #fffbe6, #fde68a 70%, #f59e0b)', boxShadow: '0 2px 4px rgba(0,0,0,.2)' }}
-          initial={{ y: 60, opacity: 0, scale: 0.4 }} animate={{ y: -((i * 13) % 34), opacity: 1, scale: 1 }}
-          transition={{ delay: 0.5 + i * 0.09, type: 'spring', stiffness: 380, damping: 12 }} />
-      ))}
-    </div>
+    <motion.img className="bucket" src={popcorn} alt="" draggable={false}
+      initial={{ opacity: 0, y: 70, scale: 0.5, rotate: -14 }} animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
+      transition={{ delay: 0.4, type: 'spring', stiffness: 210, damping: 11 }} />
   );
 }
 
@@ -164,7 +151,7 @@ function buildSlides(d, year) {
   slides.push({ id: 'theatre', render: () => (trips > 0 ? (
     <>
       <motion.div className="kicker" {...rise(0.1)}>On the big screen</motion.div>
-      <Bucket count={trips} />
+      <Bucket />
       <motion.div className="huge" style={{ textAlign: 'center' }} {...pop(1.6)}><CountUp value={trips} duration={1200} /></motion.div>
       <motion.h2 style={{ textAlign: 'center' }} {...rise(1.9)}>theatre {trips === 1 ? 'trip' : 'trips'}</motion.h2>
       {topTags.length > 0 && (
@@ -176,7 +163,7 @@ function buildSlides(d, year) {
   ) : (
     <>
       <motion.div className="kicker" {...rise(0.1)}>Theatre trips</motion.div>
-      <Bucket count={4} />
+      <Bucket />
       <motion.h2 {...rise(1.2)}>None tagged {year === 'all' ? 'yet' : `in ${year}`}.</motion.h2>
       <motion.p {...rise(1.5)}>Add the tag <b>"theatre"</b> or <b>"cinema"</b> when you log a film on Letterboxd and import your export, or mark it 🍿 here, and your trips show up next time.</motion.p>
     </>
@@ -299,6 +286,9 @@ export default function Wrapped({ stats, year, theme, onClose }) {
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, paused, slide.last, go]);
+
+  // Ready before its slide comes up.
+  useEffect(() => { new Image().src = popcorn; }, []);
 
   useEffect(() => {
     const key = (e) => {

@@ -253,7 +253,7 @@
 .slide .stat { padding: 0.9rem; border-radius: 16px; background: rgba(255, 255, 255, 0.12); }
 .slide .stat b { display: block; font-family: var(--font-display); font-size: 1.8rem; line-height: 1.05; }
 .slide .stat span { font-size: 0.82rem; opacity: 0.85; }
-.slide .bucket { width: 150px; height: 170px; margin: 0.5rem auto; position: relative; }
+.slide .bucket { display: block; width: auto; height: min(200px, 26vh); aspect-ratio: 493 / 677; margin: 0.5rem auto; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.3)); }
 .share-card { position: relative; border-radius: 22px; padding: 1.25rem; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.2); overflow: hidden; }
 .share-card .collage { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); opacity: 0.22; }
 .share-card .collage img { width: 100%; height: 100%; object-fit: cover; }
