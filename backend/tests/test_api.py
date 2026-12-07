@@ -155,8 +155,31 @@ class MatchTest(unittest.TestCase):
             films = self.client.post("/v1/match", json={"films": [{"key": "h", "title": "Heat", "year": "1995", "tmdb_id": 5}]}).json()["films"]
         self.assertEqual(films[0]["film"]["tmdb_id"], 949)
 
-    def test_health_says_how_titles_are_matched(self):
-        self.assertEqual(self.client.get("/v1/health").json(), {"ok": True, "match": tmdb.MATCHER})
+    def test_health_says_how_titles_are_matched_and_what_is_kept(self):
+        self.assertEqual(self.client.get("/v1/health").json(), {"ok": True, "match": tmdb.MATCHER, "facts": tmdb.FACTS})
+
+    def test_who_made_a_film_and_when_it_came_out(self):
+        def person(name, **more):
+            return {"name": name, "profile_path": f"/{name}.jpg", **more}
+        film = {"id": 1, "title": "Leo", "release_date": "2023-10-18", "origin_country": ["IN"],
+                "credits": {
+                    "crew": [person("A", job="Director"), person("B", job="Director"), person("A", job="Director"),
+                             person("Singer", job="Songs"), person("Anirudh", job="Original Music Composer")],
+                    "cast": [person("Second", order=1), person("Lead", order=0), person("Ghost", order=2, character="Self (archive footage)")]
+                            + [person(f"Extra {i}", order=3 + i) for i in range(20)]},
+                "release_dates": {"results": [
+                    {"iso_3166_1": "IN", "release_dates": [{"type": 1, "release_date": "2023-10-01T00:00:00.000Z"},
+                                                           {"type": 4, "release_date": "2023-11-24T00:00:00.000Z"},
+                                                           {"type": 3, "release_date": "2023-10-19T00:00:00.000Z"}]},
+                    {"iso_3166_1": "BR", "release_dates": [{"type": 4, "release_date": "2023-11-24T00:00:00.000Z"}]},
+                    {"iso_3166_1": "FR", "release_dates": [{"type": 1, "release_date": "2023-10-01T00:00:00.000Z"}]}]}}
+        with mock.patch.object(tmdb, "_get", return_value=film):
+            facts = tmdb.details(1)
+        self.assertEqual((facts["facts"], facts["director"], [p["name"] for p in facts["directors"]]), (tmdb.FACTS, "A", ["A", "B"]))
+        self.assertEqual(facts["composers"], [{"name": "Anirudh", "photo": "/Anirudh.jpg"}])
+        self.assertEqual([p["name"] for p in facts["cast"]][:3], ["Lead", "Second", "Extra 0"])
+        self.assertEqual(len(facts["cast"]), tmdb.CAST)
+        self.assertEqual((facts["countries"], facts["releases"]), (["IN"], {"IN": "2023-10-19", "BR": "2023-11-24"}))
 
     def test_series_by_id_or_by_a_name_no_film_has(self):
         with mock.patch.object(tmdb, "_get", side_effect=fake_tmdb):

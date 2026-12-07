@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, Popcorn, Repeat, Search, X } from 'lucide-react';
 import { Poster, Stars } from './ui.jsx';
-import { isTheatre } from '../lib/diary.js';
+import { isTheatre, peopleOn } from '../lib/diary.js';
 import { MONTHS_LONG, WEEKDAYS_LONG, chartWeek, dayLabel, languageLabel, parseDay, starsLabel, weekLabel } from '../lib/format.js';
+import { countryLabel } from '../lib/region.js';
 
 const PAGE = 60;
+const JOBS = ['directors', 'cast', 'composers'];
 
 /** Every watch, filtered the way a stats chart asked (or by the visitor), newest first. */
 export default function FilmsPage({ entries, films, filter, setFilter, onOpen }) {
@@ -26,7 +28,12 @@ export default function FilmsPage({ entries, films, filter, setFilter, onOpen })
       if (filter.rating && e.rating !== filter.rating) return false;
       if (filter.language && ((films[e.filmKey]?.language || 'unknown').toLowerCase() !== filter.language)) return false;
       if (filter.theatre && !isTheatre(e)) return false;
-      if (needle && !e.title.toLowerCase().includes(needle) && !(films[e.filmKey]?.director || '').toLowerCase().includes(needle)) return false;
+      const film = films[e.filmKey];
+      if (filter.date && e.date !== filter.date) return false;
+      if (filter.country && !film?.countries?.includes(filter.country)) return false;
+      if (filter.decade && Math.floor((film?.release_year || Number(e.year)) / 10) * 10 !== filter.decade) return false;
+      if (filter.person && !peopleOn(film, filter.person.job).some(p => p.name === filter.person.name)) return false;
+      if (needle && !e.title.toLowerCase().includes(needle) && !JOBS.some(job => peopleOn(film, job).some(p => p.name.toLowerCase().includes(needle)))) return false;
       return true;
     });
     const cmp = {
@@ -45,6 +52,10 @@ export default function FilmsPage({ entries, films, filter, setFilter, onOpen })
     filter.weekday != null && ['weekday', `${WEEKDAYS_LONG[filter.weekday]}s`],
     filter.rating && ['rating', starsLabel(filter.rating)],
     filter.language && ['language', languageLabel(filter.language)],
+    filter.date && ['date', dayLabel(filter.date)],
+    filter.country && ['country', countryLabel(filter.country)],
+    filter.decade && ['decade', `${filter.decade}s`],
+    filter.person && ['person', `${{ directors: 'Directed by ', cast: 'With ', composers: 'Music by ' }[filter.person.job]}${filter.person.name}`],
     filter.theatre && ['theatre', 'In a theatre'],
   ].filter(Boolean);
 
@@ -53,7 +64,7 @@ export default function FilmsPage({ entries, films, filter, setFilter, onOpen })
       <div className="films-toolbar">
         <label className="field">
           <Search size={16} style={{ color: 'var(--text2)' }} />
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search films or directors" />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search films, actors, directors" />
         </label>
         <select value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort">
           <option value="new">Newest first</option>

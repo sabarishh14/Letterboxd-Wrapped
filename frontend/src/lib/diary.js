@@ -99,5 +99,14 @@ export function unmatchedFilms(entries, films) {
 export const titleMatched = (entries, films) => filmsNamed(entries)
   .filter(want => !want.tmdb_id && want.key in films && !films[want.key]?.manual);
 
+/** Films looked up before the server kept as much about them (the cast, the music, release days), to
+ *  ask about once more: by their ids, so what they were matched to never changes. */
+export const outdatedFilms = (entries, films, facts) => filmsNamed(entries)
+  .filter(({ key }) => films[key]?.tmdb_id && !isSeries(films[key]) && (films[key].facts || 1) < facts)
+  .map(({ key }) => ({ key, title: '', tmdb_id: films[key].tmdb_id }));
+
+/** Who did a job on a film ('directors', 'cast' or 'composers'): [{name, photo}]. */
+export const peopleOn = (film, job) => film?.[job] || (job === 'directors' && film?.director ? [{ name: film.director }] : []);
+
 /** Series aren't films: kept, but left out of everything counted. */
 export const isSeries = (film) => film?.media === 'tv';

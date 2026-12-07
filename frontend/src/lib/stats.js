@@ -1,11 +1,12 @@
 /**
  * Every stat for a year (or 'all'), worked out in the browser from the diary
  * and the films TMDB matched. The same numbers, and the same shape, as
- * DailyTrack's /api/movies/stats, plus what Wrapped needs (directors, genres,
- * first and last film, five-stars).
+ * DailyTrack's /api/movies/stats, plus what Wrapped needs (genres, first and
+ * last film, five-stars) and more of its own: the people behind the films,
+ * release days, last year alongside, milestones, every day, places and decades.
  */
 import { chartWeek, isoDay, languageLabel, parseDay } from './format.js';
-import { isTheatre, otherTags } from './diary.js';
+import { isTheatre, otherTags, peopleOn } from './diary.js';
 
 const yearOf = (iso) => Number(iso.slice(0, 4));
 
@@ -64,7 +65,26 @@ const topFive = (ranked) => ({
   also: ranked.slice(5).filter(m => m.rating === ranked[4].rating),
 });
 
-export function computeStats(entries, films, year = 'all', today = new Date()) {
+/** The day a film came out where the visitor is, or else at home, or else its main date. */
+const cameOut = (film, country) => film?.releases?.[country] || film?.releases?.[film.countries?.[0]] || film?.release_date || null;
+
+const daysBetween = (from, to) => Math.round((parseDay(to) - parseDay(from)) / 86400000);
+
+/** The same few numbers for any set of watches, to put two years side by side. */
+function totals(logs, films) {
+  const given = logs.filter(e => e.rating > 0).map(e => e.rating);
+  return {
+    films: new Set(logs.map(e => e.filmKey)).size,
+    hours: Math.round(logs.reduce((s, e) => s + (films[e.filmKey]?.runtime || 0), 0) / 60),
+    visits: logs.filter(isTheatre).length,
+    rating: given.length ? Math.round((given.reduce((a, b) => a + b, 0) / given.length) * 10) / 10 : null,
+  };
+}
+
+const LIFE_MARKS = [1, 50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000];
+const YEAR_MARKS = [1, 25, 50, 100, 150, 200, 250, 300, 365, 400, 500, 600, 700, 800, 900, 1000];
+
+export function computeStats(entries, films, year = 'all', today = new Date(), country = null) {
   const filmOf = (e) => films[e.filmKey] || null;
   const available_years = [...new Set(entries.map(e => yearOf(e.date)))].sort((a, b) => b - a);
   const logs = year === 'all' ? entries : entries.filter(e => yearOf(e.date) === Number(year));
@@ -177,21 +197,74 @@ export function computeStats(entries, films, year = 'all', today = new Date()) {
   }
 
   // For Wrapped.
-  const directors = {}, genres = {};
+  const genres = {};
   for (const key of uniqueKeys) {
     const f = films[key];
-    if (f?.director) directors[f.director] = (directors[f.director] || 0) + 1;
     (f?.genres || []).forEach(g => { genres[g] = (genres[g] || 0) + 1; });
   }
-  // Directors go by how many of their films you watched; your ratings only settle a tie.
-  const averageFor = (director) => {
-    const given = rated.filter(m => films[m.film_key]?.director === director).map(m => m.rating);
-    return given.length ? given.reduce((a, b) => a + b, 0) / given.length : 0;
+  // People go by how many of their films you watched; your ratings only settle a tie.
+  const mostSeen = (job) => {
+    const found = new Map();
+    for (const key of uniqueKeys) for (const p of peopleOn(films[key], job)) {
+      const person = found.get(p.name) || { name: p.name, photo: null, count: 0, given: [] };
+      person.count++;
+      person.photo ||= p.photo || null;
+      if (bestEver[key]) person.given.push(bestEver[key]);
+      found.set(p.name, person);
+    }
+    const average = ({ given }) => (given.length ? given.reduce((a, b) => a + b, 0) / given.length : 0);
+    return [...found.values()]
+      .sort((a, b) => b.count - a.count || average(b) - average(a) || (a.name < b.name ? -1 : 1))
+      .slice(0, 10).map(({ name, photo, count }) => ({ name, photo, count }));
   };
-  const top_directors = topCounts(directors, Infinity)
-    .map(x => ({ ...x, average: averageFor(x.name) }))
-    .sort((a, b) => b.count - a.count || b.average - a.average)
-    .slice(0, 5).map(({ name, count }) => ({ name, count }));
+  const people = { directors: mostSeen('directors'), cast: mostSeen('cast'), composers: mostSeen('composers') };
+
+  // Seen the day it came out (or at a preview in a theatre the night before), and within three days.
+  const first_day = [], seenNew = new Set();
+  let first_days = 0;
+  for (const e of logs) {
+    const out = cameOut(filmOf(e), country);
+    if (!out || !/^\d{4}-\d{2}-\d{2}$/.test(out) || seenNew.has(e.filmKey)) continue;
+    const late = daysBetween(out, e.date);
+    if (late < -1 || late > 3 || (late === -1 && !isTheatre(e))) continue;
+    seenNew.add(e.filmKey);
+    if (late <= 0) first_day.push({ ...card(e), movie_id: e.filmKey, rating: e.rating, date: e.date });
+    else first_days++;
+  }
+
+  // This year against last year by the same day; a past year against the whole one before.
+  let compare = null;
+  if (year !== 'all') {
+    const before = Number(year) - 1, soFar = Number(year) === today.getFullYear();
+    const until = `${before}${soFar ? isoDay(today).slice(4) : '-12-31'}`;
+    const then = entries.filter(e => yearOf(e.date) === before && e.date <= until);
+    if (then.length && logs.length) compare = { before, soFar, now: totals(logs, films), then: totals(then, films) };
+  }
+
+  // The 100th film and the like: of the year, or of the whole diary. A rewatch isn't another film.
+  const marks = year === 'all' ? LIFE_MARKS : YEAR_MARKS;
+  const milestones = marks.filter(n => n <= films_logged)
+    .map(n => ({ n, ...card(firstLog[uniqueKeys[n - 1]]), movie_id: uniqueKeys[n - 1], date: firstLog[uniqueKeys[n - 1]].date }));
+  const nextMark = marks.find(n => n > films_logged);
+  const next_milestone = nextMark && (year === 'all' || Number(year) === today.getFullYear()) ? { n: nextMark, left: nextMark - films_logged } : null;
+
+  const by_date = {};
+  for (const e of logs) (by_date[e.date] ||= []).push(e.title);
+
+  const places = {}, decades = {};
+  for (const key of uniqueKeys) {
+    for (const c of films[key]?.countries || []) places[c] = (places[c] || 0) + 1;
+    const released = card(firstLog[key]).release_year;
+    if (released) decades[Math.floor(released / 10) * 10] = (decades[Math.floor(released / 10) * 10] || 0) + 1;
+  }
+  const films_by_country = topCounts(places, 12).map(({ name, count }) => ({ code: name, count }));
+  // Every decade from the first to the last, the empty ones too.
+  const known = Object.keys(decades).map(Number);
+  const films_by_decade = known.length ? Array.from({ length: (Math.max(...known) - Math.min(...known)) / 10 + 1 }, (_, i) => {
+    const decade = Math.min(...known) + i * 10;
+    return { decade, count: decades[decade] || 0 };
+  }) : [];
+
   const ratings = logs.filter(e => e.rating > 0).map(e => e.rating);
   const fiveStars = new Set(logs.filter(e => e.rating === 5).map(e => e.filmKey)).size;
   const newReleases = year === 'all' ? null : uniqueKeys.filter(k => films[k]?.release_year === Number(year)).length;
@@ -203,12 +276,13 @@ export function computeStats(entries, films, year = 'all', today = new Date()) {
     highest_rated, highest_rated_current, highest_rated_older,
     by_week, by_month, by_day, rating_distribution, theatre_stats,
     extremes: { longest, shortest, oldest, newest },
-    films_by_year, films_by_language, most_rewatched, longest_streak,
+    films_by_year, films_by_language, films_by_country, films_by_decade, most_rewatched, longest_streak,
+    people, first_day, first_days, compare, milestones, next_milestone, by_date,
     wrapped: {
       top_all: topFive(allRated),
       top_released: topFive(year === 'all' ? [] : allRated.filter(m => m.release_year === Number(year))),
       top_older: topFive(year === 'all' ? [] : allRated.filter(m => m.release_year && m.release_year < Number(year))),
-      top_directors,
+      top_directors: people.directors.slice(0, 5).map(({ name, count }) => ({ name, count })),
       top_genres: topCounts(genres, 5),
       first: logs.length ? { ...card(logs[0]), date: logs[0].date } : null,
       last: logs.length ? { ...card(logs[logs.length - 1]), date: logs[logs.length - 1].date } : null,

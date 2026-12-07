@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AnimatePresence, motion } from 'framer-motion';
 import { Download, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { toPng } from 'html-to-image';
+import { Face } from './StatsMore.jsx';
 import { CountUp, Stars } from './ui.jsx';
 import popcorn from '../assets/popcorn.png';
 import { MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, dayLabel, languageLabel, peakIndex, poster, releaseLabel } from '../lib/format.js';
@@ -87,6 +88,12 @@ function MoreSheet({ films, onClose }) {
   );
 }
 
+/** "That's 12 more than by this time last year." */
+function comparison({ now, then, before, soFar }) {
+  const gap = now.films - then.films, last = soFar ? 'by this time last year' : `in ${before}`;
+  return gap ? <>That's <b>{Math.abs(gap).toLocaleString('en-IN')} {gap > 0 ? 'more' : 'fewer'}</b> than {last}.</> : <>Exactly as many as {last}.</>;
+}
+
 /** Five films, best first, one row each, then any others rated the same as the fifth. */
 function topSlide(id, kicker, title, { films, also }) {
   return { id, render: ({ onMore }) => (
@@ -126,6 +133,7 @@ function buildSlides(d, year) {
       <motion.div className="huge" {...pop(0.35)}><CountUp value={d.films_logged} duration={1600} /></motion.div>
       <motion.h2 {...rise(0.6)}>{d.films_logged === 1 ? 'film' : 'films'}</motion.h2>
       <motion.p {...rise(1.2)}>Across {d.total_entries.toLocaleString('en-IN')} diary entries and <b><CountUp value={d.total_hours} decimals={d.total_hours % 1 ? 1 : 0} duration={1800} /> hours</b>{days >= 1 ? `: that's ${days} full ${days === 1 ? 'day' : 'days'} of film.` : '.'}</motion.p>
+      {d.compare && <motion.p {...rise(1.7)}>{comparison(d.compare)}</motion.p>}
     </>
   ) });
 
@@ -195,6 +203,21 @@ function buildSlides(d, year) {
     ) });
   }
 
+  const [actor, composer] = [d.people.cast[0], d.people.composers[0]].map(p => (p?.count > 1 ? p : null));
+  if (actor || composer) {
+    const who = (person, text, delay) => (
+      <motion.div className="who" {...rise(delay)}>
+        <Face person={person} /><span><Fit max={26} lines={2}>{person.name}</Fit><span>{text}</span></span>
+      </motion.div>
+    );
+    slides.push({ id: 'people', render: () => (
+      <>
+        {actor && <><motion.div className="kicker" {...rise(0.1)}>Most watched actor</motion.div>{who(actor, `in ${actor.count} of your films`, 0.3)}</>}
+        {composer && <><motion.div className="kicker" {...rise(1)} style={actor && { marginTop: '1.2rem' }}>Most heard composer</motion.div>{who(composer, `music for ${composer.count} of your films`, 1.2)}</>}
+      </>
+    ) });
+  }
+
   const langs = d.films_by_language.filter(l => l.code && l.code !== 'unknown');
   if (langs.length >= 2) {
     slides.push({ id: 'languages', render: () => (
@@ -235,6 +258,19 @@ function buildSlides(d, year) {
       <motion.p {...rise(1.5)}>Add the tag <b>"theatre"</b> or <b>"cinema"</b> when you log a film on Letterboxd and import your export, or mark it 🍿 here, and your trips show up next time.</motion.p>
     </>
   )) });
+
+  const dayOne = d.first_day.length;
+  if (dayOne > 0) {
+    slides.push({ id: 'dayone', render: () => (
+      <>
+        <motion.div className="kicker" {...rise(0.1)}>First day, first show</motion.div>
+        <motion.div className="huge" {...pop(0.3)}><CountUp value={dayOne} duration={1200} /></motion.div>
+        <motion.h2 {...rise(0.6)}>{dayOne === 1 ? 'film watched the day it came out' : 'films watched the day they came out'}</motion.h2>
+        <div className="day-one">{d.first_day.slice(0, 5).map((m, i) => <motion.div key={m.movie_id} {...pop(0.9 + i * 0.12)}><Img path={m.poster_path} size="w185" /></motion.div>)}</div>
+        {d.first_days > 0 && <motion.p {...rise(1.6)}>And {d.first_days} more within three days.</motion.p>}
+      </>
+    ) });
+  }
 
   const busiestDay = peakIndex(d.by_day);
   const habits = [

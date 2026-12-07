@@ -76,7 +76,7 @@ def within_limit(request, kind, cost=1):
 
 @router.get("/health")
 def health():
-    return {"ok": True, "match": tmdb.MATCHER}
+    return {"ok": True, "match": tmdb.MATCHER, "facts": tmdb.FACTS}
 
 
 @router.get("/rss/{username}")

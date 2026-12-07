@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useStore } from './store.jsx';
 import { computeStats } from './lib/stats.js';
 import { isSeries } from './lib/diary.js';
+import { homeCountry } from './lib/region.js';
 import { Busy, Footer, Toast, TopBar } from './components/Chrome.jsx';
 import Start from './components/Start.jsx';
 import StatsPage from './components/StatsPage.jsx';
@@ -11,6 +12,8 @@ import FilmModal from './components/FilmModal.jsx';
 import Settings from './components/Settings.jsx';
 import Wrapped from './components/Wrapped.jsx';
 import { Logo } from './components/ui.jsx';
+
+const COUNTRY = homeCountry();
 
 const pageMotion = {
   initial: { opacity: 0, y: 18 },
@@ -31,7 +34,7 @@ export default function App() {
 
   const years = useMemo(() => [...new Set(entries.map(e => Number(e.date.slice(0, 4))))].sort((a, b) => b - a), [entries]);
   const shownYear = year && (year === 'all' || years.includes(Number(year))) ? year : years.length ? String(years[0]) : 'all';
-  const stats = useMemo(() => computeStats(entries, films, shownYear), [entries, films, shownYear]);
+  const stats = useMemo(() => computeStats(entries, films, shownYear, new Date(), COUNTRY), [entries, films, shownYear]);
   // Films with no TMDB facts: not found, or not looked up yet (the server couldn't be reached).
   const unmatched = useMemo(() => [...new Map(entries.filter(e => !films[e.filmKey]).map(e => [e.filmKey, e])).values()], [entries, films]);
   const hasFeedOnly = all.length > 0 && !all.some(e => e.source === 'export');
@@ -63,7 +66,7 @@ export default function App() {
             </motion.div>
           ) : (
             <motion.div key="stats" {...pageMotion}>
-              <StatsPage stats={stats} year={shownYear} years={years} setYear={setYear} onPlay={() => setPlaying(true)}
+              <StatsPage stats={stats} year={shownYear} country={COUNTRY} years={years} setYear={setYear} onPlay={() => setPlaying(true)}
                 onOpen={setOpenFilm} onFilter={showFilms} unmatched={busy ? [] : unmatched} onRetry={retryUnmatched} hasFeedOnly={hasFeedOnly} noUsername={!settings.username}
                 syncing={busy?.quiet ? busy : null} />
             </motion.div>

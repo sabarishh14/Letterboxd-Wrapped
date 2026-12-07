@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Play, RefreshCw, Tag } from 'lucide-react';
 import { BarChart, DayChart, RatingChart, TheatreYears, WeekChart, monthItems } from './Charts.jsx';
+import { Calendar, Compare, Milestones, People } from './StatsMore.jsx';
 import { CountUp, Poster, Reveal, Stars } from './ui.jsx';
 import { ConnectForm, ExportLink, ImportButton } from './Start.jsx';
-import { MONTHS_LONG, peakIndex, poster, releaseLabel } from '../lib/format.js';
+import { MONTHS_LONG, peakIndex, plural, poster, releaseLabel } from '../lib/format.js';
+import { countryLabel } from '../lib/region.js';
 
-// DailyTrack's movie stats sections, in the same order, for one year or all time.
+// DailyTrack's movie stats sections, in the same order, for one year or all time, with this app's own in between.
 
 const INITIAL = 12;
 
@@ -112,7 +114,7 @@ function Unmatched({ list, onRetry, onOpen }) {
   );
 }
 
-export default function StatsPage({ stats: d, year, years, setYear, onPlay, onOpen, onFilter, unmatched, onRetry, hasFeedOnly, noUsername, syncing }) {
+export default function StatsPage({ stats: d, year, country, years, setYear, onPlay, onOpen, onFilter, unmatched, onRetry, hasFeedOnly, noUsername, syncing }) {
   const [hrFilter, setHrFilter] = useState('current');
   useEffect(() => setHrFilter('current'), [year]);
   const filterTo = (slice) => onFilter({ year, ...slice });
@@ -190,6 +192,8 @@ export default function StatsPage({ stats: d, year, years, setYear, onPlay, onOp
             ))}
           </div>
 
+          {d.compare && <Reveal><Compare compare={d.compare} /></Reveal>}
+
           {/* ─── HIGHEST RATED ─── */}
           {highest.length > 0 && (
             <Reveal>
@@ -206,6 +210,20 @@ export default function StatsPage({ stats: d, year, years, setYear, onPlay, onOp
             </Reveal>
           )}
 
+          {Object.values(d.people).some(list => list[0]?.count > 1) && <Reveal><People people={d.people} onOpen={person => filterTo({ person })} /></Reveal>}
+
+          {/* ─── RELEASE DAY ─── */}
+          {d.first_day.length > 0 && (
+            <Reveal>
+              <div className="stats-section-header">
+                <span className="stats-section-title">🎟️ First Day, First Show <span style={{ opacity: 0.6, fontSize: '0.85rem' }}>({d.first_day.length})</span></span>
+                {country && <span className="stats-section-hint">By release dates in {countryLabel(country)}</span>}
+              </div>
+              <p className="stats-section-note">{d.first_day.length === 1 ? 'The film you watched the day it came out' : 'Films you watched the day they came out'}{d.first_days > 0 && `, and ${plural(d.first_days, 'more', 'more')} within three days`}.</p>
+              <PosterGrid items={d.first_day} onOpen={onOpen} />
+            </Reveal>
+          )}
+
           {/* ─── THEATRE ─── */}
           {d.theatre_stats.total_visits > 0 ? <Reveal><Theatre d={d} onOpen={onOpen} /></Reveal> : <TheatreHint />}
           {year === 'all' && d.theatre_stats.total_visits > 0 && new Set(d.theatre_stats.movies.map(m => m.year)).size > 1 && (
@@ -214,6 +232,8 @@ export default function StatsPage({ stats: d, year, years, setYear, onPlay, onOp
 
           {/* ─── BY WEEK ─── */}
           <Reveal><WeekChart byWeek={d.by_week} year={year} onOpenWeek={week => filterTo({ week })} /></Reveal>
+
+          {year !== 'all' && <Reveal><Calendar year={year} byDate={d.by_date} today={d.today} onOpenDay={date => filterTo({ date })} /></Reveal>}
 
           {/* ─── BY YEAR (all time) ─── */}
           {year === 'all' && d.films_by_year.length > 0 && (
@@ -231,6 +251,22 @@ export default function StatsPage({ stats: d, year, years, setYear, onPlay, onOp
               <BarChart scroll minWidth="48px" items={d.films_by_language.map(l => ({ key: l.language, label: l.language, count: l.count, clickable: !!l.code,
                 title: l.code ? `See ${l.language} films` : 'Mixed languages' }))}
                         onOpen={item => filterTo({ language: d.films_by_language.find(l => l.language === item.key).code })} />
+            </Reveal>
+          )}
+
+          {/* ─── BY COUNTRY, BY DECADE ─── */}
+          {d.films_by_country.length > 0 && (
+            <Reveal>
+              <div className="stats-section-header"><span className="stats-section-title">🌍 Films by Country</span></div>
+              <BarChart scroll minWidth="56px" items={d.films_by_country.map(c => ({ key: c.code, label: countryLabel(c.code, true), count: c.count, title: `See films from ${countryLabel(c.code)}` }))}
+                        onOpen={item => filterTo({ country: item.key })} />
+            </Reveal>
+          )}
+          {d.films_by_decade.length > 1 && (
+            <Reveal>
+              <div className="stats-section-header"><span className="stats-section-title">🕰️ Films by Decade</span></div>
+              <BarChart scroll minWidth="44px" items={d.films_by_decade.map(x => ({ key: x.decade, label: `${x.decade}s`, count: x.count, title: x.count ? `See films from the ${x.decade}s` : undefined }))}
+                        onOpen={item => filterTo({ decade: item.key })} />
             </Reveal>
           )}
 
@@ -253,6 +289,8 @@ export default function StatsPage({ stats: d, year, years, setYear, onPlay, onOp
               <div className="stats-avg-item"><div className="stats-avg-value"><CountUp value={d.avg_per_week} decimals={1} /></div><div className="stats-avg-label">Average per week</div></div>
             </div>
           </Reveal>
+
+          {d.milestones.length > 1 && <Reveal><Milestones list={d.milestones} next={d.next_milestone} year={year} onOpen={onOpen} /></Reveal>}
 
           {/* ─── THE EXTREMES ─── */}
           {(d.extremes.longest || d.extremes.oldest) && (

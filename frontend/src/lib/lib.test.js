@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { parseCsv } from './csv.js';
 import { readExport, isTheatreTag, usernameOf, ExportError } from './letterboxdExport.js';
-import { mergeWatches, filmKeyOf, unmatchedFilms, isTheatre, titleMatched, isSeries } from './diary.js';
+import { mergeWatches, filmKeyOf, unmatchedFilms, isTheatre, titleMatched, isSeries, outdatedFilms } from './diary.js';
 import { computeStats } from './stats.js';
 import { themeOf } from './themes.js';
+import { countryLabel, homeCountry } from './region.js';
 import { chartWeek, isoWeek, parseDay, weekLabel } from './format.js';
 
 const DIARY = `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date
@@ -222,4 +223,44 @@ test('story: top fives by rating then heart, directors by films watched', () => 
   assert.deepEqual(computeStats(entries, films, 'all').wrapped.top_released, { films: [], also: [] });
   assert.deepEqual(s.wrapped.top_directors.map(d => [d.name, d.count]),
     [['Most Watched', 3], ['Better Liked', 2], ['Adds Up', 2], ['One Film Wonder', 1]]);
+});
+
+test('more stats: people, release days, last year, milestones, places and decades', () => {
+  const person = (name, photo = null) => ({ name, photo });
+  const films = {}, entries = [];
+  const add = (title, date, film = {}, entry = {}) => {
+    const filmKey = filmKeyOf(title, film.release_year || 2026);
+    films[filmKey] ||= { tmdb_id: entries.length + 1, runtime: 120, release_year: 2026, ...film };
+    entries.push({ id: `${title}@${date}`, filmKey, title, year: '2026', date, rating: 4, tags: [], ...entry });
+  };
+  const anirudh = [person('Anirudh', '/a.jpg')];
+  add('Last year', '2025-02-01', { release_year: 2025 });
+  add('Late last year', '2025-11-01', { release_year: 2025 });
+  add('Day one', '2026-01-10', { releases: { IN: '2026-01-10', US: '2026-01-05' }, countries: ['IN'], composers: anirudh, cast: [person('Vijay'), person('Trisha')] });
+  add('Preview', '2026-01-14', { releases: { IN: '2026-01-15' }, countries: ['US', 'GB'], composers: anirudh, cast: [person('Vijay')] }, { tags: ['theatre'] });
+  add('Too early', '2026-01-20', { releases: { IN: '2026-01-21' } });
+  add('Weekend', '2026-01-25', { releases: { IN: '2026-01-23' }, directors: [person('Joel Coen'), person('Ethan Coen')] });
+  add('No date here', '2026-02-01', { releases: { US: '2026-02-01' }, countries: ['US'], release_year: 1994, director: 'Ethan Coen' });
+  add('Day one', '2026-02-02');
+  const s = computeStats(entries, films, '2026', new Date(2026, 5, 1), 'IN');
+  assert.deepEqual(s.first_day.map(m => m.name), ['Day one', 'Preview', 'No date here']);
+  assert.equal(s.first_days, 1);
+  assert.deepEqual(s.people.composers, [{ name: 'Anirudh', photo: '/a.jpg', count: 2 }]);
+  assert.deepEqual(s.people.cast.map(p => [p.name, p.count]), [['Vijay', 2], ['Trisha', 1]]);
+  assert.deepEqual(s.people.directors.map(p => [p.name, p.count]), [['Ethan Coen', 2], ['Joel Coen', 1]]);
+  assert.deepEqual([s.compare.before, s.compare.soFar, s.compare.now.films, s.compare.then.films], [2025, true, 5, 1]);
+  assert.deepEqual(s.films_by_country, [{ code: 'US', count: 2 }, { code: 'GB', count: 1 }, { code: 'IN', count: 1 }]);
+  assert.deepEqual(s.films_by_decade.map(d => [d.decade, d.count]), [[1990, 1], [2000, 0], [2010, 0], [2020, 4]]);
+  assert.deepEqual([s.milestones.map(m => [m.n, m.name]), s.next_milestone], [[[1, 'Day one']], { n: 25, left: 20 }]);
+  assert.deepEqual(s.by_date['2026-02-02'], ['Day one']);
+  assert.equal(computeStats(entries, films, '2025', new Date(2026, 5, 1)).compare, null);
+  assert.deepEqual(outdatedFilms(entries.slice(2, 4), { ...films, [entries[2].filmKey]: { tmdb_id: 3, facts: 2 } }, 2), [{ key: entries[3].filmKey, title: '', tmdb_id: 4 }]);
+});
+
+test('country: from the time zone, whatever the browser speaks', () => {
+  assert.equal(homeCountry('Asia/Kolkata', 'en-US'), 'IN');
+  assert.equal(homeCountry('Europe/London', 'en-US'), 'GB');
+  assert.equal(homeCountry('America/Chicago', 'ta-IN'), 'US');
+  assert.equal(homeCountry('UTC', 'fr-FR'), 'FR');
+  assert.equal(countryLabel('IN'), 'India');
 });

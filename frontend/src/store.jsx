@@ -6,7 +6,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchFeed, matchFilms, ping } from './lib/api.js';
 import { clearAll, load, persistent, save } from './lib/db.js';
-import { mergeWatches, titleMatched, unmatchedFilms } from './lib/diary.js';
+import { mergeWatches, outdatedFilms, titleMatched, unmatchedFilms } from './lib/diary.js';
 import { ExportError, readExport, usernameOf } from './lib/letterboxdExport.js';
 import { themeOf } from './lib/themes.js';
 
@@ -20,6 +20,8 @@ const AUTO_SYNC_MINUTES = 30;
 // matching (tmdb.py, MATCHER) and can be behind the website, so a diary counts as checked only by a
 // server that's caught up. Not in DEFAULT_SETTINGS: a diary from before has none, and is checked again.
 const MATCH_VERSION = 3;
+// What's known about each film (tmdb.py, FACTS). 2: the cast, the music, countries and release days.
+const FACTS = 2;
 
 export function StoreProvider({ children }) {
   const [ready, setReady] = useState(false);
@@ -203,9 +205,31 @@ export function StoreProvider({ children }) {
     updateSettings({ matchVersion: MATCH_VERSION });
   }, [updateSettings]);
 
+  /** Films from before the server kept as much about them get the rest, in the background. One that's
+   *  been picked again meanwhile is left alone; one TMDB has dropped keeps what it had. */
+  const fillIn = useCallback(async () => {
+    if (((await server.current)?.facts || 1) < FACTS) return;          // the server's still the old one: next time
+    const list = outdatedFilms(state.current.entries, state.current.films, FACTS);
+    if (!list.length) return;
+    const label = 'Adding actors, music and release days';
+    setBusy({ kind: 'match', label, done: 0, total: list.length, quiet: true });
+    const ids = new Map(list.map(f => [f.key, f.tmdb_id]));
+    await matchFilms(list, async ({ done, total, films: part }) => {
+      const next = { ...state.current.films };
+      for (const [key, film] of Object.entries(part)) {
+        const old = next[key];
+        if (old?.tmdb_id === ids.get(key)) next[key] = { ...old, ...film, facts: FACTS, asked: old.asked };
+      }
+      state.current.films = next;
+      setFilms(next);
+      await save('films', next);
+      setBusy({ kind: 'match', label, done, total, quiet: true });
+    });
+  }, []);
+
   // Opening the app picks up the latest watches (at most every half hour), looks up any films
   // an earlier try couldn't reach the server for (it sleeps when idle, say), and once after
-  // matching gets better, checks the films matched by title.
+  // matching gets better, checks the films matched by title. Then whatever's new about films.
   const opened = useRef(false);
   useEffect(() => {
     if (!ready || opened.current) return;
@@ -216,9 +240,10 @@ export function StoreProvider({ children }) {
       if (due) await sync(undefined, { quiet: true });
       else if (unmatchedFilms(state.current.entries, state.current.films).length) await lookUp('Loading your films', true);
       if (stale) await relook().catch(() => {});                     // tried again next time
+      await fillIn().catch(() => {});
       setBusy(b => (b?.quiet ? null : b));
     })();
-  }, [ready, settings.username, settings.lastSync, settings.matchVersion, sync, lookUp, relook]);
+  }, [ready, settings.username, settings.lastSync, settings.matchVersion, sync, lookUp, relook, fillIn]);
 
   const retryUnmatched = useCallback(async () => {
     const found = Object.fromEntries(Object.entries(state.current.films).filter(([, f]) => f !== null));

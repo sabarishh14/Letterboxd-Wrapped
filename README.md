@@ -5,6 +5,7 @@ Your Letterboxd diary, turned into stats and a year-in-film story you can play a
 - **Import your history.** [Download your export](https://letterboxd.com/data/export/) from Letterboxd and drop the ZIP in. Every watch, rating and tag comes in.
 - **Stay up to date.** Your username goes in with the export, and the newest diary entries (about the last 50) come in from Letterboxd's feed each time you open the site.
 - **Theatre trips.** A watch with the tag "theatre", "cinema" or the like counts as a theatre trip. The feed has no tags, so watches from it can be marked by hand.
+- **More than a count.** The actors, directors and composers you keep coming back to, films seen the day they came out (by your country's release dates), last year alongside, milestones, a calendar, countries and decades.
 - **Your Wrapped.** A full-screen story for any year, ending in a card you can save as an image.
 - **Three looks.** Letterboxd's own colours, Midnight (dark) and Matinee (light).
 

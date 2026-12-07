@@ -1,5 +1,5 @@
 """TMDB: each film a diary names, found once and described (poster, runtime,
-release date, language, director), then kept in a small SQLite cache so the
+release dates, language, countries, who made it), then kept in a small SQLite cache so the
 next person with the same film gets it at once. Only film facts are stored:
 nothing about who asked.
 
@@ -27,6 +27,12 @@ OBSCURE = 50             # a film with fewer TMDB votes might share its name wit
 # How titles are matched. Raise it when that changes: the cache starts over, and the website
 # (store.jsx, MATCH_VERSION) checks the films it already has once this server says so.
 MATCHER = 3
+# What's kept about a film. Raise it when details() gains something: the cache starts over, and the
+# website (store.jsx, FACTS) asks again about the films it has from before, by their ids.
+FACTS = 2
+CAST = 10                # the billing that counts as being in a film: not the cameos
+# Who a film's music is by: the first of these jobs anyone is credited with.
+MUSIC_JOBS = ("Original Music Composer", "Music Director", "Music", "Composer", "Songs")
 
 _lock = threading.Lock()
 _local = threading.local()
@@ -112,15 +118,50 @@ def _get(path, **params):
     raise Unavailable("TMDB is busy")
 
 
+def _people(credits, most):
+    """[{name, photo}] for some credits, each person once."""
+    found = {}
+    for c in credits:
+        if c.get("name"):
+            found.setdefault(c["name"], {"name": c["name"], "photo": c.get("profile_path")})
+    return list(found.values())[:most]
+
+
+def _cast(cast):
+    """The film's leading actors, in billing order."""
+    billed = sorted(cast, key=lambda c: c.get("order", 999))
+    return _people([c for c in billed if not any(w in (c.get("character") or "").lower()
+                                                 for w in ("uncredited", "archive footage"))], CAST)
+
+
+def _released(results):
+    """{country: day} a film first came out in each country: in theatres, or else online, or else
+    on television. Premieres and festivals don't count."""
+    days = {}
+    for country in results:
+        dates = [(d.get("type"), (d.get("release_date") or "")[:10]) for d in country.get("release_dates") or []]
+        for types in ((2, 3), (4,), (6,)):
+            found = [day for kind, day in dates if kind in types and day]
+            if found:
+                days[country.get("iso_3166_1")] = min(found)
+                break
+    return days
+
+
 def details(tmdb_id):
     """A film's facts by TMDB id, or None when TMDB has no such film."""
-    d = _get(f"/movie/{int(tmdb_id)}", append_to_response="credits", language="en-US")
+    d = _get(f"/movie/{int(tmdb_id)}", append_to_response="credits,release_dates", language="en-US")
     if not d:
         return None
     release_date = d.get("release_date") or None
     year = int(release_date[:4]) if release_date and release_date[:4].isdigit() else None
-    crew = (d.get("credits") or {}).get("crew") or []
+    credits = d.get("credits") or {}
+    by_job = {}
+    for c in credits.get("crew") or []:
+        by_job.setdefault(c.get("job"), []).append(c)
+    directors = _people(by_job.get("Director", []), 6)
     return {
+        "facts": FACTS,
         "tmdb_id": d["id"],
         "title": d.get("title") or d.get("original_title"),
         "poster_path": d.get("poster_path"),
@@ -129,7 +170,12 @@ def details(tmdb_id):
         "release_date": release_date,
         "release_year": year,
         "language": d.get("original_language") or None,
-        "director": next((c.get("name") for c in crew if c.get("job") == "Director"), None),
+        "director": directors[0]["name"] if directors else None,
+        "directors": directors,
+        "cast": _cast(credits.get("cast") or []),
+        "composers": _people(next((by_job[j] for j in MUSIC_JOBS if j in by_job), []), 4),
+        "countries": d.get("origin_country") or [c["iso_3166_1"] for c in d.get("production_countries") or [] if c.get("iso_3166_1")],
+        "releases": _released((d.get("release_dates") or {}).get("results") or []),
         "genres": [g["name"] for g in d.get("genres") or [] if g.get("name")],
     }
 
@@ -299,7 +345,7 @@ def search_list(query, year=""):
 
 def _facts(kind, tmdb_id):
     """details or tv_details, through the cache."""
-    key = f"{'tv' if kind == 'tv' else 'id'}:{tmdb_id}"
+    key = f"{'tv' if kind == 'tv' else f'id{FACTS}'}:{tmdb_id}"
     hit, value = _cached(key)
     if not hit:
         value = tv_details(tmdb_id) if kind == "tv" else details(tmdb_id)
@@ -316,7 +362,7 @@ def match_one(film, fresh=False):
     value = _facts(film.get("media") or "movie", film["tmdb_id"]) if film.get("tmdb_id") else None
     if value or not title:
         return {"key": film.get("key"), "film": value}
-    key = f"t{MATCHER}:{title.lower()}|{year}"
+    key = f"t{MATCHER}.{FACTS}:{title.lower()}|{year}"
     hit, value = _cached(key)
     if not hit or (fresh and not value):
         found = identify(title, year)
