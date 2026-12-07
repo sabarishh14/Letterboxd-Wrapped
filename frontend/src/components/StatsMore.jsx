@@ -132,7 +132,7 @@ export function Calendar({ year, films, watches, byDate, theatreDays, today, onO
                   const iso = isoDay(new Date(y, m, i + 1));
                   const place = i === 0 ? { gridColumnStart: firstOf(y, m) + 1 } : undefined;
                   if (!byDate[iso]) return <i key={iso} style={place} className={iso > today ? 'later' : ''} />;
-                  return <button key={iso} style={place} className={`films-${Math.min(3, byDate[iso].length)} ${trips.has(iso) ? 'theatre' : ''} ${visits(iso) > 1 ? 'twice' : ''} ${picked(iso) ? '' : 'faded'}`} aria-label={`${says(iso)}${visits(iso) ? `, ${visits(iso) > 1 ? `${visits(iso)} ` : ''}in a theatre` : ''}`}
+                  return <button key={iso} style={place} data-visits={visits(iso)} className={`films-${Math.min(3, byDate[iso].length)} ${trips.has(iso) ? 'theatre' : ''} ${visits(iso) > 1 ? 'twice' : ''} ${picked(iso) ? '' : 'faded'}`} aria-label={`${says(iso)}${visits(iso) ? `, ${visits(iso) > 1 ? `${visits(iso)} ` : ''}in a theatre` : ''}`}
                     onMouseEnter={() => setOver(iso)} onFocus={() => setOver(iso)} onBlur={() => setOver(null)} onClick={() => onOpenDay(iso)} />;
                 })}
               </div>

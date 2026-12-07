@@ -1205,6 +1205,7 @@
 .calendar-days > *, .calendar-key i { display: block; aspect-ratio: 1; border-radius: 3px; background: var(--bg3); }
 [data-theme="midnight"] .calendar-days > i { background: #202a40; }
 [data-theme="matinee"] .calendar-days > i { background: var(--bg2); }
+[data-theme="matinee"] .calendar .twice::before { background: #14181c; color: #fff; }
 [data-theme="matinee"] .calendar .films-1 { background: rgba(var(--accent-rgb), 0.5); }
 [data-theme="matinee"] .calendar .films-2 { background: rgba(var(--accent-rgb), 0.75); }
 .calendar-days .later { opacity: 0.4; }
@@ -1213,8 +1214,9 @@
 .calendar .films-3 { background: var(--accent); }
 .calendar .theatre { position: relative; }
 .calendar .theatre::after { content: ''; position: absolute; inset: 8%; background: url('../assets/popcorn.png') center / contain no-repeat; }
-/* Two trips in a day: two buckets. */
-.calendar .twice::after { inset: 0; background: url('../assets/popcorn.png') 0 0 / 64% no-repeat, url('../assets/popcorn.png') 100% 100% / 64% no-repeat; }
+/* Two trips in a day: a 2 on the corner of the bucket. */
+.calendar .twice { z-index: 1; }
+.calendar .twice::before { content: attr(data-visits); position: absolute; z-index: 1; top: -5px; right: -5px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: #fff; color: #14181c; box-shadow: 0 0 0 1.5px var(--card); font-size: 10px; font-weight: 800; line-height: 1; }
 .calendar-key .theatre { width: 16px; background: none !important; }
 .calendar-key .theatre::after { inset: 0; }
 .calendar-days button { cursor: pointer; transition: transform 0.15s; }
@@ -1243,6 +1245,7 @@
   .compare, .calendar { padding: 1.1rem 1rem; }
   .compare-rows { grid-template-columns: 1fr 1fr; flex-basis: 100%; }
   .calendar-months { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem 0.9rem; }
+  .calendar .twice::before { top: -5px; right: -5px; width: 10px; height: 10px; box-shadow: 0 0 0 1px var(--card); font-size: 8px; }
   .milestones { grid-template-columns: 1fr; }
 }
 
