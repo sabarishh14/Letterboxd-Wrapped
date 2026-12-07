@@ -193,3 +193,25 @@ test('stats: the numbers DailyTrack shows', async () => {
   assert.deepEqual(all.films_by_year, [{ year: 2023, count: 1 }, { year: 2024, count: 2 }]);
   assert.equal(all.films_by_language.find(l => l.code === 'unknown').count, 1);
 });
+
+test('story: top fives by rating then heart, directors by films watched', () => {
+  const films = {}, entries = [];
+  const add = (title, year, director, rating, liked = false) => {
+    const filmKey = filmKeyOf(title, year);
+    films[filmKey] = { tmdb_id: entries.length + 1, release_year: Number(year), director };
+    entries.push({ id: title, filmKey, title, year, date: '2026-03-01', rating, liked, tags: [] });
+  };
+  add('New A', '2026', 'One Film Wonder', 5);
+  add('New B', '2026', 'Adds Up', 5, true);
+  add('New C', '2026', 'Adds Up', 2);
+  add('Old A', '1999', 'Better Liked', 4);
+  add('Old B', '2001', 'Better Liked', 4.5);
+  add('Old C', '2002', 'Most Watched', 1);
+  add('Old D', '2003', 'Most Watched', 1);
+  add('Old E', '2004', 'Most Watched', 1);
+  const s = computeStats(entries, films, '2026', new Date(2026, 11, 8));
+  assert.deepEqual(s.highest_rated_current.map(m => m.name), ['New B', 'New A', 'New C']);
+  assert.deepEqual(s.highest_rated_older.slice(0, 2).map(m => m.name), ['Old B', 'Old A']);
+  assert.deepEqual(s.wrapped.top_directors.map(d => [d.name, d.count]),
+    [['Most Watched', 3], ['Better Liked', 2], ['Adds Up', 2], ['One Film Wonder', 1]]);
+});

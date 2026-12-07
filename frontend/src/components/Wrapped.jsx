@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Download, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { toPng } from 'html-to-image';
@@ -18,7 +18,7 @@ const PALETTES = {
   lb: ['linear-gradient(160deg,#14181c,#2c3440 40%,#ff8000)', 'linear-gradient(165deg,#14181c,#0c3b1f 45%,#00e054)',
        'linear-gradient(160deg,#14181c,#123a52 45%,#40bcf4)', 'linear-gradient(160deg,#1b2026,#5a2d00 50%,#ff8000)',
        'linear-gradient(170deg,#14181c,#00592a 50%,#00e054)', 'linear-gradient(160deg,#14181c,#0e4d6e 50%,#40bcf4)',
-       'linear-gradient(160deg,#2c3440,#ff8000 55%,#ffb366)', 'linear-gradient(160deg,#14181c,#2c3440 50%,#445566)'],
+       'linear-gradient(160deg,#2c3440,#a34f00 55%,#f07800)', 'linear-gradient(160deg,#14181c,#2c3440 50%,#445566)'],
 };
 
 const rise = (delay = 0) => ({ initial: { opacity: 0, y: 30 }, animate: { opacity: 1, y: 0 }, transition: { delay, duration: 0.6, ease: [0.22, 1, 0.36, 1] } });
@@ -28,12 +28,51 @@ function Img({ path, size = 'w342' }) {
   return path ? <img src={poster(path, size)} alt="" /> : <span className="ph" />;
 }
 
+/** Text as big as its box allows: a long name gets smaller instead of being cut off. */
+function Fit({ children, max = 27, lines = 1 }) {
+  const box = useRef(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = box.current;
+      if (!el) return;
+      let size = max;
+      const tooBig = () => {
+        el.style.fontSize = `${size}px`;
+        return el.scrollWidth > el.clientWidth || el.scrollHeight > lines * size * 1.1 + 2;
+      };
+      while (tooBig() && size > 11) size -= 1;
+    };
+    fit();
+    document.fonts?.ready.then(fit);
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [children, max, lines]);
+  return <b ref={box} className="fit">{children}</b>;
+}
+
 function Bucket() {
   return (
     <motion.img className="bucket" src={popcorn} alt="" draggable={false}
       initial={{ opacity: 0, y: 70, scale: 0.5, rotate: -14 }} animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
       transition={{ delay: 0.4, type: 'spring', stiffness: 210, damping: 11 }} />
   );
+}
+
+/** Five films, best first, one row each. */
+function topSlide(id, kicker, title, films) {
+  return { id, render: () => (
+    <>
+      <motion.div className="kicker" {...rise(0.1)}>{kicker}</motion.div>
+      <motion.h2 {...rise(0.25)}>{title}</motion.h2>
+      {films.map((m, i) => (
+        <motion.div key={m.movie_id} className="rank" initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.5 + i * 0.18, type: 'spring', stiffness: 200, damping: 20 }}>
+          <span className="n">{i + 1}</span><Img path={m.poster_path} size="w92" />
+          <span className="t two">{m.name}</span><Stars rating={m.rating} className="stars-white" />
+        </motion.div>
+      ))}
+    </>
+  ) };
 }
 
 function buildSlides(d, year) {
@@ -90,41 +129,40 @@ function buildSlides(d, year) {
     ) });
   }
 
+  // A year has two top fives: what came out that year, and everything older.
+  // With too few rated for either, or for all time, there's one.
+  const released = year === 'all' ? [] : d.highest_rated_current.slice(0, 5);
+  const older = year === 'all' ? [] : d.highest_rated_older.filter(m => m.release_year).slice(0, 5);
+  if (released.length >= 3) slides.push(topSlide('released', `Class of ${year}`, `Your top ${released.length} new releases`, released));
+  if (older.length >= 3) slides.push(topSlide('older', 'Old is gold', `Your top ${older.length} from before ${year}`, older));
   const top = d.highest_rated.slice(0, 5);
-  if (top.length >= 3) {
-    slides.push({ id: 'favourites', render: () => (
-      <>
-        <motion.div className="kicker" {...rise(0.1)}>Your top {top.length}</motion.div>
-        <motion.h2 {...rise(0.25)}>The ones you loved most</motion.h2>
-        {top.map((m, i) => (
-          <motion.div key={m.movie_id} className="rank" initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.5 + i * 0.18, type: 'spring', stiffness: 200, damping: 20 }}>
-            <span className="n">{i + 1}</span><Img path={m.poster_path} size="w92" />
-            <span className="t">{m.name}</span><Stars rating={m.rating} className="stars-white" />
-          </motion.div>
-        ))}
-      </>
-    ) });
-  }
+  if (released.length < 3 && older.length < 3 && top.length >= 3) slides.push(topSlide('favourites', `Your top ${top.length}`, 'The ones you loved most', top));
 
-  const director = w.top_directors[0];
-  if (director && director.count >= 2) {
+  // One film doesn't make someone your director.
+  const directors = w.top_directors.filter(x => x.count >= 2).slice(0, 3);
+  const genres = w.top_genres.slice(0, 3);
+  if (directors.length > 0 || genres.length > 0) {
+    const ranks = (rows, delay) => rows.map((x, i) => (
+      <motion.div key={x.name} className="rank" {...rise(delay + i * 0.15)}>
+        <span className="n">{i + 1}</span><span className="t">{x.name}</span><b>{x.count}{x.unit}</b>
+      </motion.div>
+    ));
     slides.push({ id: 'director', render: () => (
-      <>
-        <motion.div className="kicker" {...rise(0.1)}>Your director</motion.div>
-        <motion.div className="big" {...pop(0.3)} style={{ fontSize: director.name.length > 18 ? '2rem' : director.name.length > 11 ? '2.5rem' : undefined }}>{director.name}</motion.div>
-        <motion.p {...rise(0.6)}>{director.count} of their films{year === 'all' ? '' : ` in ${year}`}.</motion.p>
-        {w.top_genres.length > 0 && (
+      <div className="lists">
+        {directors.length > 0 && (
           <>
-            <motion.div className="kicker" {...rise(1)} style={{ marginTop: '1.2rem' }}>Your genres</motion.div>
-            {w.top_genres.slice(0, 3).map((g, i) => (
-              <motion.div key={g.name} className="rank" {...rise(1.2 + i * 0.15)}>
-                <span className="n">{i + 1}</span><span className="t">{g.name}</span><b>{g.count}</b>
-              </motion.div>
-            ))}
+            <motion.div className="kicker" {...rise(0.1)}>{directors.length > 1 ? 'Your directors' : 'Your director'}</motion.div>
+            <motion.p {...rise(0.2)}>The ones you watched most{year === 'all' ? '' : ` in ${year}`}.</motion.p>
+            {ranks(directors.map(x => ({ ...x, unit: ' films' })), 0.35)}
           </>
         )}
-      </>
+        {genres.length > 0 && (
+          <>
+            <motion.div className="kicker" {...rise(1)}>Your genres</motion.div>
+            {ranks(genres, 1.2)}
+          </>
+        )}
+      </div>
     ) });
   }
 
@@ -185,7 +223,7 @@ function buildSlides(d, year) {
         <motion.h2 {...rise(0.25)}>Your habits, in numbers</motion.h2>
         <div className="grid2">
           {habits.map(([v, t], i) => (
-            <motion.div key={t} className="stat" {...pop(0.5 + i * 0.15)}><b>{typeof v === 'number' ? <CountUp value={v} /> : v}</b><span>{t}</span></motion.div>
+            <motion.div key={t} className="stat" {...pop(0.5 + i * 0.15)}>{typeof v === 'number' ? <b><CountUp value={v} /></b> : <Fit>{v}</Fit>}<span>{t}</span></motion.div>
           ))}
         </div>
       </>
@@ -200,13 +238,13 @@ function buildSlides(d, year) {
         {longest && (
           <motion.div {...rise(0.35)}>
             <p style={{ opacity: 0.8 }}>Longest sit</p>
-            <div className="rank"><Img path={longest.poster_path} size="w92" /><span className="t">{longest.name}</span><b>{longest.runtime} min</b></div>
+            <div className="rank"><Img path={longest.poster_path} size="w92" /><span className="t two">{longest.name}</span><b>{longest.runtime} min</b></div>
           </motion.div>
         )}
         {oldest && (
           <motion.div {...rise(0.8)}>
             <p style={{ opacity: 0.8 }}>Furthest back in time</p>
-            <div className="rank"><Img path={oldest.poster_path} size="w92" /><span className="t">{oldest.name}</span><b>{releaseLabel(oldest)}</b></div>
+            <div className="rank"><Img path={oldest.poster_path} size="w92" /><span className="t two">{oldest.name}</span><b>{releaseLabel(oldest)}</b></div>
           </motion.div>
         )}
       </>
@@ -221,6 +259,10 @@ function Summary({ d, year, label, onReplay, background }) {
   const card = useRef(null);
   const [saving, setSaving] = useState(false);
   const posters = d.highest_rated.filter(m => m.poster_path).slice(0, 10);
+  const released = year === 'all' ? [] : d.highest_rated_current.slice(0, 5);
+  const favourites = released.length ? released : d.highest_rated.slice(0, 5);
+  const director = d.wrapped.top_directors.find(x => x.count >= 2);
+  const month = peakIndex(d.by_month);
   const save = async () => {
     setSaving(true);
     try {
@@ -239,12 +281,17 @@ function Summary({ d, year, label, onReplay, background }) {
         <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '3.4rem', lineHeight: 1 }}>{d.films_logged}</div>
         <div style={{ fontWeight: 700, marginBottom: '0.9rem' }}>films · {d.total_hours} hours</div>
         <div className="grid2">
-          <div className="stat"><b>{d.wrapped.top_directors[0]?.name || '—'}</b><span>top director</span></div>
-          <div className="stat"><b>{peakIndex(d.by_month) >= 0 ? MONTHS_LONG[peakIndex(d.by_month)] : '—'}</b><span>busiest month</span></div>
-          <div className="stat"><b>{d.theatre_stats.total_visits}</b><span>theatre trips</span></div>
-          <div className="stat"><b>{d.wrapped.average_rating ? `★ ${d.wrapped.average_rating.toFixed(1)}` : '—'}</b><span>average rating</span></div>
+          <div className="stat"><Fit max={22} lines={2}>{director?.name || d.wrapped.top_genres[0]?.name || '—'}</Fit><span>{director || !d.wrapped.top_genres[0] ? 'top director' : 'top genre'}</span></div>
+          <div className="stat"><Fit max={22}>{month >= 0 ? MONTHS_LONG[month] : '—'}</Fit><span>busiest month</span></div>
+          <div className="stat"><Fit max={22}>{d.theatre_stats.total_visits}</Fit><span>theatre trips</span></div>
+          <div className="stat"><Fit max={22}>{d.wrapped.average_rating ? `★ ${d.wrapped.average_rating.toFixed(1)}` : '—'}</Fit><span>average rating</span></div>
         </div>
-        {d.highest_rated[0] && <div style={{ marginTop: '0.9rem', fontSize: '0.9rem' }}>Favourite: <b>{d.highest_rated[0].name}</b></div>}
+        {favourites.length > 0 && (
+          <div className="card-films">
+            <span>{released.length ? `My favourite ${year} releases` : 'My favourites'}</span>
+            <div>{favourites.map(m => (m.poster_path ? <img key={m.movie_id} src={poster(m.poster_path, 'w185')} alt={m.name} /> : <i key={m.movie_id}>{m.name}</i>))}</div>
+          </div>
+        )}
       </motion.div>
       <motion.div className="story-actions" {...rise(0.6)}>
         <button className="btn" onClick={save} disabled={saving}><Download size={16} /> {saving ? 'Saving…' : 'Save image'}</button>

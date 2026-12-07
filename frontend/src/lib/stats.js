@@ -82,6 +82,7 @@ export function computeStats(entries, films, year = 'all', today = new Date()) {
   // Highest rated: each film's best rating of all time, for the films watched in the period.
   const bestEver = {};
   for (const e of entries) if (e.rating > 0) bestEver[e.filmKey] = Math.max(bestEver[e.filmKey] || 0, e.rating);
+  const loved = new Set(entries.filter(e => e.liked).map(e => e.filmKey));
   const rated = [];
   const seenRated = new Set();
   for (const e of logs) {
@@ -90,7 +91,8 @@ export function computeStats(entries, films, year = 'all', today = new Date()) {
       rated.push({ ...card(e), movie_id: e.filmKey, rating: bestEver[e.filmKey] });
     }
   }
-  const allRated = rated.sort((a, b) => b.rating - a.rating);
+  // Between films with the same rating, the ones you gave a heart come first.
+  const allRated = rated.sort((a, b) => b.rating - a.rating || loved.has(b.film_key) - loved.has(a.film_key));
   const highest_rated = allRated.slice(0, 20);
   let highest_rated_current = highest_rated, highest_rated_older = [];
   if (year !== 'all') {
@@ -175,6 +177,15 @@ export function computeStats(entries, films, year = 'all', today = new Date()) {
     if (f?.director) directors[f.director] = (directors[f.director] || 0) + 1;
     (f?.genres || []).forEach(g => { genres[g] = (genres[g] || 0) + 1; });
   }
+  // Directors go by how many of their films you watched; your ratings only settle a tie.
+  const averageFor = (director) => {
+    const given = rated.filter(m => films[m.film_key]?.director === director).map(m => m.rating);
+    return given.length ? given.reduce((a, b) => a + b, 0) / given.length : 0;
+  };
+  const top_directors = topCounts(directors, Infinity)
+    .map(x => ({ ...x, average: averageFor(x.name) }))
+    .sort((a, b) => b.count - a.count || b.average - a.average)
+    .slice(0, 5).map(({ name, count }) => ({ name, count }));
   const ratings = logs.filter(e => e.rating > 0).map(e => e.rating);
   const fiveStars = new Set(logs.filter(e => e.rating === 5).map(e => e.filmKey)).size;
   const newReleases = year === 'all' ? null : uniqueKeys.filter(k => films[k]?.release_year === Number(year)).length;
@@ -188,7 +199,7 @@ export function computeStats(entries, films, year = 'all', today = new Date()) {
     extremes: { longest, shortest, oldest, newest },
     films_by_year, films_by_language, most_rewatched, longest_streak,
     wrapped: {
-      top_directors: topCounts(directors, 5),
+      top_directors,
       top_genres: topCounts(genres, 5),
       first: logs.length ? { ...card(logs[0]), date: logs[0].date } : null,
       last: logs.length ? { ...card(logs[logs.length - 1]), date: logs[logs.length - 1].date } : null,

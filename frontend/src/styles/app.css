@@ -235,6 +235,8 @@
 .slide .kicker { font-size: 0.85rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.8; }
 .slide h2 { font-family: var(--font-display); font-weight: 800; font-size: 2.1rem; line-height: 1.05; letter-spacing: -0.02em; }
 .slide .huge { font-family: var(--font-display); font-weight: 800; font-size: 6.5rem; line-height: 0.9; letter-spacing: -0.04em; }
+/* Midnight and Matinee use Syne, which is much wider: four digits are 4.1 times its size. */
+:root:not([data-theme="lb"]) .slide .huge { font-size: min(5.6rem, (100vw - 56px) / 4.2); }
 .slide .big { font-family: var(--font-display); font-weight: 800; font-size: 3.2rem; line-height: 1; overflow-wrap: anywhere; }
 .slide p { font-size: 1.05rem; opacity: 0.9; }
 .slide .posters { display: flex; justify-content: center; margin: 0.5rem 0; }
@@ -244,23 +246,49 @@
 .slide .rank .n { font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; width: 1.3em; text-align: center; opacity: 0.75; }
 .slide .stars-white { color: #fde68a; letter-spacing: 0.02em; white-space: nowrap; }
 .slide .rank .t { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slide .rank .t.two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; white-space: normal; }
+.slide .rank b { white-space: nowrap; }
 .slide .bars { display: flex; align-items: flex-end; gap: 6px; height: 150px; margin-top: 0.5rem; }
 .slide .bars div { flex: 1; border-radius: 6px 6px 2px 2px; background: rgba(255, 255, 255, 0.35); transform-origin: bottom; }
 .slide .bars div.peak { background: #fff; }
 .slide .bar-labels { display: flex; gap: 6px; font-size: 0.7rem; font-weight: 700; opacity: 0.75; }
 .slide .bar-labels span { flex: 1; text-align: center; }
-.slide .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.slide .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
 .slide .stat { padding: 0.9rem; border-radius: 16px; background: rgba(255, 255, 255, 0.12); }
 .slide .stat b { display: block; font-family: var(--font-display); font-size: 1.8rem; line-height: 1.05; }
 .slide .stat span { font-size: 0.82rem; opacity: 0.85; }
+.slide .stat .fit { line-height: 1.1; }
+.slide .lists { display: flex; flex-direction: column; gap: 0.6rem; }
+.slide .lists .rank + .kicker { margin-top: 1.1rem; }
 .slide .bucket { display: block; width: auto; height: min(200px, 26vh); aspect-ratio: 493 / 677; margin: 0.5rem auto; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.3)); }
 .share-card { position: relative; border-radius: 22px; padding: 1.25rem; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.2); overflow: hidden; }
 .share-card .collage { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); opacity: 0.22; }
 .share-card .collage img { width: 100%; height: 100%; object-fit: cover; }
 .share-card > *:not(.collage) { position: relative; }
+.share-card .stat { display: flex; flex-direction: column; justify-content: space-between; padding: 0.7rem 0.8rem; }
+.card-films { margin-top: 0.9rem; }
+.card-films > span { display: block; margin-bottom: 0.45rem; font-size: 0.82rem; font-weight: 700; }
+.card-films > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.card-films img, .card-films i { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 7px; object-fit: cover; background: rgba(255, 255, 255, 0.16); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
+.card-films i { padding: 5px; overflow: hidden; font-size: 0.6rem; font-style: normal; font-weight: 700; line-height: 1.2; }
 .story-actions { display: flex; gap: 0.5rem; justify-content: center; }
 .story-actions .btn { background: #fff; color: #111; box-shadow: none; }
 .story-actions .btn.ghost { background: rgba(255, 255, 255, 0.16); color: #fff; }
+/* Short phones, or a phone browser with its bars showing. */
+@media (max-height: 680px) {
+  .slide { gap: 0.65rem; padding: 70px 24px 20px; }
+  .slide h2 { font-size: 1.7rem; }
+  :root:not([data-theme="lb"]) .slide h2 { font-size: 1.35rem; }
+  .slide .rank { padding: 0.35rem 0.7rem; }
+  .slide .rank img, .slide .rank .ph { width: 34px; }
+  .slide .lists { gap: 0.4rem; }
+  .slide .lists .rank + .kicker { margin-top: 0.6rem; }
+  .slide .stat { padding: 0.6rem 0.8rem; }
+  .share-card { padding: 0.9rem 1rem; }
+  .share-card .grid2 { gap: 0.5rem; }
+  .share-card .stat { padding: 0.45rem 0.7rem; }
+  .card-films { margin-top: 0.6rem; }
+}
 
 /* ── Footer ────────────────────────────────────────────────────────────── */
 .footer { max-width: 1440px; margin: 0 auto; padding: 1.5rem clamp(16px, 3vw, 40px) 2.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; justify-content: space-between; color: var(--text2); font-size: 0.8rem; border-top: 1px solid var(--border); }
