@@ -58,18 +58,38 @@ function Bucket() {
   );
 }
 
-/** As many names as fit in about two lines, then "and 4 more". */
-function someOf(names, room = 62) {
+/** The films that tie with the fifth: as many names as fit in about two lines, the rest a tap away. */
+function Also({ films, onMore }) {
+  const names = films.map(m => m.name);
   let shown = 0, used = 0;
-  while (shown < names.length && (shown === 0 || used + names[shown].length <= room)) used += names[shown++].length + 2;
+  while (shown < names.length && (shown === 0 || used + names[shown].length <= 62)) used += names[shown++].length + 2;
   const rest = names.length - shown;
-  if (rest) return `${names.slice(0, shown).join(', ')} and ${rest} more`;
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  const stars = <Stars rating={films[0].rating} className="stars-white" />;
+  if (!rest) return <p className="also">Also {stars}: <b>{names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]}</b></p>;
+  return <button className="also" onClick={() => onMore(films)}>Also {stars}: <b>{names.slice(0, shown).join(', ')} and <u>{rest} more</u></b></button>;
+}
+
+/** All of them with their posters, over the paused story. */
+function MoreSheet({ films, onClose }) {
+  return (
+    <motion.div className="more-backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <motion.div className="more-sheet" role="dialog" aria-modal="true" aria-label="Films with the same rating" onClick={e => e.stopPropagation()}
+        initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 320, damping: 34 }}>
+        <div className="more-head">
+          <span><b>Also rated</b> <Stars rating={films[0].rating} className="stars-white" /> · {films.length} films</span>
+          <button onClick={onClose} aria-label="Close list" autoFocus><X size={18} /></button>
+        </div>
+        <div className="more-films">
+          {films.map(m => <div key={m.movie_id}><Img path={m.poster_path} size="w185" /><span>{m.name}</span></div>)}
+        </div>
+      </motion.div>
+    </motion.div>
+  );
 }
 
 /** Five films, best first, one row each, then any others rated the same as the fifth. */
 function topSlide(id, kicker, title, { films, also }) {
-  return { id, render: () => (
+  return { id, render: ({ onMore }) => (
     <>
       <motion.div className="kicker" {...rise(0.1)}>{kicker}</motion.div>
       <motion.h2 {...rise(0.25)}>{title}</motion.h2>
@@ -80,9 +100,7 @@ function topSlide(id, kicker, title, { films, also }) {
           <span className="t two">{m.name}</span><Stars rating={m.rating} className="stars-white" />
         </motion.div>
       ))}
-      {also.length > 0 && (
-        <motion.p className="also" {...rise(1.6)}>Also <Stars rating={films[films.length - 1].rating} className="stars-white" />: <b>{someOf(also)}</b></motion.p>
-      )}
+      {also.length > 0 && <motion.div {...rise(1.6)}><Also films={also} onMore={onMore} /></motion.div>}
     </>
   ) };
 }
@@ -318,6 +336,7 @@ export default function Wrapped({ stats, year, theme, onClose }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [more, setMore] = useState(null);
   const slide = slides[index];
   // Holding pauses; letting go after a hold doesn't also skip, like a story.
   const heldSince = useRef(0);
@@ -331,7 +350,7 @@ export default function Wrapped({ stats, year, theme, onClose }) {
   }, [slides.length]);
 
   useEffect(() => {
-    if (paused || slide.last) return undefined;
+    if (paused || more || slide.last) return undefined;
     const started = performance.now() - elapsed;
     let frame;
     const tick = (now) => {
@@ -343,13 +362,17 @@ export default function Wrapped({ stats, year, theme, onClose }) {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, paused, slide.last, go]);
+  }, [index, paused, more, slide.last, go]);
 
   // Ready before its slide comes up.
   useEffect(() => { new Image().src = popcorn; }, []);
 
   useEffect(() => {
     const key = (e) => {
+      if (more) {
+        if (e.key === 'Escape') setMore(null);
+        return;
+      }
       if (e.key === 'ArrowRight' || e.key === ' ') go(1);
       else if (e.key === 'ArrowLeft') go(-1);
       else if (e.key === 'Escape') onClose();
@@ -357,7 +380,7 @@ export default function Wrapped({ stats, year, theme, onClose }) {
     window.addEventListener('keydown', key);
     document.body.style.overflow = 'hidden';
     return () => { window.removeEventListener('keydown', key); document.body.style.overflow = ''; };
-  }, [go, onClose]);
+  }, [go, onClose, more]);
 
   return (
     <motion.div className="wrapped" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -379,9 +402,10 @@ export default function Wrapped({ stats, year, theme, onClose }) {
         {!slide.last && <button className="story-tap right" aria-label="Next" onClick={tap(1)} {...hold} />}
         <AnimatePresence mode="wait">
           <motion.div key={slide.id} className="slide" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.3 }}>
-            {slide.render({ onReplay: () => { setIndex(0); setElapsed(0); }, background: palette[index % palette.length] })}
+            {slide.render({ onMore: setMore, onReplay: () => { setIndex(0); setElapsed(0); }, background: palette[index % palette.length] })}
           </motion.div>
         </AnimatePresence>
+        <AnimatePresence>{more && <MoreSheet films={more} onClose={() => setMore(null)} />}</AnimatePresence>
       </motion.div>
     </motion.div>
   );

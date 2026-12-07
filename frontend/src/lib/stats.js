@@ -58,10 +58,10 @@ function longestStreak(isoDates) {
 const topCounts = (counts, n) => Object.entries(counts).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n)
   .map(([name, count]) => ({ name, count }));
 
-/** The best five, and the names that missed out with the same rating as the fifth. */
+/** The best five, and the films that missed out with the same rating as the fifth. */
 const topFive = (ranked) => ({
   films: ranked.slice(0, 5),
-  also: ranked.slice(5).filter(m => m.rating === ranked[4].rating).map(m => m.name),
+  also: ranked.slice(5).filter(m => m.rating === ranked[4].rating),
 });
 
 export function computeStats(entries, films, year = 'all', today = new Date()) {

@@ -213,7 +213,8 @@ export default function Start() {
   return (
     <div className="welcome">
       <div className="hero">
-        <motion.div className="hero-for" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>For your <LetterboxdLogo /> diary</motion.div>
+        <motion.div className="hero-fans" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}><span aria-hidden="true">🧡💚💙</span> A passion project by Letterboxd fans</motion.div>
+        <motion.div className="hero-for" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }}>From your <LetterboxdLogo /> diary</motion.div>
         <h1 className="hero-title">
           {words.map((w, i) => (
             <motion.span key={w} className={`word ${i === 3 ? 'grad' : ''}`}
