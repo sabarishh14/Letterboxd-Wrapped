@@ -149,7 +149,7 @@ export default function FilmsPage({ entries, films, country, filter, setFilter, 
     const its = heads && e.date.slice(0, heads.length);
     if (its !== head) {
       head = its;
-      cards.push(<h3 key={its} className="films-month">{heads.length === 7 && MONTHS_LONG[monthIndex(e.date)]} {its.slice(0, 4)}<span>{heads.counts[its]}</span></h3>);
+      cards.push(<h3 key={its} className="films-month">{heads.length === 7 && MONTHS_LONG[monthIndex(e.date)]} {its.slice(0, 4)}<span>{byFilm ? plural(heads.counts[its], 'film', 'films') : plural(heads.counts[its], 'watch', 'watches')}</span></h3>);
     }
     const { times, theatre } = seen.get(e.filmKey);
     cards.push(

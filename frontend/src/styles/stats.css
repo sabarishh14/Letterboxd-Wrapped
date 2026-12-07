@@ -1213,6 +1213,8 @@
 .calendar .films-3 { background: var(--accent); }
 .calendar .theatre { position: relative; }
 .calendar .theatre::after { content: ''; position: absolute; inset: 8%; background: url('../assets/popcorn.png') center / contain no-repeat; }
+/* Two trips in a day: two buckets. */
+.calendar .twice::after { inset: 0; background: url('../assets/popcorn.png') 0 0 / 64% no-repeat, url('../assets/popcorn.png') 100% 100% / 64% no-repeat; }
 .calendar-key .theatre { width: 16px; background: none !important; }
 .calendar-key .theatre::after { inset: 0; }
 .calendar-days button { cursor: pointer; transition: transform 0.15s; }
@@ -1272,15 +1274,18 @@
 .pile i:nth-child(2) { z-index: 2; transform: translateX(-20px) rotate(-8deg) scale(0.92); }
 .pile i:nth-child(3) { z-index: 1; transform: translateX(20px) rotate(8deg) scale(0.92); }
 .pile-2 i:nth-child(1) { transform: translateX(8px); }
-.months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0.6rem; }
-.months button { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--card2); border: 1px solid var(--border2); transition: transform 0.2s; }
-.months button:hover:enabled { transform: translateY(-3px); }
-.months button:disabled { background: none; border-style: dashed; cursor: default; }
+.months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1rem 0.7rem; }
+.months button { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.months i { position: relative; width: 100%; aspect-ratio: 2 / 3; margin-bottom: 0.5rem; border-radius: 10px; overflow: hidden; background: var(--card2); border: 1px solid var(--border2); font-style: normal; transition: transform 0.2s; }
+.months button:hover:enabled i { transform: translateY(-3px); }
 .months img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.months button > span { position: absolute; inset: auto 0 0; display: flex; align-items: baseline; justify-content: space-between; gap: 0.25rem; padding: 1.8rem 0.55rem 0.4rem; font-size: 0.8rem; font-weight: 600; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, 0.88) 65%); }
-.months b { font-size: 1.35rem; line-height: 1; }
-.months button:disabled > span { color: var(--text2); background: none; justify-content: flex-end; }
-.months .peak { border: 2px solid var(--accent); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.25); }
+.months small { position: absolute; top: 5px; right: 5px; padding: 2px 7px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: rgba(0, 0, 0, 0.75); color: #fff; }
+.months b { font-size: 1rem; line-height: 1.3; }
+.months button > span { font-size: 0.78rem; line-height: 1.25; color: var(--text3); white-space: nowrap; }
+.months .peak i { border: 2px solid var(--accent); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.25); }
+.months .peak b { color: var(--accent-text); }
+.months button:disabled { cursor: default; opacity: 0.6; }
+.months button:disabled i { background: none; border-style: dashed; }
 @media (max-width: 900px) {
   .flags, .months { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .decades { justify-content: flex-start; }
@@ -1290,6 +1295,6 @@
   .decades { gap: 0.9rem; padding-inline: 0; }
   .flags { gap: 0.9rem 0.6rem; }
   .flags button > span:last-child { font-size: 0.74rem; }
-  .months button > span { padding-inline: 0.45rem; font-size: 0.75rem; }
-  .months b { font-size: 1.2rem; }
+  .months { gap: 0.9rem 0.6rem; }
+  .months button > span { font-size: 0.74rem; }
 }

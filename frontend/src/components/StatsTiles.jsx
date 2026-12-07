@@ -120,18 +120,19 @@ export function Decades({ decades, onOpen }) {
 }
 
 /** The twelve months, each with the film you rated highest in it. */
-export function Months({ counts, best, onOpen }) {
+export function Months({ counts, best, visits, onOpen }) {
   const peak = peakIndex(counts);
   return (
     <>
       <Title hint={peak >= 0 && `Busiest: ${MONTHS_LONG[peak]}`}>📊 By Month</Title>
-      <p className="stats-section-note">Watches each month, and the film you rated highest.</p>
+      <p className="stats-section-note">Each month with the film you rated highest{visits.some(n => n > 0) && ', and 🍿 for your theatre visits'}.</p>
       <div className="months">
         {counts.map((count, i) => (
           <button key={i} disabled={!count} className={i === peak ? 'peak' : ''} onClick={() => onOpen(i + 1)}
-                  title={count ? `${MONTHS_LONG[i]}: ${plural(count, 'watch', 'watches')}. Best: ${best[i].name}` : undefined}>
-            {count > 0 && <Poster path={best[i].poster_path} name="" />}
-            <span><b>{count || ''}</b>{MONTHS_SHORT[i]}</span>
+                  title={count ? `${MONTHS_LONG[i]}: ${plural(count, 'watch', 'watches')}${visits[i] ? `, ${visits[i]} in a theatre` : ''}. Best: ${best[i].name}` : undefined}>
+            <i>{count > 0 && <Poster path={best[i].poster_path} name={best[i].name} />}{visits[i] > 0 && <small>🍿 {visits[i]}</small>}</i>
+            <b>{MONTHS_SHORT[i]}</b>
+            <span>{count ? plural(count, 'watch', 'watches') : 'None'}</span>
           </button>
         ))}
       </div>

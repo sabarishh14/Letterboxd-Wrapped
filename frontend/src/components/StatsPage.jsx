@@ -249,7 +249,7 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
           {d.all_languages.length > 0 && <Reveal><Languages languages={d.all_languages} onOpen={language => filterTo({ language })} /></Reveal>}
           {d.films_by_country.length > 0 && <Reveal><Countries countries={d.films_by_country} onOpen={from => filterTo({ country: from })} /></Reveal>}
           {d.films_by_decade.length > 1 && <Reveal><Decades decades={d.films_by_decade} onOpen={decade => filterTo({ decade })} /></Reveal>}
-          <Reveal><Months counts={d.by_month} best={d.month_best} onOpen={month => filterTo({ month })} /></Reveal>
+          <Reveal><Months counts={d.by_month} best={d.month_best} visits={d.month_visits} onOpen={month => filterTo({ month })} /></Reveal>
 
           {/* ─── AVERAGES ─── */}
           <Reveal>

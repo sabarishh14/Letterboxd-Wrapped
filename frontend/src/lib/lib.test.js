@@ -301,6 +301,7 @@ test('films page: filters add up, and each choice counts what it would show', ()
   assert.deepEqual([listsFilms({ year: '2022' }), listsFilms({ genre: 'Action' }), listsFilms({ genre: 'Action', view: 'watches' })], [false, true, false]);
   assert.deepEqual(choicesFor('genre', entries, films, { year: '2022' }, context).map(c => [c.value, c.count]), [['Action', 2], ['Crime', 1]]);
   assert.deepEqual(choicesFor('rating', entries, films, { rating: 5 }, context).filter(c => c.count).map(c => [c.text, c.count]), [['★★★★★', 1], ['★★★★', 2], ['Not rated', 1]]);
+  assert.equal(choicesFor('composers', entries, films, { view: 'watches' }, context)[0].count, 1);      // one film, watched twice
   // Several picks: any of them, or all at once.
   assert.equal(show({ language: ['ta', 'en'] }).length, 3);
   assert.equal(show({ year: ['2022', '2023'], rating: [4, 5] }).length, 3);
@@ -313,7 +314,7 @@ test('films page: filters add up, and each choice counts what it would show', ()
   for (const f of FILTERS) {
     for (const c of choicesFor(f.key, entries, films, {}, context)) {
       const found = applyFilter(entries, films, { [f.key]: c.value }, context);
-      assert.equal(f.films ? new Set(found.map(e => e.filmKey)).size : found.length, c.count, `${f.key}: ${c.text}`);
+      assert.equal(new Set(found.map(e => e.filmKey)).size, c.count, `${f.key}: ${c.text}`);
     }
   }
   const sorted = (value) => [...entries].sort((a, b) => SORTS.find(s => s.value === value).cmp(a, b, films)).map(e => e.filmKey);

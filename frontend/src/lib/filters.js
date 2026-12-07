@@ -96,16 +96,15 @@ export function applyFilter(entries, films, filter, context, search = '', except
   });
 }
 
-/** One filter's choices given the others, with how many films (or watches) each has: [{value, text, count}].
+/** One filter's choices given the others, with how many films each has: [{value, text, count}].
  *  With picks that go together, that's how many have those as well. */
 export function choicesFor(key, entries, films, filter, context, search = '') {
   const f = FILTERS.find(x => x.key === key);
-  const byFilm = listsFilms({ ...filter, [key]: 1 });
   const found = new Map((key === 'rating' ? [...RATINGS, 0] : picksOf(filter, key)).map(value => [value, new Set()]));     // always there, to be unticked
   for (const e of applyFilter(entries, films, filter, context, search, f.several && filter.together?.[key] ? null : key)) {
     for (const value of f.of(e, films[e.filmKey], context)) {
       if (!found.has(value)) found.set(value, new Set());
-      found.get(value).add(byFilm ? e.filmKey : e.id);
+      found.get(value).add(e.filmKey);
     }
   }
   const list = [...found].map(([value, set]) => ({ value, text: f.text(value, filter), count: set.size }));

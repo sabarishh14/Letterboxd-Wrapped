@@ -244,7 +244,8 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
 
   const by_date = {};
   for (const e of logs) (by_date[e.date] ||= []).push(e.title);
-  const theatre_days = [...new Set(logs.filter(isTheatre).map(e => e.date))];
+  const theatre_days = logs.filter(isTheatre).map(e => e.date);             // a day with two trips is there twice
+  const month_visits = by_month.map((_, i) => theatre_days.filter(day => Number(day.slice(5, 7)) === i + 1).length);
 
   // The ones you rated highest of a few films; a heart settles a tie.
   const favourites = (keys, n) => [...new Set(keys)]
@@ -271,7 +272,7 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
     total_entries, total_reviews, total_likes, total_minutes, total_hours, films_logged,
     avg_per_month, avg_per_week,
     highest_rated, highest_rated_current, highest_rated_older,
-    by_week, by_month, month_best, by_day, rating_distribution, theatre_stats,
+    by_week, by_month, month_best, month_visits, by_day, rating_distribution, theatre_stats,
     extremes: { longest, shortest, oldest, newest },
     films_by_year, films_by_language, all_languages, films_by_country, films_by_decade, most_rewatched, longest_streak,
     people, first_day, first_days, compare, milestones, next_milestone, by_date, theatre_days,

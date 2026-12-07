@@ -113,8 +113,9 @@ export function Calendar({ year, films, watches, byDate, theatreDays, today, onO
   const [only, setOnly] = useState(null);      // a number of films, or 'theatre'
   const days = Object.keys(byDate).length;
   const trips = new Set(theatreDays);
+  const visits = (iso) => theatreDays.filter(day => day === iso).length;
   const picked = (iso) => only == null || (only === 'theatre' ? trips.has(iso) : byDate[iso].length === only);
-  const says = (iso) => `${trips.has(iso) ? '🍿 ' : ''}${dayLabel(iso)} · ${byDate[iso].length > 2 ? `${byDate[iso].slice(0, 2).join(', ')} and ${byDate[iso].length - 2} more` : byDate[iso].join(', ')}`;
+  const says = (iso) => `${visits(iso) ? `${'🍿'.repeat(visits(iso))} ` : ''}${dayLabel(iso)} · ${byDate[iso].length > 2 ? `${byDate[iso].slice(0, 2).join(', ')} and ${byDate[iso].length - 2} more` : byDate[iso].join(', ')}`;
   return (
     <>
       <div className="stats-section-header">
@@ -131,7 +132,7 @@ export function Calendar({ year, films, watches, byDate, theatreDays, today, onO
                   const iso = isoDay(new Date(y, m, i + 1));
                   const place = i === 0 ? { gridColumnStart: firstOf(y, m) + 1 } : undefined;
                   if (!byDate[iso]) return <i key={iso} style={place} className={iso > today ? 'later' : ''} />;
-                  return <button key={iso} style={place} className={`films-${Math.min(3, byDate[iso].length)} ${trips.has(iso) ? 'theatre' : ''} ${picked(iso) ? '' : 'faded'}`} aria-label={`${says(iso)}${trips.has(iso) ? ', in a theatre' : ''}`}
+                  return <button key={iso} style={place} className={`films-${Math.min(3, byDate[iso].length)} ${trips.has(iso) ? 'theatre' : ''} ${visits(iso) > 1 ? 'twice' : ''} ${picked(iso) ? '' : 'faded'}`} aria-label={`${says(iso)}${visits(iso) ? `, ${visits(iso) > 1 ? `${visits(iso)} ` : ''}in a theatre` : ''}`}
                     onMouseEnter={() => setOver(iso)} onFocus={() => setOver(iso)} onBlur={() => setOver(null)} onClick={() => onOpenDay(iso)} />;
                 })}
               </div>
