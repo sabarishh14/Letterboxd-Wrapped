@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Play, RefreshCw, Tag } from 'lucide-react';
 import { BarChart, DayChart, RatingChart, TheatreYears, WeekChart, monthItems } from './Charts.jsx';
 import { CountUp, Poster, Reveal, Stars } from './ui.jsx';
-import { ExportLink, ImportButton } from './Start.jsx';
+import { ConnectForm, ExportLink, ImportButton } from './Start.jsx';
 import { MONTHS_LONG, peakIndex, poster, releaseLabel } from '../lib/format.js';
 
 // DailyTrack's movie stats sections, in the same order, for one year or all time.
@@ -88,7 +88,7 @@ function TheatreHint() {
       <div className="stats-theatre-hint">
         <span style={{ fontSize: '1.4rem' }} aria-hidden="true">🍿</span>
         <span>
-          <b>Track your theatre trips.</b> Tag a watch <b>theatre</b> or <b>cinema</b> on Letterboxd and import your export,
+          <b>Track your theatre trips.</b> Add the tag <b>"theatre"</b> or <b>"cinema"</b> when you log a film on Letterboxd and import your export,
           or mark it 🍿 here on any film.
         </span>
       </div>
@@ -96,7 +96,23 @@ function TheatreHint() {
   );
 }
 
-export default function StatsPage({ stats: d, year, years, setYear, onPlay, onOpen, onFilter, unmatched, onRetry, hasFeedOnly, syncing }) {
+/** The films TMDB didn't know by name: look for them all again, or open one to fix it by hand. */
+function Unmatched({ list, onRetry, onOpen }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? list : list.slice(0, INITIAL);
+  return (
+    <div className="unmatched">
+      <span><b>{list.length.toLocaleString('en-IN')} {list.length === 1 ? 'film has' : 'films have'} no poster or runtime yet.</b> TMDB doesn't know {list.length === 1 ? 'it' : 'them'} by name. Tap one to find it yourself, or leave it out if it isn't a film.</span>
+      <button className="btn btn-ghost btn-sm" onClick={onRetry}><RefreshCw size={14} /> Look again</button>
+      <div className="unmatched-list">
+        {shown.map(e => <button key={e.filmKey} onClick={() => onOpen(e.filmKey)}>{e.title}{e.year && <span> {e.year}</span>}</button>)}
+        {list.length > shown.length && <button onClick={() => setAll(true)}>+{list.length - shown.length} more</button>}
+      </div>
+    </div>
+  );
+}
+
+export default function StatsPage({ stats: d, year, years, setYear, onPlay, onOpen, onFilter, unmatched, onRetry, hasFeedOnly, noUsername, syncing }) {
   const [hrFilter, setHrFilter] = useState('current');
   useEffect(() => setHrFilter('current'), [year]);
   const filterTo = (slice) => onFilter({ year, ...slice });
@@ -147,14 +163,16 @@ export default function StatsPage({ stats: d, year, years, setYear, onPlay, onOp
             </Reveal>
           )}
 
-          {unmatched > 0 && (
+          {noUsername && (
             <Reveal className="stats-section">
-              <div className="unmatched">
-                <span>{unmatched.toLocaleString('en-IN')} {unmatched === 1 ? 'film has' : 'films have'} no poster or runtime yet.</span>
-                <button className="btn btn-ghost btn-sm" onClick={onRetry}><RefreshCw size={14} /> Try again</button>
+              <div className="unmatched connect-now">
+                <span><b>Add your Letterboxd username</b> so your new watches come in automatically.</span>
+                <ConnectForm />
               </div>
             </Reveal>
           )}
+
+          {unmatched.length > 0 && <Reveal className="stats-section"><Unmatched list={unmatched} onRetry={onRetry} onOpen={onOpen} /></Reveal>}
 
           {/* ─── SUMMARY COUNTERS ─── */}
           <div className="stats-counters">

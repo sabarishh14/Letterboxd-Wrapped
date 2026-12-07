@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useStore } from './store.jsx';
 import { computeStats } from './lib/stats.js';
@@ -33,9 +33,11 @@ export default function App() {
   const shownYear = year && (year === 'all' || years.includes(Number(year))) ? year : years.length ? String(years[0]) : 'all';
   const stats = useMemo(() => computeStats(entries, films, shownYear), [entries, films, shownYear]);
   // Films with no TMDB facts: not found, or not looked up yet (the server couldn't be reached).
-  const unmatched = useMemo(() => new Set(entries.filter(e => !films[e.filmKey]).map(e => e.filmKey)).size, [entries, films]);
+  const unmatched = useMemo(() => [...new Map(entries.filter(e => !films[e.filmKey]).map(e => [e.filmKey, e])).values()], [entries, films]);
   const hasFeedOnly = all.length > 0 && !all.some(e => e.source === 'export');
   const hasData = all.length > 0;
+  // The start page's button is at its foot; the stats open from the top.
+  useEffect(() => { window.scrollTo(0, 0); }, [hasData]);
 
   if (!ready) {
     return (
@@ -62,7 +64,7 @@ export default function App() {
           ) : (
             <motion.div key="stats" {...pageMotion}>
               <StatsPage stats={stats} year={shownYear} years={years} setYear={setYear} onPlay={() => setPlaying(true)}
-                onOpen={setOpenFilm} onFilter={showFilms} unmatched={busy ? 0 : unmatched} onRetry={retryUnmatched} hasFeedOnly={hasFeedOnly}
+                onOpen={setOpenFilm} onFilter={showFilms} unmatched={busy ? [] : unmatched} onRetry={retryUnmatched} hasFeedOnly={hasFeedOnly} noUsername={!settings.username}
                 syncing={busy?.quiet ? busy : null} />
             </motion.div>
           )}

@@ -66,37 +66,38 @@ export function mergeWatches(existing, incoming, source) {
   return { entries: [...byId.values()].sort(byDate), added, updated };
 }
 
-const ask = (e) => (e.tmdbTv
-  ? { key: e.filmKey, title: e.title, year: e.year, tmdb_id: e.tmdbTv, media: 'tv' }
-  : { key: e.filmKey, title: e.title, year: e.year, tmdb_id: e.tmdbId || undefined });
-
-/** The films the diary names that haven't been matched yet: [{key, title, year, tmdb_id, media?}]. */
-export function unmatchedFilms(entries, films) {
-  const wanted = new Map();
+/** Each film the diary names, to look up: [{key, title, year, tmdb_id?, media?}]. The feed gives
+ *  the TMDB id, the export doesn't, so one watch from the feed settles it for all of them. */
+function filmsNamed(entries) {
+  const named = new Map();
   for (const e of entries) {
-    if (wanted.has(e.filmKey)) continue;
-    if (!(e.filmKey in films)) { wanted.set(e.filmKey, ask(e)); continue; }
-    const film = films[e.filmKey];
-    if (film?.manual) continue;                                      // the visitor's own pick stands
-    // The feed says it's a series, but it was matched to a film by title: look it up as one.
-    if (e.tmdbTv && film?.media !== 'tv') wanted.set(e.filmKey, ask(e));
-    // A film missed by title may now have a TMDB id from the feed: try again with it.
-    else if (film === null && e.tmdbId) wanted.set(e.filmKey, ask(e));
+    const film = named.get(e.filmKey) || { key: e.filmKey, title: e.title, year: e.year };
+    if (e.tmdbTv) Object.assign(film, { tmdb_id: e.tmdbTv, media: 'tv' });
+    else if (e.tmdbId && !film.media) film.tmdb_id = e.tmdbId;
+    named.set(e.filmKey, film);
   }
-  return [...wanted.values()];
+  return [...named.values()];
+}
+
+/** What a film was looked up by, kept with it as `asked` so the same id isn't asked for twice. */
+export const askedBy = (want) => (want.tmdb_id ? `${want.media || 'movie'}:${want.tmdb_id}` : undefined);
+
+/** The films that haven't been matched yet, or were matched by title to something other than what
+ *  the feed now says they are. */
+export function unmatchedFilms(entries, films) {
+  return filmsNamed(entries).filter(want => {
+    if (!(want.key in films)) return true;
+    const film = films[want.key];
+    if (film?.manual || !want.tmdb_id) return false;                  // the visitor's own pick stands
+    if (!film) return true;                                           // missed by title: now there's an id
+    return film.asked !== askedBy(want) && (film.tmdb_id !== want.tmdb_id || (film.media || 'movie') !== (want.media || 'movie'));
+  });
 }
 
 /** Films matched by their title alone (no TMDB id from the feed, not picked by hand), to look up
- *  again when matching gets better: [{key, title, year}]. */
-export function titleMatched(entries, films) {
-  const withId = new Set(entries.filter(e => e.tmdbId || e.tmdbTv).map(e => e.filmKey));
-  const found = new Map();
-  for (const e of entries) {
-    if (withId.has(e.filmKey) || found.has(e.filmKey) || !(e.filmKey in films) || films[e.filmKey]?.manual) continue;
-    found.set(e.filmKey, { key: e.filmKey, title: e.title, year: e.year });
-  }
-  return [...found.values()];
-}
+ *  again when matching gets better. */
+export const titleMatched = (entries, films) => filmsNamed(entries)
+  .filter(want => !want.tmdb_id && want.key in films && !films[want.key]?.manual);
 
 /** Series aren't films: kept, but left out of everything counted. */
 export const isSeries = (film) => film?.media === 'tv';

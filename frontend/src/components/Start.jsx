@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, AtSign, Check, Copy, Download, FileArchive, Rss, Upload } from 'lucide-react';
+import { ArrowRight, AtSign, Check, Copy, Download, Upload } from 'lucide-react';
 import { useStore } from '../store.jsx';
+import { readExport, usernameOf } from '../lib/letterboxdExport.js';
+import { LetterboxdLogo } from './ui.jsx';
 
 /**
  * Letterboxd's export: the ZIP downloads straight away. Signed out, the same page asks you to
@@ -59,7 +61,7 @@ export function ExportLink({ children = 'Download your export from Letterboxd', 
       In your browser, not the Letterboxd app, open
       <span className="export-address">
         <b>letterboxd.com/data/export</b>
-        <button className="copy-btn" onClick={copy}>{copied ? <><Check size={13} /> Copied</> : <><Copy size={13} /> Copy</>}</button>
+        <button type="button" className={`copy-btn ${copied ? 'copied' : ''}`} onClick={copy} aria-label="Copy the address">{copied ? <><Check size={13} /> <span>Copied</span></> : <><Copy size={13} /> <span>Copy</span></>}</button>
       </span>
     </span>
   );
@@ -77,15 +79,16 @@ export function ImportButton({ label = 'Import' }) {
   );
 }
 
-/** Drop or pick the Letterboxd export (its ZIP, or diary.csv). */
-export function ImportDrop({ compact = false }) {
+/** Drop or pick the Letterboxd export (its ZIP, or diary.csv). It's imported at once, unless
+ *  `onFile` takes it; `picked` ({title, note}) then shows what was. */
+export function ImportDrop({ compact = false, onFile, picked }) {
   const { importFile, busy } = useStore();
   const [over, setOver] = useState(false);
   const picker = useRef(null);
-  const take = (file) => file && importFile(file);
+  const take = (file) => file && (onFile || importFile)(file);
   return (
     <div
-      className={`drop ${over ? 'over' : ''}`}
+      className={`drop ${over ? 'over' : ''} ${picked ? 'picked' : ''}`}
       style={compact ? { minHeight: 110 } : undefined}
       role="button" tabIndex={0}
       onClick={() => !busy && picker.current?.click()}
@@ -95,9 +98,9 @@ export function ImportDrop({ compact = false }) {
       onDrop={e => { e.preventDefault(); setOver(false); take(e.dataTransfer.files?.[0]); }}
     >
       <input ref={picker} type="file" accept={ACCEPT} hidden onChange={e => { take(e.target.files?.[0]); e.target.value = ''; }} />
-      <span className="drop-icon"><Upload size={22} /></span>
-      <b>{onPhone ? 'Choose your export' : 'Drop your export here'}</b>
-      <span className="muted small">{onPhone ? 'the ZIP, or diary.csv' : 'the ZIP, or diary.csv · or click to choose'}</span>
+      <span className="drop-icon">{picked ? <Check size={22} /> : <Upload size={22} />}</span>
+      <b>{picked?.title || (onPhone ? 'Choose your export' : 'Drop your export here')}</b>
+      <span className="muted small">{picked?.note || (onPhone ? 'the ZIP, or diary.csv' : 'the ZIP, or diary.csv · or click to choose')}</span>
     </div>
   );
 }
@@ -118,13 +121,99 @@ export function ConnectForm({ initial = '' }) {
   );
 }
 
+/**
+ * Both things a diary needs, in either order: the username (new watches, from the feed) and the
+ * export (the whole history, with tags). Nothing is kept until both are here, so neither is
+ * forgotten. An export says whose it is, so adding it first fills in the username.
+ */
+function SetUp() {
+  const { setUp, busy } = useStore();
+  const [name, setName] = useState('');
+  const [nameProblem, setNameProblem] = useState('');
+  const [exported, setExported] = useState(null);
+  const [fileProblem, setFileProblem] = useState('');
+  const typed = usernameOf(name);
+  const owner = exported?.username;
+  // A typo can be another member's name, and their watches would be mixed in: the two must agree.
+  const someoneElses = typed && owner && typed.toLowerCase() !== owner.toLowerCase();
+  const ready = typed && exported && !someoneElses && !busy;
+
+  const rename = (value) => { setName(value); setNameProblem(''); };
+  const take = async (file) => {
+    setFileProblem('');
+    try {
+      const read = await readExport(await file.arrayBuffer(), file.name);
+      if (!read.watches.length) throw new Error('That export has no diary entries. Pick the ZIP, or its diary.csv.');
+      setExported(read);
+      if (!typed && read.username) rename(read.username);
+    } catch (e) {
+      setExported(null);
+      setFileProblem(e.message || 'That file couldn\'t be read.');
+    }
+  };
+  const submit = async (e) => {
+    e.preventDefault();
+    if (ready) setNameProblem(await setUp(typed, exported) || '');
+  };
+
+  const picked = exported && {
+    title: `${exported.watches.length.toLocaleString('en-IN')} ${exported.watches.length === 1 ? 'watch' : 'watches'} found`,
+    note: onPhone ? 'Tap to choose another' : 'Click to choose another',
+  };
+  const missing = !typed && !exported ? 'Add your username and your export to start.'
+    : !typed ? 'Now add your username.' : !exported ? 'Now add your export.' : someoneElses ? 'The export is from another account.' : 'All set.';
+
+  return (
+    <form className="setup" onSubmit={submit}>
+      <div className="start-grid">
+        <motion.div className="start-card" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}>
+          <div className="start-head">
+            <span className={`start-icon ${typed && !nameProblem && !someoneElses ? 'done' : ''}`}>{typed && !nameProblem && !someoneElses ? <Check size={22} /> : 1}</span>
+            <div><h2>Your username</h2><div className="tag-line">Brings in your new watches automatically</div></div>
+          </div>
+          <label className="field">
+            <AtSign size={16} style={{ color: 'var(--text2)' }} />
+            <input value={name} onChange={e => rename(e.target.value)} placeholder="username" aria-label="Your Letterboxd username" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+          </label>
+          {nameProblem && <p className="small problem" role="alert">{nameProblem}. Check the spelling.</p>}
+          {someoneElses && (
+            <p className="small problem" role="alert">This export is @{owner}'s. <button type="button" className="text-btn" onClick={() => rename(owner)}>Use @{owner}</button></p>
+          )}
+          <div className="steps">
+            <span>Each time you open this, your <b>latest ~50 diary entries</b> are checked for anything new.</span>
+            <span>It's the name in your profile's address: letterboxd.com/<b>username</b></span>
+          </div>
+        </motion.div>
+
+        <motion.div className="start-card" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
+          <div className="start-head">
+            <span className={`start-icon ${exported ? 'done' : ''}`}>{exported ? <Check size={22} /> : 2}</span>
+            <div><h2>Your export</h2><div className="tag-line">Everything you've ever logged, tags included</div></div>
+          </div>
+          <div className="steps">
+            <span>1. <ExportLink /></span>
+            <span>2. {onPhone ? 'Choose the ZIP it downloads, below' : 'Drop the ZIP it downloads here'}</span>
+          </div>
+          <ImportDrop onFile={take} picked={picked} />
+          {fileProblem && <p className="small problem" role="alert">{fileProblem}</p>}
+        </motion.div>
+      </div>
+
+      <div className="setup-go">
+        <button className="btn btn-primary" disabled={!ready}>Show my stats <ArrowRight size={18} /></button>
+        <span className="muted small" role="status">{missing}</span>
+      </div>
+    </form>
+  );
+}
+
 const words = ['Your', 'film', 'life,', 'wrapped.'];
 
 export default function Start() {
   return (
     <div className="welcome">
       <div className="hero">
-        <motion.span className="hero-kicker" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>🎬 For Letterboxd</motion.span>
+        <motion.div className="hero-for" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>For your <LetterboxdLogo /> diary</motion.div>
         <h1 className="hero-title">
           {words.map((w, i) => (
             <motion.span key={w} className={`word ${i === 3 ? 'grad' : ''}`}
@@ -144,37 +233,13 @@ export default function Start() {
         </div>
       </div>
 
-      <div className="start-grid">
-        <motion.div className="start-card" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}>
-          <div className="start-head">
-            <span className="start-icon"><FileArchive size={22} /></span>
-            <div><h2>Import your history</h2><div className="tag-line">Everything you've ever logged, tags included</div></div>
-          </div>
-          <div className="steps">
-            <span>1. <ExportLink /></span>
-            <span>2. {onPhone ? 'Choose the ZIP it downloads, below' : 'Drop the ZIP it downloads here'}</span>
-          </div>
-          <ImportDrop />
-        </motion.div>
-
-        <motion.div className="start-card" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
-          <div className="start-head">
-            <span className="start-icon"><Rss size={22} /></span>
-            <div><h2>Stay up to date</h2><div className="tag-line">Your newest watches, each time you open this</div></div>
-          </div>
-          <div className="steps">
-            <span>Your public Letterboxd feed brings in your <b>latest ~50 diary entries</b>.</span>
-            <span>Import the export once for your whole history, then let this keep it fresh.</span>
-          </div>
-          <ConnectForm />
-        </motion.div>
-      </div>
+      <SetUp />
 
       <div className="info-strip">
         {[
-          ['🍿', 'Theatre trips', 'Tag a watch theatre or cinema on Letterboxd, and it counts as a theatre trip. You can also mark any watch 🍿 here.'],
-          ['🏷️', 'Tags need the export', 'Letterboxd\'s feed has no tags, so watches it brings in can\'t say they were in a theatre. Re-import, or mark them here.'],
-          ['🔒', 'Stays in your browser', 'Your diary never leaves this device. Only usernames and film titles go to the server, to fetch the feed and posters.'],
+          ['🍿', 'Count your theatre trips', <>When you log a film on Letterboxd, add the tag <q>theatre</q> or <q>cinema</q>. Each one counts as a theatre trip.</>],
+          ['🏷️', 'New theatre trips', 'New watches come in without their tags. Import a fresh export now and then, or mark them 🍿 here.'],
+          ['🔒', 'Stays in your browser', 'Your diary never leaves this device. Only your username and film titles go to the server, to fetch the feed and posters.'],
         ].map(([emoji, title, text], i) => (
           <motion.div key={title} className="info-item" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 + i * 0.08 }}>
             <span className="emoji">{emoji}</span>

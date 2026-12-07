@@ -102,11 +102,10 @@ def fake_tmdb(path, **params):
     if path.startswith("/tv/"):
         return SERIES.get(int(path.split("/")[-1]))
     if path == "/search/movie":
-        known = {"heat": 949, "perfect days": 976893}
+        known = {"heat": {"id": 949, "title": "Heat", "release_date": "1995-12-15", "vote_count": 7000},
+                 "perfect days": {"id": 976893, "title": "Perfect Days", "release_date": "2023-11-10", "vote_count": 1200}}
         found = known.get(params["query"].lower())
-        if found and params.get("primary_release_year") not in (None, "1995", "2023"):
-            return {"results": []}
-        return {"results": [{"id": found}] if found else []}
+        return {"results": [found] if found and params.get("year") in (None, found["release_date"][:4]) else []}
     if path.startswith("/movie/"):
         tmdb_id = int(path.split("/")[-1])
         return {
@@ -143,6 +142,22 @@ class MatchTest(unittest.TestCase):
             self.client.post("/v1/match", json={"films": [{"key": "again", "title": "Heat", "year": "1995"}]})
             self.assertEqual(get.call_count, asked)          # from the cache
 
+    def test_a_missing_film_is_asked_about_again_when_told_to(self):
+        ask = lambda **more: self.client.post("/v1/match", json={"films": [{"key": "n", "title": "New Film", "year": "2026"}], **more}).json()["films"][0]["film"]  # noqa: E731
+        with mock.patch.object(tmdb, "identify", return_value=None):
+            self.assertIsNone(ask())
+        with mock.patch.object(tmdb, "identify", return_value=("movie", 949)), mock.patch.object(tmdb, "_get", side_effect=fake_tmdb):
+            self.assertIsNone(ask())                                     # remembered as missing
+            self.assertEqual(ask(fresh=True)["title"], "Heat")
+
+    def test_an_id_tmdb_dropped_is_looked_up_by_title(self):
+        with mock.patch.object(tmdb, "_get", side_effect=fake_tmdb):
+            films = self.client.post("/v1/match", json={"films": [{"key": "h", "title": "Heat", "year": "1995", "tmdb_id": 5}]}).json()["films"]
+        self.assertEqual(films[0]["film"]["tmdb_id"], 949)
+
+    def test_health_says_how_titles_are_matched(self):
+        self.assertEqual(self.client.get("/v1/health").json(), {"ok": True, "match": tmdb.MATCHER})
+
     def test_series_by_id_or_by_a_name_no_film_has(self):
         with mock.patch.object(tmdb, "_get", side_effect=fake_tmdb):
             resp = self.client.post("/v1/match", json={"films": [
@@ -172,39 +187,86 @@ class MatchTest(unittest.TestCase):
             self.assertEqual(self.client.post("/v1/match", json={"films": [{"title": "Heat"}]}).status_code, 429)
 
 
-class LikeliestFilmTest(unittest.TestCase):
-    """Letterboxd's year is the first showing; TMDB's search can put a short of the same name first."""
+def film(tmdb_id, title, day, votes=0, **more):
+    return {"id": tmdb_id, "title": title, "release_date": day, "vote_count": votes, **more}
+
+
+def show(tmdb_id, name, day, votes=0, kind="Miniseries", seasons=1, **more):
+    return {"id": tmdb_id, "name": name, "first_air_date": day, "vote_count": votes, "type": kind, "number_of_seasons": seasons, **more}
+
+
+class IdentifyTest(unittest.TestCase):
+    """What a title and a year in someone's export are on TMDB."""
     def setUp(self):
         tmdb._db().execute("DELETE FROM films")
         tmdb._db().commit()
 
+    def found(self, title, year, films=(), shows=(), released=None):
+        """identify(), with TMDB holding these. `released`: {film id: other years it came out in}."""
+        def fake(path, **params):
+            kind = "movie" if "movie" in path else "tv"
+            held, date = (films, "release_date") if kind == "movie" else (shows, "first_air_date")
+            if not path.startswith("/search/"):
+                return next((x for x in held if x["id"] == int(path.split("/")[-1])), None)
+            want = params.get("year" if kind == "movie" else "first_air_date_year")
+            return {"results": [x for x in held if not want or x[date][:4] == want or want in (released or {}).get(x["id"], ())]}
+        with mock.patch.object(tmdb, "_get", side_effect=fake):
+            return tmdb.identify(title, year)
+
     def test_the_feature_not_the_short_of_the_same_name(self):
-        def fake(path, **params):
-            if path == "/search/movie":
-                assert params.get("year") == "2025", params              # any release that year
-                return {"results": [
-                    {"id": 1436161, "title": "Obsession", "release_date": "2025-03-28", "vote_count": 1},
-                    {"id": 1724944, "title": "The Obsession", "release_date": "2025-01-03", "vote_count": 0},
-                    {"id": 1339713, "title": "Obsession", "release_date": "2026-05-13", "vote_count": 6894}]}
-            return {"id": int(path.split("/")[-1]), "title": "Obsession", "credits": {"crew": []}}
-        with mock.patch.object(tmdb, "_get", side_effect=fake):
-            self.assertEqual(tmdb.search("Obsession", "2025"), 1339713)
+        films = [film(1436161, "Obsession", "2025-03-28", 1), film(1724944, "The Obsession", "2025-01-03"), film(1339713, "Obsession", "2026-05-13", 6894)]
+        self.assertEqual(self.found("Obsession", "2025", films, released={1339713: ["2025"]}), ("movie", 1339713))
 
-    def test_a_year_off_when_that_year_has_no_such_film(self):
-        def fake(path, **params):
-            if "year" in params:
-                return {"results": [{"id": 5, "title": "Something Else", "release_date": "2024-01-01"}]}
-            return {"results": [{"id": 7, "title": "Long Day", "release_date": "2019-01-01", "vote_count": 900},
-                                {"id": 8, "title": "Long Day", "release_date": "2025-02-01", "vote_count": 40}]}
-        with mock.patch.object(tmdb, "_get", side_effect=fake):
-            self.assertEqual(tmdb.search("Long Day", "2024"), 8)
+    def test_a_year_off_but_no_more(self):
+        films = [film(7, "Long Day", "2019-01-01", 900), film(8, "Long Day", "2025-02-01", 60)]
+        self.assertEqual(self.found("Long Day", "2024", films), ("movie", 8))
 
-    def test_other_scripts_and_punctuation(self):
-        results = [{"id": 1, "title": "Leo", "original_title": "லியோ", "release_date": "2023-10-19", "vote_count": 300},
-                   {"id": 2, "title": "Mission: Impossible – Dead Reckoning", "release_date": "2023-07-08", "vote_count": 4000}]
-        self.assertEqual(tmdb._likeliest(results, "லியோ"), 1)
-        self.assertEqual(tmdb._likeliest(results, "Mission Impossible - Dead Reckoning"), 2)
-        self.assertIsNone(tmdb._likeliest(results, ""))
+    def test_a_remake_not_the_original_re_released_that_year(self):
+        films = [film(1, "Suspiria", "1977-02-01", 3000), film(2, "Suspiria", "2018-10-11", 2500)]
+        self.assertEqual(self.found("Suspiria", "2018", films, released={1: ["2018"]}), ("movie", 2))
+
+    def test_a_film_first_out_long_before_its_release(self):
+        self.assertEqual(self.found("Shelved", "2015", [film(3, "Shelved", "2019-01-01", 80)], released={3: ["2015"]}), ("movie", 3))
+
+    def test_a_series_not_a_film_with_its_name_in_the_title(self):
+        films = [film(608558, "Mother of Chernobyl", "2019-06-14", 2), film(5, "The Real Chernobyl", "2019-07-01", 9)]
+        self.assertEqual(self.found("Chernobyl", "2019", films, [show(87108, "Chernobyl", "2019-05-06", 7000)]), ("tv", 87108))
+
+    def test_a_name_a_film_and_a_series_share(self):
+        short = film(1, "Ripley", "2024-03-01", 2)
+        self.assertEqual(self.found("Ripley", "2024", [short], [show(9, "Ripley", "2024-04-04", 800)]), ("tv", 9))
+        # A film people know, a series few do, one that runs for years, or one from another year: the film.
+        self.assertEqual(self.found("Ripley", "2024", [film(1, "Ripley", "2024-03-01", 60)], [show(9, "Ripley", "2024-04-04", 9000)]), ("movie", 1))
+        self.assertEqual(self.found("Ripley", "2024", [short], [show(10, "Ripley", "2024-04-04", 50)]), ("movie", 1))
+        self.assertEqual(self.found("Monster", "2022", [film(2, "Monster", "2022-10-21", 20)], [show(11, "Monster", "2022-09-21", 3000, "Scripted", 4)]), ("movie", 2))
+        self.assertEqual(self.found("Ripley", "2024", [short], [show(12, "Ripley", "2023-04-04", 800)]), ("movie", 1))
+
+    def test_a_special_tmdb_has_as_a_film_is_one(self):
+        special = film(569547, "Black Mirror: Bandersnatch", "2018-12-28", 4000)
+        self.assertEqual(self.found("Black Mirror: Bandersnatch", "2018", [special], [show(42009, "Black Mirror", "2011-12-04", 5000, "Scripted", 7)]), ("movie", 569547))
+
+    def test_known_by_another_name(self):
+        renamed = film(4, "Dead Reckoning", "2023-07-08", 4000, alternative_titles={"titles": [{"title": "Dead Reckoning Part One"}]})
+        self.assertEqual(self.found("Dead Reckoning – Part One", "2023", [renamed]), ("movie", 4))
+        dahmer = show(5, "Monster", "2022-09-21", 3000, translations={"translations": [{"data": {"name": "Dahmer – Monster"}}]})
+        self.assertEqual(self.found("Dahmer - Monster", "2022", [], [dahmer]), ("tv", 5))
+
+    def test_nearly_the_name_but_never_a_guess(self):
+        self.assertEqual(self.found("The Grand Budapest Hotell", "2014", [film(1, "The Grand Budapest Hotel", "2014-02-26", 9000)]), ("movie", 1))
+        self.assertIsNone(self.found("Toy Story 5", "2011", [film(1, "Toy Story 3", "2010-06-16", 9000)]))
+        self.assertIsNone(self.found("Nymphomaniac Part One", "2013", [film(1, "Nymphomaniac Part Two", "2013-12-25", 900)]))
+        self.assertIsNone(self.found("Beef", "2023", [film(1, "Super Beef", "2023-09-02", 5)]))
+
+    def test_no_year(self):
+        self.assertEqual(self.found("Heat", "", [film(1, "Heat", "1986-01-01", 60), film(949, "Heat", "1995-12-15", 7000)]), ("movie", 949))
+        self.assertIsNone(self.found("Nothing Like It", "", [film(1, "Heat", "1986-01-01", 60)]))
+
+    def test_other_scripts_accents_and_punctuation(self):
+        results = [film(1, "Leo", "2023-10-19", 300, original_title="லியோ"), film(2, "Mission: Impossible – Dead Reckoning", "2023-07-08", 4000),
+                   film(3, "Amélie & Co", "2001-04-25", 10)]
+        for title, tmdb_id in (("லியோ", 1), ("Mission Impossible - Dead Reckoning", 2), ("Amelie and Co.", 3)):
+            self.assertEqual(tmdb._likeliest("movie", results, title)["id"], tmdb_id)
+        self.assertIsNone(tmdb._likeliest("movie", results, ""))
 
 
 class SearchTest(unittest.TestCase):

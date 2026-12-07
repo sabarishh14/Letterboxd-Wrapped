@@ -939,7 +939,7 @@
 }
 
 /* On a light page the white stripes need an edge. */
-:root[data-theme="light"] .popcorn-bucket-wrap { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18)); }
+[data-theme="matinee"] .popcorn-bucket-wrap { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18)); }
 
 .popcorn-year {
   margin-top: 0.45rem;

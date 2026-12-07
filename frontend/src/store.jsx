@@ -7,16 +7,19 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { fetchFeed, matchFilms, ping } from './lib/api.js';
 import { clearAll, load, persistent, save } from './lib/db.js';
 import { mergeWatches, titleMatched, unmatchedFilms } from './lib/diary.js';
-import { ExportError, readExport } from './lib/letterboxdExport.js';
+import { ExportError, readExport, usernameOf } from './lib/letterboxdExport.js';
+import { themeOf } from './lib/themes.js';
 
 const Store = createContext(null);
-const DEFAULT_SETTINGS = { username: '', theme: 'dt', mode: 'dark', lastSync: null };
+const DEFAULT_SETTINGS = { username: '', theme: themeOf(), lastSync: null };
 const AUTO_SYNC_MINUTES = 30;
 // How films are matched by title. Raised when matching gets better, so films matched the old way
 // are looked up once more. 2: an exact name over the first result, Letterboxd's festival years,
-// series (Obsession was a short of the same name; Adolescence a film). Not in DEFAULT_SETTINGS:
-// a diary from before has none, and is checked again.
-const MATCH_VERSION = 2;
+// series (Obsession was a short of the same name; Adolescence a film). 3: no more guesses (Chernobyl
+// was Mother of Chernobyl), and series told apart from films of the same name. The server does the
+// matching (tmdb.py, MATCHER) and can be behind the website, so a diary counts as checked only by a
+// server that's caught up. Not in DEFAULT_SETTINGS: a diary from before has none, and is checked again.
+const MATCH_VERSION = 3;
 
 export function StoreProvider({ children }) {
   const [ready, setReady] = useState(false);
@@ -27,16 +30,17 @@ export function StoreProvider({ children }) {
   const [busy, setBusy] = useState(null);         // {kind, label, done, total, last}
   const [notice, setNotice] = useState(null);     // {tone, text}
   const state = useRef({ entries: [], films: {} });
+  const server = useRef(null);                    // what the server said when the page opened (a promise)
 
   useEffect(() => {
     (async () => {
       const [e, f, w, s] = await Promise.all([load('entries', []), load('films', {}), load('watched', []), load('settings', {})]);
       state.current = { entries: e, films: f };
       setEntries(e); setFilms(f); setWatched(w);
-      setSettings({ ...DEFAULT_SETTINGS, ...s });
+      setSettings({ ...DEFAULT_SETTINGS, ...s, theme: themeOf(s.theme) });
       setReady(true);
     })();
-    ping();
+    server.current = ping();
   }, []);
 
   // A notice says its piece and goes (a problem stays a little longer).
@@ -47,8 +51,8 @@ export function StoreProvider({ children }) {
   }, [notice]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = settings.theme === 'lb' ? 'lb' : settings.mode === 'light' ? 'dt-light' : 'dt';
-  }, [settings.theme, settings.mode]);
+    document.documentElement.dataset.theme = settings.theme;
+  }, [settings.theme]);
 
   const updateSettings = useCallback((patch) => {
     setSettings(prev => {
@@ -64,8 +68,13 @@ export function StoreProvider({ children }) {
     await save('entries', next);
   }, []);
 
+  /** Notes which way the films just looked up were matched. */
+  const noteMatched = useCallback(async () => {
+    updateSettings({ matchVersion: (await server.current)?.match || 1 });
+  }, [updateSettings]);
+
   /** Matches every film the diary names that isn't matched yet, showing progress. */
-  const matchMissing = useCallback(async (label, quiet = false) => {
+  const matchMissing = useCallback(async (label, { quiet = false, fresh = false } = {}) => {
     const wanted = unmatchedFilms(state.current.entries, state.current.films);
     if (!wanted.length) return 0;
     setBusy({ kind: 'match', label, done: 0, total: wanted.length, quiet });
@@ -74,31 +83,66 @@ export function StoreProvider({ children }) {
       setFilms(state.current.films);
       await save('films', state.current.films);
       setBusy({ kind: 'match', label, done, total, last, quiet });
-    });
+    }, { fresh });
     return wanted.length;
   }, []);
 
   /** Looks up the films still missing. A failure comes back as its message: the watches are kept either way. */
   const lookUp = useCallback(async (label, quiet = false) => {
     try {
-      await matchMissing(label, quiet);
+      await matchMissing(label, { quiet });
       return null;
     } catch (e) {
       return e.message;
     }
   }, [matchMissing]);
 
+  /** The first visit: a username and their export (as readExport gives it) together. Returns what's
+   *  wrong with the username, or null once the diary is in. */
+  const setUp = useCallback(async (username, exported) => {
+    const name = usernameOf(username);
+    setNotice(null);
+    setBusy({ kind: 'sync', label: `Finding @${name}` });
+    try {
+      let feed = [], feedProblem = null;
+      try {
+        ({ entries: feed } = await fetchFeed(name));
+      } catch (e) {
+        // No such member is a typo, unless the export has the same name (their feed is just hidden).
+        // Anything else is the server's trouble: the export is enough to start, and the feed comes later.
+        if (e.status === 404 && name.toLowerCase() !== exported.username?.toLowerCase()) return e.message;
+        feedProblem = e.message;
+      }
+      const { entries: history } = mergeWatches(state.current.entries, exported.watches, 'export');
+      const { entries: next } = mergeWatches(history, feed, 'rss');
+      updateSettings({ username: name, lastSync: feedProblem ? null : Date.now() });
+      setWatched(exported.watched);
+      await save('watched', exported.watched);
+      await keepEntries(next);
+      const problem = await lookUp('Finding your films');
+      await noteMatched();
+      const said = `${next.length.toLocaleString('en-IN')} ${next.length === 1 ? 'watch' : 'watches'} in`;
+      if (problem) setNotice({ tone: 'bad', text: `${said}, but posters didn't load. ${problem}` });
+      else if (feedProblem) setNotice({ tone: 'bad', text: `${said} from your export, but your Letterboxd feed couldn't be read. It's tried again next time you open this.` });
+      else setNotice({ tone: 'good', text: `${said}. New ones come in from @${name} automatically.` });
+      return null;
+    } finally {
+      setBusy(null);
+    }
+  }, [keepEntries, lookUp, noteMatched, updateSettings]);
+
   const importFile = useCallback(async (file) => {
     setNotice(null);
     setBusy({ kind: 'read', label: 'Reading your export' });
     try {
       const { watches, watched: onlyWatched } = await readExport(await file.arrayBuffer(), file.name);
-      if (!state.current.entries.length) updateSettings({ matchVersion: MATCH_VERSION });   // matched the new way from the start
+      const first = !state.current.entries.length;
       const { entries: next, added, updated } = mergeWatches(state.current.entries, watches, 'export');
       await keepEntries(next);
       setWatched(onlyWatched);
       await save('watched', onlyWatched);
       const problem = await lookUp('Finding your films');
+      if (first) await noteMatched();
       const parts = [`${added.toLocaleString('en-IN')} new watches`];
       if (updated) parts.push(`${updated} updated`);
       setNotice(problem
@@ -111,20 +155,21 @@ export function StoreProvider({ children }) {
     } finally {
       setBusy(null);
     }
-  }, [keepEntries, lookUp, updateSettings]);
+  }, [keepEntries, lookUp, noteMatched]);
 
   const sync = useCallback(async (username, { quiet = false } = {}) => {
-    const name = (username ?? settings.username).trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?letterboxd\.com\//i, '').split('/')[0];
+    const name = usernameOf(username ?? settings.username);
     if (!name) return false;
     setBusy({ kind: 'sync', label: `Reading @${name}'s diary`, quiet });
     if (!quiet) setNotice(null);
     try {
       const { entries: feed } = await fetchFeed(name);
-      if (!state.current.entries.length) updateSettings({ matchVersion: MATCH_VERSION });
+      const first = !state.current.entries.length;
       const { entries: next, added, updated } = mergeWatches(state.current.entries, feed, 'rss');
       await keepEntries(next);
       updateSettings({ username: name, lastSync: Date.now() });
       const problem = await lookUp(quiet ? 'Finding new films' : 'Finding your films', quiet);
+      if (first) await noteMatched();
       const said = added ? `${added} new ${added === 1 ? 'watch' : 'watches'} from Letterboxd`
         : updated ? `Up to date (${updated} filled in)` : 'Up to date';
       if (problem && !quiet) setNotice({ tone: 'bad', text: `${said}, but posters didn't load. ${problem}` });
@@ -137,11 +182,12 @@ export function StoreProvider({ children }) {
       // A quiet sync clears only its own progress, never an import started meanwhile.
       setBusy(b => (quiet && !b?.quiet ? b : null));
     }
-  }, [settings.username, keepEntries, lookUp, updateSettings]);
+  }, [settings.username, keepEntries, lookUp, noteMatched, updateSettings]);
 
   /** Films matched by title before matching got better are looked up once more, in the
    *  background. A pick made by hand stands, even one made while this runs. */
   const relook = useCallback(async () => {
+    if (((await server.current)?.match || 1) < MATCH_VERSION) return;  // the server's still the old one: next time
     const list = titleMatched(state.current.entries, state.current.films);
     const label = 'Checking your matches';
     if (list.length) {
@@ -175,11 +221,14 @@ export function StoreProvider({ children }) {
   }, [ready, settings.username, settings.lastSync, settings.matchVersion, sync, lookUp, relook]);
 
   const retryUnmatched = useCallback(async () => {
-    const missed = Object.fromEntries(Object.entries(state.current.films).filter(([, f]) => f !== null));
-    state.current.films = missed;
-    setFilms(missed);
+    const found = Object.fromEntries(Object.entries(state.current.films).filter(([, f]) => f !== null));
+    state.current.films = found;
+    setFilms(found);
     try {
-      await matchMissing('Trying the missing films again');
+      const tried = await matchMissing('Trying the missing films again', { fresh: true });
+      const left = Object.values(state.current.films).filter(f => f === null).length;
+      setNotice(left ? { tone: 'bad', text: `TMDB still doesn't know ${left === 1 ? (tried === 1 ? 'it' : 'one of them') : `${left} of them`}. Tap a name to fix it by hand.` }
+        : { tone: 'good', text: tried === 1 ? 'Found it.' : `Found all ${tried}.` });
     } catch (e) {
       setNotice({ tone: 'bad', text: e.message });
     } finally {
@@ -196,6 +245,16 @@ export function StoreProvider({ children }) {
     setFilms(state.current.films);
     await save('films', state.current.films);
     if (media === 'tv') setNotice({ tone: 'good', text: `${found[filmKey].title} is a series, so it's left out of your stats.` });
+  }, []);
+
+  /** Something TMDB doesn't know that isn't a film (an episode Letterboxd once listed): left out of
+   *  the stats, as a series is. */
+  const leaveOut = useCallback(async (filmKey) => {
+    const title = state.current.entries.find(e => e.filmKey === filmKey)?.title || filmKey;
+    state.current.films = { ...state.current.films, [filmKey]: { media: 'tv', title, manual: true } };
+    setFilms(state.current.films);
+    await save('films', state.current.films);
+    setNotice({ tone: 'good', text: `${title} is left out of your stats. Settings can put it back.` });
   }, []);
 
   /** A film wrongly marked as a series by hand, back in: looked up by its title again. */
@@ -219,16 +278,16 @@ export function StoreProvider({ children }) {
     await clearAll();
     state.current = { entries: [], films: {} };
     setEntries([]); setFilms({}); setWatched([]);
-    setSettings(s => ({ ...DEFAULT_SETTINGS, theme: s.theme, mode: s.mode }));
-    await save('settings', { ...DEFAULT_SETTINGS, theme: settings.theme, mode: settings.mode });
+    setSettings({ ...DEFAULT_SETTINGS, theme: settings.theme });
+    await save('settings', { ...DEFAULT_SETTINGS, theme: settings.theme });
     setNotice({ tone: 'good', text: 'Everything was cleared from this browser.' });
-  }, [settings.theme, settings.mode]);
+  }, [settings.theme]);
 
   const value = useMemo(() => ({
     ready, entries, films, watched, settings, busy, notice, persistent,
-    importFile, sync, retryUnmatched, rematch, putBack, setTheatre, updateSettings, forgetUsername, wipe,
+    setUp, importFile, sync, retryUnmatched, rematch, leaveOut, putBack, setTheatre, updateSettings, forgetUsername, wipe,
     dismissNotice: () => setNotice(null),
-  }), [ready, entries, films, watched, settings, busy, notice, importFile, sync, retryUnmatched, rematch, putBack, setTheatre, updateSettings, forgetUsername, wipe]);
+  }), [ready, entries, films, watched, settings, busy, notice, setUp, importFile, sync, retryUnmatched, rematch, leaveOut, putBack, setTheatre, updateSettings, forgetUsername, wipe]);
 
   return <Store.Provider value={value}>{children}</Store.Provider>;
 }

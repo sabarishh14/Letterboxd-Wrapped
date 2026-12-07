@@ -10,7 +10,7 @@ import { MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, dayLabel, languageLabel, peak
 
 const SLIDE_MS = 6500;
 const PALETTES = {
-  dt: ['linear-gradient(160deg,#312e81,#6366f1 45%,#06b6d4)', 'linear-gradient(165deg,#4c1d95,#7c3aed 50%,#db2777)',
+  midnight: ['linear-gradient(160deg,#312e81,#6366f1 45%,#06b6d4)', 'linear-gradient(165deg,#4c1d95,#7c3aed 50%,#db2777)',
        'linear-gradient(160deg,#0c4a6e,#0891b2 50%,#22d3ee)', 'linear-gradient(160deg,#7c2d12,#ea580c 50%,#f59e0b)',
        'linear-gradient(170deg,#064e3b,#059669 55%,#84cc16)', 'linear-gradient(160deg,#1e1b4b,#4338ca 50%,#a855f7)',
        'linear-gradient(160deg,#881337,#e11d48 50%,#fb923c)', 'linear-gradient(160deg,#0f172a,#1e40af 50%,#06b6d4)'],
@@ -178,7 +178,7 @@ function buildSlides(d, year) {
       <motion.div className="kicker" {...rise(0.1)}>Theatre trips</motion.div>
       <Bucket count={4} />
       <motion.h2 {...rise(1.2)}>None tagged {year === 'all' ? 'yet' : `in ${year}`}.</motion.h2>
-      <motion.p {...rise(1.5)}>Tag a watch <b>theatre</b> or <b>cinema</b> on Letterboxd and import your export, or mark it 🍿 here, and your trips show up next time.</motion.p>
+      <motion.p {...rise(1.5)}>Add the tag <b>"theatre"</b> or <b>"cinema"</b> when you log a film on Letterboxd and import your export, or mark it 🍿 here, and your trips show up next time.</motion.p>
     </>
   )) });
 
@@ -269,7 +269,7 @@ function Summary({ d, year, label, onReplay, background }) {
 
 export default function Wrapped({ stats, year, theme, onClose }) {
   const slides = useMemo(() => buildSlides(stats, year), [stats, year]);
-  const palette = PALETTES[theme === 'lb' ? 'lb' : 'dt'];
+  const palette = PALETTES[theme === 'lb' ? 'lb' : 'midnight'];
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [elapsed, setElapsed] = useState(0);

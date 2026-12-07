@@ -13,6 +13,7 @@ import threading
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
+from difflib import SequenceMatcher
 
 import requests
 
@@ -22,6 +23,10 @@ API = "https://api.themoviedb.org/3"
 FOUND_DAYS = 30          # a film's facts are refreshed after this long
 MISSING_DAYS = 3         # a title TMDB didn't know is asked about again after this
 WORKERS = 6
+OBSCURE = 50             # a film with fewer TMDB votes might share its name with a better-known series
+# How titles are matched. Raise it when that changes: the cache starts over, and the website
+# (store.jsx, MATCH_VERSION) checks the films it already has once this server says so.
+MATCHER = 3
 
 _lock = threading.Lock()
 _local = threading.local()
@@ -147,71 +152,123 @@ def tv_details(tmdb_id):
         "release_year": int(first[:4]) if first and first[:4].isdigit() else None,
         "language": d.get("original_language") or None,
         "director": None,
+        "limited": d.get("type") == "Miniseries" or (d.get("number_of_seasons") or 9) <= 2,
         "genres": [g["name"] for g in d.get("genres") or [] if g.get("name")],
     }
 
 
-def _same(a, b):
-    return " ".join((a or "").lower().split()) == " ".join((b or "").lower().split())
-
-
-def search_tv(title, year):
-    """The TMDB id of a series with exactly this name, first aired that year, or None: only
-    asked when no film matches, so a film is never mistaken for a series."""
-    if not year:
-        return None
-    results = (_get("/search/tv", query=title, include_adult="false", first_air_date_year=year) or {}).get("results") or []
-    for r in results:
-        if _same(r.get("name"), title) or _same(r.get("original_name"), title):
-            return r["id"]
-    return None
+# How TMDB names things for each kind: the name, its first date, and the search's year filter
+# ("year" is any release that year, not only the main one).
+FIELDS = {"movie": ("title", "release_date", "year"), "tv": ("name", "first_air_date", "first_air_date_year")}
+NUMBERS = set("one two three four five six seven eight nine ten i ii iii iv v vi vii viii ix x".split())
 
 
 def _norm(text):
-    """A title to compare: case, punctuation and spacing aside (any script kept)."""
-    kept = "".join(" " if unicodedata.category(c)[0] in "PS" else c for c in (text or "").casefold())
-    return " ".join(kept.split())
+    """A title to compare: case, accents, punctuation and spacing aside, & as and (any script kept)."""
+    text = unicodedata.normalize("NFKD", (text or "").casefold().replace("&", " and "))
+    text = unicodedata.normalize("NFC", "".join(c for c in text if not "\u0300" <= c <= "\u036f"))
+    return " ".join("".join(" " if unicodedata.category(c)[0] in "PS" else c for c in text).split())
 
 
-def _year_of(result):
-    day = result.get("release_date") or ""
-    return int(day[:4]) if day[:4].isdigit() else None
+def _find(kind, title, **extra):
+    return (_get(f"/search/{kind}", query=title, include_adult="false", **extra) or {}).get("results") or []
 
 
-def _likeliest(results, title, year=None, spread=None):
-    """Of the films found, the one meant: exactly this name (or its original name), within
-    `spread` years when given, and of those the one most people have logged (a feature
-    over a short or a student film of the same name)."""
-    want = _norm(title)
-    same = [r for r in results if want and want in (_norm(r.get("title")), _norm(r.get("original_title")))]
-    if spread is not None:
-        same = [r for r in same if _year_of(r) and abs(_year_of(r) - int(year)) <= spread]
-    if not same:
-        return None
-    return max(same, key=lambda r: (math.log1p(r.get("vote_count") or 0), r.get("popularity") or 0))["id"]
+def _near(kind, result, year, spread=1):
+    day = result.get(FIELDS[kind][1]) or ""
+    return not year or (day[:4].isdigit() and abs(int(day[:4]) - int(year)) <= spread)
 
 
-def _search_film(title, year):
-    """(the film of exactly this name, the first film found) as TMDB ids, either None.
+def _likeliest(kind, results, title, year=None):
+    """Of those found, the one meant: exactly this name (or its original name), within a year of
+    `year` when given, and of those the one most people have logged (a feature over a short or a
+    student film of the same name)."""
+    want, name = _norm(title), FIELDS[kind][0]
+    same = [r for r in results if want and want in (_norm(r.get(name)), _norm(r.get(f"original_{name}"))) and _near(kind, r, year)]
+    return max(same, key=lambda r: (math.log1p(r.get("vote_count") or 0), r.get("popularity") or 0), default=None)
+
+
+def _search(kind, title, year):
+    """(the one of exactly this name and about that year, or None; that year's results; the rest).
 
     Letterboxd dates a film by its first showing (often a festival), TMDB by its main release:
-    Obsession is 2025 on Letterboxd and 2026 on TMDB. So "that year" means any release that
-    year (TMDB's `year`), and a film of exactly that name is picked over the first result,
-    which can be an unknown short that happens to share it."""
-    def find(**extra):
-        return (_get("/search/movie", query=title, include_adult="false", **extra) or {}).get("results") or []
-    if not (year and str(year).isdigit()):
-        results = find()
-        return _likeliest(results, title), (results[0]["id"] if results else None)
-    results = find(year=year)
-    exact = _likeliest(results, title) or _likeliest(find(), title, year, spread=1)    # or TMDB has it a year off
-    return exact, (results[0]["id"] if results else None)
+    Obsession is 2025 on Letterboxd and 2026 on TMDB. So a year either way is the same film, but
+    an older film re-released that year isn't (Suspiria, 1977, for 2018's)."""
+    if not year:
+        results = _find(kind, title)
+        return _likeliest(kind, results, title), [], results
+    results = _find(kind, title, **{FIELDS[kind][2]: year})
+    exact = _likeliest(kind, results, title, year)
+    if exact:
+        return exact, results, []
+    rest = _find(kind, title)
+    return _likeliest(kind, rest, title, year), results, rest
 
 
-def search(title, year):
-    """The TMDB id of a film by its title and Letterboxd's year, or None."""
-    exact, first = _search_film(title, year)
-    return exact or first
+def _also_called(kind, results, title, year):
+    """The first of a few results that goes by this name elsewhere (a translation, an older or
+    alternative title), or None."""
+    want, seen = _norm(title), []
+    for r in results:
+        if r["id"] not in seen and _near(kind, r, year):
+            seen.append(r["id"])
+    for tmdb_id in seen[:4]:
+        d = _get(f"/{kind}/{tmdb_id}", append_to_response="alternative_titles,translations") or {}
+        other = d.get("alternative_titles") or {}
+        names = [n.get("title") for n in other.get("titles") or other.get("results") or []]
+        names += [(n.get("data") or {}).get(FIELDS[kind][0]) for n in (d.get("translations") or {}).get("translations") or []]
+        if want and want in map(_norm, names):
+            return tmdb_id
+    return None
+
+
+def _nearly(results, title, year):
+    """The film whose name is all but this one (a typo, a missing word), with the same numbers in
+    it, or None: Part 1 is never Part 2, and Chernobyl never Mother of Chernobyl."""
+    def numbers(words):
+        return sorted(w for w in words.split() if w.isdigit() or w in NUMBERS)
+    want = _norm(title)
+    close = [(SequenceMatcher(None, want, _norm(r.get("title"))).ratio(), r["id"]) for r in results
+             if _near("movie", r, year) and numbers(want) == numbers(_norm(r.get("title")))]
+    score, tmdb_id = max(close, default=(0, None))
+    return tmdb_id if score >= 0.85 else None
+
+
+def _is_the_series(film, series, year):
+    """Whether a name both a film and a series have means the series: only when hardly anyone knows
+    the film, and the series is a big one that began that very year, of the sort Letterboxd lists
+    (a miniseries, or a short run)."""
+    film_votes, votes = film.get("vote_count") or 0, series.get("vote_count") or 0
+    if film_votes >= OBSCURE or votes < max(100, 20 * film_votes) or not _near("tv", series, year, spread=0):
+        return False
+    return bool((_facts("tv", series["id"]) or {}).get("limited"))
+
+
+def identify(title, year):
+    """(kind, TMDB id) of what Letterboxd calls `title`, or None. Letterboxd takes its names from
+    TMDB, so an exact name nearly always exists. Most are films, but it lists miniseries too, and
+    the export doesn't say which is which. No guessing past that: a wrong film puts a wrong
+    poster, runtime and director in someone's stats, where a missing one can be picked by hand."""
+    year = str(year or "").strip()
+    year = year if year.isdigit() else ""
+    film, films, more_films = _search("movie", title, year)
+    if not film and year:
+        film = _likeliest("movie", films, title)            # first out long before, but released that year too
+    if film and (film.get("vote_count") or 0) >= OBSCURE:
+        return "movie", film["id"]
+    # A series only with a year to go by.
+    series, shows, more_shows = _search("tv", title, year) if year else (None, [], [])
+    if series and (not film or _is_the_series(film, series, year)):
+        return "tv", series["id"]
+    if film:
+        return "movie", film["id"]
+    films += more_films
+    for kind, results in (("movie", films), ("tv", shows + more_shows)):
+        tmdb_id = _also_called(kind, results, title, year)
+        if tmdb_id:
+            return kind, tmdb_id
+    tmdb_id = _nearly(films, title, year)
+    return ("movie", tmdb_id) if tmdb_id else None
 
 
 def _picks(kind, query, year, limit):
@@ -250,31 +307,26 @@ def _facts(kind, tmdb_id):
     return value
 
 
-def match_one(film):
-    """{key, film} for {title, year, tmdb_id?, media?}: film is the facts, or None. A series
-    (media "tv") is looked up by its id. By title: a film of exactly that name, else a series
-    of exactly that name (Letterboxd lists some miniseries), else the closest film."""
+def match_one(film, fresh=False):
+    """{key, film} for {title, year, tmdb_id?, media?}: film is the facts, or None. By its id when
+    there is one, else (or when TMDB has dropped that id) by its title and year. `fresh` asks
+    again about a title that wasn't found, rather than going by the cache."""
     title = (film.get("title") or "").strip()
     year = str(film.get("year") or "").strip()
-    tmdb_id = film.get("tmdb_id")
-    if tmdb_id:
-        return {"key": film.get("key"), "film": _facts(film.get("media") or "movie", tmdb_id)}
-    key = f"t2:{title.lower()}|{year}"                  # t2: matched as below, not by the first result
-    hit, value = _cached(key)
-    if hit:
+    value = _facts(film.get("media") or "movie", film["tmdb_id"]) if film.get("tmdb_id") else None
+    if value or not title:
         return {"key": film.get("key"), "film": value}
-    exact, first = _search_film(title, year)
-    tv_id = None if exact else search_tv(title, year)
-    if exact or not tv_id:
-        value = _facts("movie", exact or first) if (exact or first) else None
-    else:
-        value = _facts("tv", tv_id)                     # no film has the name: a series does
-    _store(key, value)
+    key = f"t{MATCHER}:{title.lower()}|{year}"
+    hit, value = _cached(key)
+    if not hit or (fresh and not value):
+        found = identify(title, year)
+        value = _facts(*found) if found else None
+        _store(key, value)
     return {"key": film.get("key"), "film": value}
 
 
-def match(films):
+def match(films, fresh=False):
     """match_one for each film, several at a time, in the order given."""
     _key()
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        return list(pool.map(match_one, films))
+        return list(pool.map(lambda f: match_one(f, fresh), films))

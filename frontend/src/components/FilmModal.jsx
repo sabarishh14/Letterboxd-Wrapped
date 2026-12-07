@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ExternalLink, Heart, Repeat, Search, Tv, X } from 'lucide-react';
 import { Poster, Stars } from './ui.jsx';
@@ -9,8 +9,8 @@ import { TMDB_IMG, dayLabel, languageLabel, releaseLabel, runtimeLabel } from '.
 
 /** Picking the right film by hand: same-name films (two "Leo"s in 2023), one TMDB didn't find,
  *  or a series Letterboxd lists among films (picked, it's left out of the stats). */
-function FixMatch({ filmKey, title, year, onDone, onSeries }) {
-  const { rematch } = useStore();
+function FixMatch({ filmKey, title, year, missing, onDone, onSeries }) {
+  const { rematch, leaveOut } = useStore();
   const [q, setQ] = useState(title);
   const [y, setY] = useState(year || '');
   const [results, setResults] = useState(null);
@@ -24,6 +24,7 @@ function FixMatch({ filmKey, title, year, onDone, onSeries }) {
       setState('');
     } catch (err) { setState(err.message); }
   };
+  useEffect(() => { find(); }, []);                  // eslint-disable-line react-hooks/exhaustive-deps
   const pick = async (r) => {
     setState('saving');
     try {
@@ -46,10 +47,10 @@ function FixMatch({ filmKey, title, year, onDone, onSeries }) {
   }
   return (
     <motion.div className="fix" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
-      <form className="row" onSubmit={find} style={{ flexWrap: 'nowrap' }}>
-        <label className="field" style={{ flex: 1 }}><Search size={15} style={{ color: 'var(--text2)' }} /><input value={q} onChange={e => setQ(e.target.value)} /></label>
-        <label className="field" style={{ width: 92, flex: '0 0 auto' }}><input value={y} onChange={e => setY(e.target.value)} placeholder="Year" inputMode="numeric" /></label>
-        <button className="btn btn-primary btn-sm" disabled={!q.trim() || state === 'searching'}>Search</button>
+      <form className="fix-search" onSubmit={find}>
+        <label className="field"><Search size={15} style={{ color: 'var(--text2)' }} /><input value={q} onChange={e => setQ(e.target.value)} /></label>
+        <label className="field year"><input value={y} onChange={e => setY(e.target.value)} placeholder="Year" inputMode="numeric" /></label>
+        <button className="btn btn-primary btn-sm" disabled={!q.trim() || state === 'searching'}>{state === 'searching' ? 'Searching…' : 'Search'}</button>
       </form>
       {state && state !== 'searching' && state !== 'saving' && <p className="small" style={{ color: 'var(--neg)' }}>{state}</p>}
       {results && (results.length ? (
@@ -66,13 +67,19 @@ function FixMatch({ filmKey, title, year, onDone, onSeries }) {
           ))}
         </div>
       ) : <p className="muted small">Nothing by that name. Try fewer words, or no year.</p>)}
+      {missing && (
+        <div className="fix-out">
+          <span className="muted small">An episode, or something else that isn't a film?</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={async () => { await leaveOut(filmKey); onSeries(); }}>Leave it out</button>
+        </div>
+      )}
     </motion.div>
   );
 }
 
 /** One film: its facts, and every time it was watched, with the theatre switch for each. */
 export default function FilmModal({ filmKey, entries, films, onClose, onTheatre }) {
-  const [fixing, setFixing] = useState(false);
+  const [fixing, setFixing] = useState(!films[filmKey]);      // not found: straight to finding it
   const film = films[filmKey];
   const watches = entries.filter(e => e.filmKey === filmKey).sort((a, b) => (a.date < b.date ? 1 : -1));
   if (!watches.length) return null;
@@ -109,16 +116,15 @@ export default function FilmModal({ filmKey, entries, films, onClose, onTheatre 
                 {w.liked && <Heart size={15} fill="#ff6b8b" color="#ff6b8b" aria-label="Liked" />}
                 {w.rewatch && <span className="tag"><Repeat size={11} style={{ verticalAlign: '-1px' }} /> Rewatch</span>}
                 {otherTags(w).map(t => <span key={t} className="tag">{t}</span>)}
-                <label className="theatre-toggle">
-                  🍿 In a theatre
-                  <button className={`switch ${isTheatre(w) ? 'on' : ''}`} role="switch" aria-checked={isTheatre(w)} aria-label="Watched in a theatre"
-                    onClick={() => onTheatre(w.id, !isTheatre(w))} />
-                </label>
               </div>
               {w.review && <div className="review">{w.review}</div>}
+              <button className="theatre-toggle" role="switch" aria-checked={isTheatre(w)} onClick={() => onTheatre(w.id, !isTheatre(w))}>
+                <span>🍿 Watched in a theatre</span>
+                <span className={`switch ${isTheatre(w) ? 'on' : ''}`} aria-hidden="true" />
+              </button>
             </motion.div>
           ))}
-          <AnimatePresence>{fixing && <FixMatch key="fix" filmKey={filmKey} title={first.title} year={first.year} onDone={() => setFixing(false)} onSeries={onClose} />}</AnimatePresence>
+          <AnimatePresence>{fixing && <FixMatch key="fix" filmKey={filmKey} title={first.title} year={first.year} missing={!film} onDone={() => setFixing(false)} onSeries={onClose} />}</AnimatePresence>
           <div className="links">
             <button className="btn btn-ghost btn-sm" onClick={() => setFixing(f => !f)}>{film ? 'Wrong film, or a series?' : 'Find it on TMDB'}</button>
             {letterboxd && <a className="btn btn-ghost btn-sm" href={letterboxd} target="_blank" rel="noopener noreferrer">Open on Letterboxd <ExternalLink size={14} /></a>}

@@ -1,7 +1,7 @@
 """The JSON API the website calls (frontend/: React + Vite, on Vercel), under /v1: the two things a
 browser can't do by itself.
 
-  GET  /v1/health              is it up
+  GET  /v1/health              is it up, and which way it matches titles (tmdb.MATCHER)
   GET  /v1/rss/<username>      a member's latest diary entries, from their public Letterboxd feed
   POST /v1/match               films ({title, year} or {tmdb_id}) to TMDB's facts about them
   GET  /v1/search?q=&year=     films TMDB finds for a name, to pick the right one by hand
@@ -76,7 +76,7 @@ def within_limit(request, kind, cost=1):
 
 @router.get("/health")
 def health():
-    return {"ok": True}
+    return {"ok": True, "match": tmdb.MATCHER}
 
 
 @router.get("/rss/{username}")
@@ -114,7 +114,7 @@ def match(request: Request, body: dict = Body(...)):
     if not within_limit(request, "match", len(clean)):
         return fail(429, "That's a lot at once. Try again in a few minutes.")
     try:
-        return {"films": tmdb.match(clean)}
+        return {"films": tmdb.match(clean, fresh=body.get("fresh") is True)}
     except tmdb.Unavailable as e:
         return fail(503, str(e))
 

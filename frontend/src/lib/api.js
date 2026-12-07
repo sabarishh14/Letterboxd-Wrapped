@@ -2,6 +2,8 @@
  * The backend (a Hugging Face Space, backend/): the two things a browser can't
  * do. Only a username, or film titles and years, are ever sent.
  */
+import { askedBy } from './diary.js';
+
 export const API_BASE = (import.meta.env?.VITE_API_URL || 'http://localhost:7860').replace(/\/$/, '');
 const BATCH = 40;
 
@@ -19,7 +21,7 @@ async function call(path, options = {}) {
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-/** Wakes the Space (a free one sleeps) so the first real call is quick. */
+/** Wakes the Space (a free one sleeps) so the first real call is quick. Says which way it matches titles: {match}. */
 export const ping = () => call('/v1/health').catch(() => null);
 
 /** Films TMDB finds for a name, to pick the right one by hand. */
@@ -31,13 +33,14 @@ export const fetchFeed = (username) => call(`/v1/rss/${encodeURIComponent(userna
 /**
  * TMDB's facts for each film ([{key, title, year, tmdb_id}]), in batches.
  * Calls onBatch({done, total, films}) after each, so progress shows and what's
- * matched can be kept even if a later batch fails.
+ * matched can be kept even if a later batch fails. `fresh` has TMDB asked again
+ * about films it didn't know last time.
  */
-export async function matchFilms(films, onBatch) {
+export async function matchFilms(films, onBatch, { fresh = false } = {}) {
   const found = {};
   for (let i = 0; i < films.length; i += BATCH) {
     const batch = films.slice(i, i + BATCH);
-    const ask = () => call('/v1/match', { method: 'POST', body: JSON.stringify({ films: batch }) });
+    const ask = () => call('/v1/match', { method: 'POST', body: JSON.stringify({ films: batch, fresh }) });
     let answers;
     try {
       ({ films: answers } = await ask());
@@ -48,7 +51,8 @@ export async function matchFilms(films, onBatch) {
       ({ films: answers } = await ask());
     }
     const part = {};
-    for (const a of answers) part[a.key] = a.film ?? null;
+    const asked = new Map(batch.map(f => [f.key, askedBy(f)]));
+    for (const a of answers) part[a.key] = a.film ? { ...a.film, asked: asked.get(a.key) } : null;
     Object.assign(found, part);
     await onBatch?.({ done: Math.min(i + BATCH, films.length), total: films.length, films: part, last: batch.at(-1)?.title });
   }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { poster as posterUrl } from '../lib/format.js';
+import logoForDark from '../assets/letterboxd-logo-h-neg-rgb.svg';
+import logoForLight from '../assets/letterboxd-logo-h-pos-rgb.svg';
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -57,6 +59,17 @@ export function Poster({ path, name, size = 'w342', className }) {
   const src = posterUrl(path, size);
   if (!src || failed) return <div className="poster-ph">{name}</div>;
   return <img className={className} src={src} alt={name} loading="lazy" onError={() => setFailed(true)} />;
+}
+
+/** Letterboxd's own logo, as its brand page gives it. They allow it as a link to their site, so it
+ *  always is one, and never stands for this app (letterboxd.com/about/brand). */
+export function LetterboxdLogo() {
+  return (
+    <a className="lb-logo" href="https://letterboxd.com/" target="_blank" rel="noopener noreferrer" aria-label="Letterboxd">
+      <img className="for-dark" src={logoForDark} alt="" />
+      <img className="for-light" src={logoForLight} alt="" />
+    </a>
+  );
 }
 
 /** The mark: a strip of film, wrapped like a present. */

@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Moon, RefreshCw, Settings as Gear, Sun, X } from 'lucide-react';
-import { Logo } from './ui.jsx';
+import { LetterboxdLogo, Logo } from './ui.jsx';
 import { useStore } from '../store.jsx';
+
+const GITHUB_USER = 'sabarishh14';
 
 const ago = (ms) => {
   if (!ms) return 'not synced yet';
@@ -15,7 +17,7 @@ const ago = (ms) => {
 export function TopBar({ page, setPage, hasData, onSettings }) {
   const { settings, sync, busy, updateSettings } = useStore();
   const syncing = busy?.kind === 'sync' || (busy?.quiet && busy?.kind === 'match');
-  const isLight = settings.theme !== 'lb' && settings.mode === 'light';
+  const isLight = settings.theme === 'matinee';
   return (
     <header className="topbar">
       <button className="brand" onClick={() => setPage('stats')} aria-label="Letterboxd Wrapped">
@@ -42,7 +44,7 @@ export function TopBar({ page, setPage, hasData, onSettings }) {
           </button>
         )}
         {settings.theme !== 'lb' && (
-          <button className="icon-btn" onClick={() => updateSettings({ mode: isLight ? 'dark' : 'light' })} aria-label="Light or dark">
+          <button className="icon-btn" onClick={() => updateSettings({ theme: isLight ? 'midnight' : 'matinee' })} aria-label="Light or dark">
             <AnimatePresence mode="wait" initial={false}>
               <motion.span key={isLight ? 'sun' : 'moon'} initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }}>
                 {isLight ? <Sun size={17} /> : <Moon size={17} />}
@@ -117,8 +119,15 @@ export function Toast() {
 export function Footer() {
   return (
     <footer className="footer">
-      <span>Letterboxd Wrapped · an independent project, not affiliated with Letterboxd.</span>
-      <span>Film data and posters from <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+      <a className="made-by" href={`https://github.com/${GITHUB_USER}`} target="_blank" rel="noopener noreferrer" title="Sabarish SB on GitHub">
+        <img src={`https://github.com/${GITHUB_USER}.png?size=96`} alt="" width="36" height="36" loading="lazy" />
+        <span><small>Made by</small><b>Sabarish SB</b></span>
+      </a>
+      <div className="footer-notes">
+        <span className="footer-lb">Diaries from <LetterboxdLogo /></span>
+        <span>An independent project, not affiliated with Letterboxd.</span>
+        <span>Film data and posters from <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+      </div>
     </footer>
   );
 }

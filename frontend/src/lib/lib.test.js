@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { parseCsv } from './csv.js';
-import { readExport, isTheatreTag, ExportError } from './letterboxdExport.js';
+import { readExport, isTheatreTag, usernameOf, ExportError } from './letterboxdExport.js';
 import { mergeWatches, filmKeyOf, unmatchedFilms, isTheatre, titleMatched, isSeries } from './diary.js';
 import { computeStats } from './stats.js';
+import { themeOf } from './themes.js';
 import { chartWeek, isoWeek, parseDay, weekLabel } from './format.js';
 
 const DIARY = `Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date
@@ -71,8 +72,29 @@ test('export: anything else is refused', async () => {
   await assert.rejects(readExport(new Uint8Array([0x50, 0x4b, 1, 2, 3])), ExportError);
 });
 
+test('export: whose it is, from profile.csv or the ZIP\'s name', async () => {
+  const profile = 'Date Joined,Username,Given Name,Email Address\n2020-01-01,some_one,Some,some@example.com\n';
+  const named = await readExport(await exportZip({ extra: { 'profile.csv': profile } }), 'letterboxd-other-2026-12-07-10-00-utc.zip');
+  assert.equal(named.username, 'some_one');
+  assert.ok(!JSON.stringify(named).includes('example.com'));               // only the username is taken
+  assert.equal((await readExport(await exportZip(), 'letterboxd-some_one-2026-12-07-10-00-utc (1).zip')).username, 'some_one');
+  assert.equal((await readExport(await exportZip(), 'films.zip')).username, null);
+  assert.equal((await readExport(new TextEncoder().encode(DIARY), 'diary.csv')).username, null);
+});
+
+test('usernames: typed, with an @, or as a link', () => {
+  for (const t of ['some_one', ' @some_one ', 'https://letterboxd.com/some_one/', 'letterboxd.com/some_one/films/diary/', 'http://www.letterboxd.com/some_one']) {
+    assert.equal(usernameOf(t), 'some_one', t);
+  }
+  assert.equal(usernameOf(null), '');
+});
+
+test('themes: Letterboxd unless another was picked', () => {
+  assert.deepEqual(['midnight', 'matinee', 'lb', 'dt', undefined].map(themeOf), ['midnight', 'matinee', 'lb', 'lb', 'lb']);
+});
+
 test('theatre tags', () => {
-  for (const t of ['theatre', 'Theater', 'in-cinema', 'big screen', 'overall-theatres', 'theatres-2024']) assert.ok(isTheatreTag(t), t);
+  for (const t of ['theatre', 'Theater', 'in-cinema', 'big screen', 'overall-theatres', 'theatres-2024', '"theatre"', '“cinema”']) assert.ok(isTheatreTag(t), t);
   for (const t of ['imax', 'theatrical', 'pvr']) assert.ok(!isTheatreTag(t), t);
   assert.equal(isTheatre({ tags: ['imax'], theatre: true }), true);
   assert.equal(isTheatre({ tags: ['theatre'], theatre: false }), false);
@@ -113,6 +135,13 @@ test('series: the feed says so; looked up as one, and left alone once picked by 
   assert.deepEqual(unmatchedFilms(synced, films), [{ key: ad, title: 'Adolescence', year: '2025', tmdb_id: 249042, media: 'tv' }]);
   assert.deepEqual(unmatchedFilms(synced, { ...films, [ad]: { tmdb_id: 249042, media: 'tv' } }), []);
   assert.deepEqual(unmatchedFilms(synced, { ...films, [ad]: { tmdb_id: 7, manual: true } }), []);   // a hand pick stands
+  // Matched by title to the wrong film, then the feed (here, a rewatch) says which it is: asked again, once.
+  const { entries: again } = mergeWatches(entries, [{ title: 'Obsession', year: '2025', date: '2026-11-01', tmdb_id: 1339713 }], 'rss');
+  const right = { key: ob, title: 'Obsession', year: '2025', tmdb_id: 1339713 };
+  assert.deepEqual(unmatchedFilms(again, films), [right]);
+  assert.deepEqual(unmatchedFilms(again, {}).find(f => f.key === ob), right);
+  assert.deepEqual(unmatchedFilms(again, { ...films, [ob]: { tmdb_id: 1339713 } }), []);
+  assert.deepEqual(unmatchedFilms(again, { ...films, [ob]: { tmdb_id: 5, asked: 'movie:1339713' } }), []);   // TMDB dropped that id
   // Matched by title alone: checked again when matching improves (not Heat: the feed gave its id).
   assert.deepEqual(titleMatched(entries, films).map(f => f.title).sort(), ['Adolescence', 'Obsession']);
   assert.deepEqual(titleMatched(synced, films).map(f => f.title), ['Obsession']);

@@ -2,7 +2,8 @@
  * Reading a Letterboxd data export (letterboxd.com/data/export/), in the
  * browser: the ZIP, or its diary.csv on its own. Its diary is every logged
  * watch; reviews.csv adds the review written for a watch, likes/films.csv the
- * ♥, and watched.csv the films marked watched without a diary entry.
+ * ♥, and watched.csv the films marked watched without a diary entry. From
+ * profile.csv only the username is read.
  *
  * The export also has deleted/ and orphaned/ copies of the diary and reviews:
  * those are gone from the account and are left out. Nothing leaves the browser.
@@ -11,7 +12,7 @@ import JSZip from 'jszip';
 import { parseCsv } from './csv.js';
 
 export const MAX_BYTES = 40 * 1024 * 1024;
-const WANTED = ['diary.csv', 'reviews.csv', 'likes/films.csv', 'watched.csv'];
+const WANTED = ['diary.csv', 'reviews.csv', 'likes/films.csv', 'watched.csv', 'profile.csv'];
 
 // Tags people give theatre watches on Letterboxd. A watch with one counts as a
 // theatre trip (so do the overall-theatres / theatres-<year> tags DailyTrack uses).
@@ -21,12 +22,23 @@ export const THEATRE_WORDS = new Set(['theatre', 'theater', 'theatres', 'theater
 
 export class ExportError extends Error {}
 
-const said = (tag) => tag.toLowerCase().replace(/[-_]/g, ' ').split(/\s+/).filter(Boolean).join(' ');
+// Quotes go too: told to add the tag "theatre", some people type them.
+const said = (tag) => tag.toLowerCase().replace(/[-_"“”'‘’]/g, ' ').split(/\s+/).filter(Boolean).join(' ');
 
 /** Whether one of a watch's tags marks it a theatre trip. */
 export function isTheatreTag(tag) {
   const t = said(tag);
   return THEATRE_WORDS.has(t) || /^theatres \d{4}$/.test(t);
+}
+
+/** A Letterboxd username, from however it was typed: @name, name, or a link to the profile. */
+export const usernameOf = (text) => String(text || '').trim().replace(/^@/, '')
+  .replace(/^(https?:\/\/)?(www\.)?letterboxd\.com\//i, '').split('/')[0];
+
+/** Whose export it is: profile.csv says, and so does the ZIP's name (letterboxd-name-2026-12-07-…). */
+function exportUsername(profile, fileName) {
+  const name = String(parseCsv(profile)[0]?.Username || '').trim() || /^letterboxd-(\w+)-\d{4}-\d{2}-\d{2}/i.exec(fileName)?.[1] || '';
+  return /^\w{1,40}$/.test(name) ? name : null;
 }
 
 const day = (value) => {
@@ -63,7 +75,8 @@ async function zipFiles(data) {
 
 /**
  * {watches: [{title, year, date, rating, rewatch, liked, review, tags, link}] oldest first,
- *  watched: [{title, year}] marked watched with no diary entry}.
+ *  watched: [{title, year}] marked watched with no diary entry,
+ *  username: whose it is, or null when it doesn't say}.
  * `data` is an ArrayBuffer or Uint8Array; `name` the file's name.
  */
 export async function readExport(data, name = '') {
@@ -82,7 +95,7 @@ export async function readExport(data, name = '') {
     files = { [kind]: text };
   }
   if (!['diary.csv', 'reviews.csv', 'watched.csv'].some(f => files[f])) {
-    throw new ExportError(`That isn't a Letterboxd export${name ? '' : ''}: pick its ZIP or diary.csv`);
+    throw new ExportError('That isn\'t a Letterboxd export: pick its ZIP or diary.csv');
   }
 
   const reviews = new Map();
@@ -125,5 +138,5 @@ export async function readExport(data, name = '') {
     if (title && !seen.has(id)) { seen.add(id); watched.push({ title, year }); }
   }
   if (!watches.length && !watched.length) throw new ExportError('No films in that export');
-  return { watches, watched };
+  return { watches, watched, username: exportUsername(files['profile.csv'], name) };
 }

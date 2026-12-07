@@ -4,12 +4,7 @@ import { Download, RefreshCw, Trash2, X } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { ConnectForm, ExportLink, ImportDrop } from './Start.jsx';
 import { isSeries } from '../lib/diary.js';
-
-const THEMES = [
-  { id: 'dt-dark', label: 'DailyTrack', theme: 'dt', mode: 'dark', bg: '#080b12', dots: ['#6366f1', '#06b6d4', '#8b5cf6'] },
-  { id: 'dt-light', label: 'DailyTrack light', theme: 'dt', mode: 'light', bg: '#eef2f6', dots: ['#6366f1', '#06b6d4', '#8b5cf6'] },
-  { id: 'lb', label: 'Letterboxd', theme: 'lb', mode: 'dark', bg: '#14181c', dots: ['#ff8000', '#00e054', '#40bcf4'] },
-];
+import { THEMES } from '../lib/themes.js';
 
 const ago = (ms) => {
   const min = Math.round((Date.now() - ms) / 60000);
@@ -22,7 +17,6 @@ const ago = (ms) => {
 export default function Settings({ onClose }) {
   const { settings, updateSettings, entries, films, watched, sync, busy, forgetUsername, wipe, persistent, putBack } = useStore();
   const [confirm, setConfirm] = useState(false);
-  const current = settings.theme === 'lb' ? 'lb' : settings.mode === 'light' ? 'dt-light' : 'dt-dark';
   const filmKeys = new Set(entries.map(e => e.filmKey));
   const matched = [...filmKeys].filter(k => films[k]).length;
   const series = [...filmKeys].filter(k => isSeries(films[k]));
@@ -47,7 +41,7 @@ export default function Settings({ onClose }) {
           <h3>Theme</h3>
           <div className="theme-options">
             {THEMES.map(t => (
-              <button key={t.id} className={`theme-card ${current === t.id ? 'active' : ''}`} onClick={() => updateSettings({ theme: t.theme, mode: t.mode })}>
+              <button key={t.id} className={`theme-card ${settings.theme === t.id ? 'active' : ''}`} onClick={() => updateSettings({ theme: t.id })}>
                 <span className="swatch" style={{ background: t.bg, border: '1px solid var(--border)' }}>
                   {t.dots.map((c, i) => <i key={c} style={{ background: c, left: 8 + i * 12 }} />)}
                 </span>
