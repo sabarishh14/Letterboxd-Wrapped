@@ -237,6 +237,7 @@
 .slide .huge { font-family: var(--font-display); font-weight: 800; font-size: 6.5rem; line-height: 0.9; letter-spacing: -0.04em; }
 /* Midnight and Matinee use Syne, which is much wider: four digits are 4.1 times its size. */
 :root:not([data-theme="lb"]) .slide .huge { font-size: min(5.6rem, (100vw - 56px) / 4.2); }
+:root:not([data-theme="lb"]) .slide h2 { font-size: 1.7rem; }
 .slide .big { font-family: var(--font-display); font-weight: 800; font-size: 3.2rem; line-height: 1; overflow-wrap: anywhere; }
 .slide p { font-size: 1.05rem; opacity: 0.9; }
 .slide .posters { display: flex; justify-content: center; margin: 0.5rem 0; }
@@ -248,6 +249,7 @@
 .slide .rank .t { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slide .rank .t.two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; white-space: normal; }
 .slide .rank b { white-space: nowrap; }
+.slide .also { font-size: 0.88rem; line-height: 1.35; opacity: 1; }
 .slide .bars { display: flex; align-items: flex-end; gap: 6px; height: 150px; margin-top: 0.5rem; }
 .slide .bars div { flex: 1; border-radius: 6px 6px 2px 2px; background: rgba(255, 255, 255, 0.35); transform-origin: bottom; }
 .slide .bars div.peak { background: #fff; }
@@ -275,12 +277,13 @@
 .story-actions .btn { background: #fff; color: #111; box-shadow: none; }
 .story-actions .btn.ghost { background: rgba(255, 255, 255, 0.16); color: #fff; }
 /* Short phones, or a phone browser with its bars showing. */
-@media (max-height: 680px) {
+@media (max-height: 760px) {
   .slide { gap: 0.65rem; padding: 70px 24px 20px; }
   .slide h2 { font-size: 1.7rem; }
   :root:not([data-theme="lb"]) .slide h2 { font-size: 1.35rem; }
   .slide .rank { padding: 0.35rem 0.7rem; }
-  .slide .rank img, .slide .rank .ph { width: 34px; }
+  .slide .rank img, .slide .rank .ph { width: 30px; }
+  .slide .also { font-size: 0.8rem; }
   .slide .lists { gap: 0.4rem; }
   .slide .lists .rank + .kicker { margin-top: 0.6rem; }
   .slide .stat { padding: 0.6rem 0.8rem; }
@@ -288,6 +291,10 @@
   .share-card .grid2 { gap: 0.5rem; }
   .share-card .stat { padding: 0.45rem 0.7rem; }
   .card-films { margin-top: 0.6rem; }
+}
+@media (max-height: 570px) {
+  .slide { gap: 0.4rem; }
+  .slide h2 { font-size: 1.4rem; }
 }
 
 /* ── Footer ────────────────────────────────────────────────────────────── */

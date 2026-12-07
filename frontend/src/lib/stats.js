@@ -58,6 +58,12 @@ function longestStreak(isoDates) {
 const topCounts = (counts, n) => Object.entries(counts).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n)
   .map(([name, count]) => ({ name, count }));
 
+/** The best five, and the names that missed out with the same rating as the fifth. */
+const topFive = (ranked) => ({
+  films: ranked.slice(0, 5),
+  also: ranked.slice(5).filter(m => m.rating === ranked[4].rating).map(m => m.name),
+});
+
 export function computeStats(entries, films, year = 'all', today = new Date()) {
   const filmOf = (e) => films[e.filmKey] || null;
   const available_years = [...new Set(entries.map(e => yearOf(e.date)))].sort((a, b) => b - a);
@@ -199,6 +205,9 @@ export function computeStats(entries, films, year = 'all', today = new Date()) {
     extremes: { longest, shortest, oldest, newest },
     films_by_year, films_by_language, most_rewatched, longest_streak,
     wrapped: {
+      top_all: topFive(allRated),
+      top_released: topFive(year === 'all' ? [] : allRated.filter(m => m.release_year === Number(year))),
+      top_older: topFive(year === 'all' ? [] : allRated.filter(m => m.release_year && m.release_year < Number(year))),
       top_directors,
       top_genres: topCounts(genres, 5),
       first: logs.length ? { ...card(logs[0]), date: logs[0].date } : null,

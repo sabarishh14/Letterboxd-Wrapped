@@ -58,8 +58,17 @@ function Bucket() {
   );
 }
 
-/** Five films, best first, one row each. */
-function topSlide(id, kicker, title, films) {
+/** As many names as fit in about two lines, then "and 4 more". */
+function someOf(names, room = 62) {
+  let shown = 0, used = 0;
+  while (shown < names.length && (shown === 0 || used + names[shown].length <= room)) used += names[shown++].length + 2;
+  const rest = names.length - shown;
+  if (rest) return `${names.slice(0, shown).join(', ')} and ${rest} more`;
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+}
+
+/** Five films, best first, one row each, then any others rated the same as the fifth. */
+function topSlide(id, kicker, title, { films, also }) {
   return { id, render: () => (
     <>
       <motion.div className="kicker" {...rise(0.1)}>{kicker}</motion.div>
@@ -71,6 +80,9 @@ function topSlide(id, kicker, title, films) {
           <span className="t two">{m.name}</span><Stars rating={m.rating} className="stars-white" />
         </motion.div>
       ))}
+      {also.length > 0 && (
+        <motion.p className="also" {...rise(1.6)}>Also <Stars rating={films[films.length - 1].rating} className="stars-white" />: <b>{someOf(also)}</b></motion.p>
+      )}
     </>
   ) };
 }
@@ -131,12 +143,11 @@ function buildSlides(d, year) {
 
   // A year has two top fives: what came out that year, and everything older.
   // With too few rated for either, or for all time, there's one.
-  const released = year === 'all' ? [] : d.highest_rated_current.slice(0, 5);
-  const older = year === 'all' ? [] : d.highest_rated_older.filter(m => m.release_year).slice(0, 5);
-  if (released.length >= 3) slides.push(topSlide('released', `Class of ${year}`, `Your top ${released.length} new releases`, released));
-  if (older.length >= 3) slides.push(topSlide('older', 'Old is gold', `Your top ${older.length} from before ${year}`, older));
-  const top = d.highest_rated.slice(0, 5);
-  if (released.length < 3 && older.length < 3 && top.length >= 3) slides.push(topSlide('favourites', `Your top ${top.length}`, 'The ones you loved most', top));
+  const enough = (list) => list.films.length >= 3;
+  const { top_released: released, top_older: older, top_all: top } = w;
+  if (enough(released)) slides.push(topSlide('released', `Top ${released.films.length} of ${year}`, 'Your favourite new releases', released));
+  if (enough(older)) slides.push(topSlide('older', 'Old is gold', `Your top ${older.films.length} from before ${year}`, older));
+  if (!enough(released) && !enough(older) && enough(top)) slides.push(topSlide('favourites', `Your top ${top.films.length}`, 'The ones you loved most', top));
 
   // One film doesn't make someone your director.
   const directors = w.top_directors.filter(x => x.count >= 2).slice(0, 3);
@@ -259,8 +270,8 @@ function Summary({ d, year, label, onReplay, background }) {
   const card = useRef(null);
   const [saving, setSaving] = useState(false);
   const posters = d.highest_rated.filter(m => m.poster_path).slice(0, 10);
-  const released = year === 'all' ? [] : d.highest_rated_current.slice(0, 5);
-  const favourites = released.length ? released : d.highest_rated.slice(0, 5);
+  const released = d.wrapped.top_released.films;
+  const favourites = released.length ? released : d.wrapped.top_all.films;
   const director = d.wrapped.top_directors.find(x => x.count >= 2);
   const month = peakIndex(d.by_month);
   const save = async () => {

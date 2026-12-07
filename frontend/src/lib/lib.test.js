@@ -212,6 +212,14 @@ test('story: top fives by rating then heart, directors by films watched', () => 
   const s = computeStats(entries, films, '2026', new Date(2026, 11, 8));
   assert.deepEqual(s.highest_rated_current.map(m => m.name), ['New B', 'New A', 'New C']);
   assert.deepEqual(s.highest_rated_older.slice(0, 2).map(m => m.name), ['Old B', 'Old A']);
+  // Fewer than five: nobody missed out. Past five: whoever ties with the fifth is named.
+  assert.deepEqual([s.wrapped.top_released.films.length, s.wrapped.top_released.also], [3, []]);
+  assert.deepEqual([s.wrapped.top_older.films.length, s.wrapped.top_older.also], [5, []]);
+  add('Old F', '2005', 'Someone', 1);
+  add('Old G', '2006', 'Someone', 0.5);
+  const more = computeStats(entries, films, '2026', new Date(2026, 11, 8)).wrapped;
+  assert.deepEqual([more.top_older.films.length, more.top_older.also], [5, ['Old F']]);
+  assert.deepEqual(computeStats(entries, films, 'all').wrapped.top_released, { films: [], also: [] });
   assert.deepEqual(s.wrapped.top_directors.map(d => [d.name, d.count]),
     [['Most Watched', 3], ['Better Liked', 2], ['Adds Up', 2], ['One Film Wonder', 1]]);
 });
