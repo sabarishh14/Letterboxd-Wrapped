@@ -260,8 +260,11 @@
 .size-btn svg { color: var(--text3); }
 /* The month being looked at, with the others as a chain along its line. --at is how far along it the scroll is, 0 to 1. */
 .timeline { position: sticky; z-index: 15; display: flex; align-items: center; gap: 1.25rem; padding: 0.35rem 0; }
-.timeline::before { content: ''; position: absolute; z-index: -1; inset-block: 0; left: 50%; width: 100vw; transform: translateX(-50%); background: var(--glass); backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%); border-bottom: 1px solid var(--border); opacity: 0; }
+.timeline::before { content: ''; position: absolute; z-index: -1; top: -4px; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%); border-bottom: 1px solid var(--border); opacity: 0; }
 .timeline.stuck::before { opacity: 1; }
+/* The top bar and this are then one: solid, as films show through where two glass ones meet. */
+.timeline::before, body:has(.timeline.stuck) .topbar { background: var(--card); }
+body:has(.timeline.stuck) .topbar { border-bottom-color: transparent; }
 .timeline h3 { flex: 0 0 290px; display: flex; align-items: baseline; gap: 0.6rem; font-family: var(--font-display); font-size: 1.05rem; white-space: nowrap; }
 .timeline h3 span { font-family: var(--font-body); font-size: 0.82rem; font-weight: 500; color: var(--text2); }
 .timeline h3::before, .linked .films-month::before { content: ''; flex: 0 0 auto; align-self: center; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--text2); }
@@ -282,12 +285,25 @@
 .dragging .timeline-touch, .dragging .timeline-handle { cursor: grabbing; }
 .dragging .timeline-handle, .timeline-touch:focus-visible .timeline-handle { box-shadow: 0 0 0 8px rgba(var(--accent-rgb), 0.3); }
 .timeline-hint { position: absolute; z-index: 3; top: 21px; transform: translateX(-50%); padding: 3px 8px; border-radius: 6px; background: var(--card); font-size: 0.72rem; font-weight: 700; font-style: normal; line-height: 1.1; white-space: nowrap; pointer-events: none; }
-@media (max-width: 760px) {
-  .timeline { flex-direction: column; align-items: stretch; gap: 0.15rem; padding: 0.45rem 0 0; }
-  .timeline h3 { flex: none; }
-  .timeline-touch { padding: 0 12px; }
-  .timeline-rail { height: 40px; }
-}
+/* On a phone: the heading, and its line with a small knob. */
+.timeline.small { flex-direction: column; align-items: stretch; gap: 0; padding: 0; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
+.timeline.small::before { border-bottom: none; }
+.small h3 { flex: none; }
+.small h3::before { display: none; }
+.small h3 button { display: flex; align-items: baseline; gap: 0.6rem; width: 100%; padding: 0.6rem 0 0.15rem; font: inherit; color: inherit; text-align: left; }
+.small h3 svg { align-self: center; margin-left: auto; color: var(--text3); }
+.small .timeline-rail { height: 17px; outline: none; }
+.small .timeline-rail::before, .small .timeline-rail::after { top: 7px; }
+.small .timeline-handle { top: 8px; left: calc(5px + var(--at) * (100% - 10px)); width: 10px; height: 10px; box-shadow: none; transition: width 0.15s, height 0.15s; }
+.small.dragging .timeline-handle, .small .timeline-rail:focus-visible .timeline-handle { width: 15px; height: 15px; box-shadow: none; }
+.month-sheet { overflow-y: auto; overscroll-behavior: contain; padding: 0.4rem 1.15rem 1.15rem; }
+.month-sheet h4 { margin: 0.8rem 0 0.5rem; font-size: 0.9rem; color: var(--text2); }
+.month-sheet section > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.month-sheet section > div:first-child { margin-top: 0.7rem; }
+.month-sheet section button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0.6rem 0.2rem; border-radius: 12px; border: 1px solid var(--border); background: var(--card2); font-weight: 700; font-size: 0.95rem; }
+.month-sheet section button small { font-size: 0.68rem; font-weight: 500; color: var(--text2); white-space: nowrap; }
+.month-sheet section button[aria-current] { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.16); }
+@media (max-width: 760px) { .linked .films-month::before { display: none; } }
 .film-card { position: relative; display: flex; flex-direction: column; gap: 0.45rem; text-align: left; }
 .film-card .poster { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--card2); border: 1px solid var(--border); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s; }
 .film-card:hover .poster { transform: translateY(-4px); box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45); border-color: rgba(var(--accent-rgb), 0.6); }

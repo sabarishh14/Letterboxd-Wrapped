@@ -1,13 +1,52 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronDown } from 'lucide-react';
 
 const GAP = 14;          // px between this heading and the films
 const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
 const films = () => document.querySelector('.films-grid');
+const isSmall = () => window.matchMedia('(max-width: 760px)').matches;
+
+/** Every month to pick from, by year, in a sheet from the bottom. */
+function MonthSheet({ stops, at, onPick, onClose }) {
+  const box = useRef(null);
+  useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    const here = box.current.querySelector('[aria-current]');
+    here?.scrollIntoView({ block: 'center' });
+    here?.focus({ preventScroll: true });
+    return () => { document.body.style.overflow = ''; };
+  }, []);
+  const months = stops[0].label !== stops[0].year;
+  const groups = [];
+  stops.forEach((s, i) => {
+    if (!groups.length || (months && groups.at(-1).year !== s.year)) groups.push({ year: s.year, list: [] });
+    groups.at(-1).list.push([s, i]);
+  });
+  return createPortal(
+    <div className="dd-backdrop" onClick={onClose}>
+      <div ref={box} className="dd-pop sheet" role="dialog" aria-modal="true" aria-label={months ? 'Go to a month' : 'Go to a year'} onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
+        <div className="dd-head"><b>{months ? 'Go to a month' : 'Go to a year'}</b><button className="dd-done" onClick={onClose}>Close</button></div>
+        <div className="month-sheet">
+          {groups.map(g => (
+            <section key={g.year}>
+              {months && <h4>{g.year}</h4>}
+              <div>{g.list.map(([s, i]) => <button key={s.key} aria-current={i === at || undefined} aria-label={`${s.label}, ${s.count}`} onClick={() => onPick(i)}>{s.short}<small>{s.count}</small></button>)}</div>
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
 
 /**
  * The heading of the month (or year) being looked at, which stays under the top bar, with all the others
  * as a chain along its line. The chain follows the scroll; a tap or a slide along it goes straight there,
  * and the heading says where that is. It keeps to its own row, so nothing floats over the films.
+ * A phone has no room for the links: there it's a plain line, a slide anywhere on the heading moves along
+ * it, and a tap lists the months.
  *
  *   stops      [{key, label, short, year, count}], as they come in the list
  *   reveal(i)  draws the list as far as stop i and gives its heading; the first one's is this one
@@ -20,6 +59,9 @@ export default function Timeline({ stops, reveal }) {
   const [dragging, setDragging] = useState(false);
   const [stuck, setStuck] = useState(false);
   const [room, setRoom] = useState(0);
+  const [small, setSmall] = useState(isSmall);
+  const [open, setOpen] = useState(false);
+  const slid = useRef(false);
 
   const place = useCallback((p) => {
     along.current = p;
@@ -47,8 +89,10 @@ export default function Timeline({ stops, reveal }) {
   }, [stops, last, place]);
 
   useLayoutEffect(() => {
+    const topbar = document.querySelector('.topbar');
     const measure = () => {
-      top.current = document.querySelector('.topbar')?.offsetHeight || 0;
+      setSmall(isSmall());
+      top.current = topbar?.getBoundingClientRect().height || 0;            // not rounded, or the films show through a gap
       bar.current.style.top = `${top.current}px`;
       setRoom(rail.current.clientWidth);
       read();
@@ -59,6 +103,7 @@ export default function Timeline({ stops, reveal }) {
     const scrolled = () => { cancelAnimationFrame(waiting); waiting = requestAnimationFrame(read); };
     const watch = new ResizeObserver(measure);
     watch.observe(rail.current);
+    if (topbar) watch.observe(topbar);
     window.addEventListener('scroll', scrolled, { passive: true });
     window.addEventListener('resize', measure);
     return () => {
@@ -67,7 +112,7 @@ export default function Timeline({ stops, reveal }) {
       window.removeEventListener('resize', measure);
       cancelAnimationFrame(waiting);
     };
-  }, [read]);
+  }, [read, small]);
   useEffect(() => () => { cancelAnimationFrame(frame.current); clearTimeout(later.current); }, []);
 
   const go = (i) => {
@@ -83,16 +128,22 @@ export default function Timeline({ stops, reveal }) {
     const box = rail.current.getBoundingClientRect();
     return clamp((x - box.left) / box.width, 0, 1) * last;
   };
+  // On a phone a slide starts from the month in sight, wherever the finger is, and can reach both ends.
+  const slide = (x) => {
+    const box = rail.current.getBoundingClientRect(), { x: start, from } = drag.current, by = x - start;
+    return clamp(by > 0 ? from + (by / Math.max(90, box.right - start)) * (last - from) : from + (by / Math.max(90, start - box.left)) * from, 0, last);
+  };
   const move = (e) => {
     const d = drag.current;
-    if (!d) { if (e.pointerType === 'mouse') setOver(Math.round(spot(e.clientX))); return; }
+    if (!d) { if (e.pointerType === 'mouse' && !small) setOver(Math.round(spot(e.clientX))); return; }
     if (!d.live) {                                // a finger may only be starting to scroll the page
       const across = Math.abs(e.clientX - d.x);
       if (across < 6 || across < Math.abs(e.clientY - d.y)) return;
-      d.live = true;
+      d.live = slid.current = true;
+      bar.current.setPointerCapture(e.pointerId);
       setDragging(true);
     }
-    const p = spot(e.clientX - d.grip), i = Math.round(p);
+    const p = small ? slide(e.clientX) : spot(e.clientX - d.grip), i = small ? Math.floor(p + 0.001) : Math.round(p);
     rail.current.style.setProperty('--at', p / last);
     if (i === d.i) return;
     d.i = i;
@@ -107,6 +158,11 @@ export default function Timeline({ stops, reveal }) {
   };
   const press = (e) => {
     if (e.button) return;
+    slid.current = false;
+    if (small) {
+      drag.current = { live: false, moved: false, x: e.clientX, y: e.clientY, i: at, from: along.current };
+      return;
+    }
     const handle = e.target.closest('.timeline-handle')?.getBoundingClientRect();
     // Picked up by the handle, it doesn't jump to the finger.
     drag.current = { live: false, moved: false, x: e.clientX, y: e.clientY, i: handle ? Math.round(along.current) : -1, grip: handle ? e.clientX - (handle.left + handle.width / 2) : 0 };
@@ -121,19 +177,19 @@ export default function Timeline({ stops, reveal }) {
   const release = (e) => {
     const d = drag.current;
     if (!d) return;
-    if (!d.live && e.type === 'pointerup' && Math.abs(e.clientY - d.y) < 10) { d.live = true; move(e); }       // a tap
+    if (!small && !d.live && e.type === 'pointerup' && Math.abs(e.clientY - d.y) < 10) { d.live = true; move(e); }       // a tap
     drag.current = null;
     setDragging(false);
     cancelAnimationFrame(frame.current);
     clearTimeout(later.current);
     if (d.moved) { place(d.i); go(d.i); } else read();
   };
+  const jump = (i) => { go(i); place(i); };
   const keys = (e) => {
     const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: last }[e.key];
     if (to == null) return;
     e.preventDefault();
-    go(clamp(to, 0, last));
-    place(clamp(to, 0, last));
+    jump(clamp(to, 0, last));
   };
 
   // As many months named as there's room for; over several years, all of them or only the years.
@@ -148,11 +204,24 @@ export default function Timeline({ stops, reveal }) {
   });
   const now = stops[Math.min(at, last)];
   const hint = over != null && !dragging && !names[over] ? stops[over] : null;
+  const look = `timeline ${stuck ? 'stuck' : ''} ${dragging ? 'dragging' : ''}`;
+  const touch = { onPointerDown: press, onPointerMove: move, onPointerUp: release, onPointerCancel: release, onPointerLeave: () => setOver(null) };
+  const slider = { role: 'slider', tabIndex: 0, 'aria-label': 'Jump to a month', 'aria-valuemin': 0, 'aria-valuemax': last, 'aria-valuenow': Math.min(at, last), 'aria-valuetext': now.label, onKeyDown: keys };
+  if (small) {
+    return (
+      <>
+        <div ref={bar} className={`${look} small`} style={{ marginBottom: GAP }} {...touch} onClick={() => { if (!slid.current) setOpen(true); }}>
+          <h3><button aria-haspopup="dialog">{now.label}<span>{now.count}</span><ChevronDown size={18} /></button></h3>
+          <div ref={rail} className="timeline-rail" {...slider}><b className="timeline-handle" /></div>
+        </div>
+        {open && <MonthSheet stops={stops} at={at} onClose={() => setOpen(false)} onPick={i => { setOpen(false); jump(i); }} />}
+      </>
+    );
+  }
   return (
-    <div ref={bar} className={`timeline ${stuck ? 'stuck' : ''} ${dragging ? 'dragging' : ''}`} style={{ marginBottom: GAP }}>
+    <div ref={bar} className={look} style={{ marginBottom: GAP }}>
       <h3>{now.label}<span>{now.count}</span></h3>
-      <div className="timeline-touch" role="slider" tabIndex={0} aria-label="Jump to a month" aria-valuemin={0} aria-valuemax={last} aria-valuenow={Math.min(at, last)} aria-valuetext={now.label}
-           onPointerDown={press} onPointerMove={move} onPointerUp={release} onPointerCancel={release} onPointerLeave={() => setOver(null)} onKeyDown={keys}>
+      <div className="timeline-touch" {...slider} {...touch}>
         <div ref={rail} className={`timeline-rail ${gap < 6 ? 'dense' : ''}`}>
           {stops.map((s, i) => (
             <span key={s.key} className={`timeline-stop ${i === at ? 'here' : ''} ${i === over ? 'over' : ''} ${names[i] ? 'named' : ''}`} style={{ left: `${(i / last) * 100}%` }}>
