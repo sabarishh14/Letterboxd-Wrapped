@@ -330,12 +330,12 @@ test('more stats: people, release days, last year, milestones, places and decade
   add('Late last year', '2025-11-01', { release_year: 2025 });
   add('Day one', '2026-01-10', { releases: { IN: '2026-01-10', US: '2026-01-05' }, countries: ['IN'], composers: anirudh, cast: [person('Vijay'), person('Trisha'), person('Arjun'), person('Yogi Babu')] });
   add('Preview', '2026-01-14', { releases: { IN: '2026-01-15' }, countries: ['US', 'GB'], composers: anirudh, cast: [person('Vijay'), person('Simran'), person('Nassar'), person('Yogi Babu')] }, { tags: ['theatre'] });
-  add('Too early', '2026-01-20', { releases: { IN: '2026-01-21' } });
+  add('Night before', '2026-01-20', { releases: { IN: '2026-01-21' } });          // no theatre tag needed
   add('Weekend', '2026-01-25', { releases: { IN: '2026-01-23' }, directors: [person('Joel Coen'), person('Ethan Coen')] });
   add('No date here', '2026-02-01', { releases: { US: '2026-02-01' }, countries: ['US'], release_year: 1994, director: 'Ethan Coen' });
   add('Day one', '2026-02-02');
   const s = computeStats(entries, films, '2026', new Date(2026, 5, 1), 'IN');
-  assert.deepEqual(s.first_day.map(m => m.name), ['Day one', 'Preview', 'No date here']);
+  assert.deepEqual(s.first_day.map(m => m.name), ['Day one', 'Preview', 'Night before', 'No date here']);
   assert.equal(s.first_days, 1);
   assert.deepEqual(s.people.composers, [{ name: 'Anirudh', photo: '/a.jpg', count: 3, films: 2 }]);
   // Only the leads (Yogi Babu is in both films, billed fourth), and 'Day one' was watched twice.

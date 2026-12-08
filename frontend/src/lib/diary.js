@@ -148,11 +148,10 @@ export function daysLate(entry, film, country) {
   return /^\d{4}-\d{2}-\d{2}$/.test(out || '') ? Math.round((parseDay(entry.date) - parseDay(out)) / 86400000) : null;
 }
 
-/** Seen the day it came out, at a preview in a theatre the night before, or the day of a premiere
- *  before that, where the visitor is or in the film's own country. */
+/** Seen the day it came out, the day before (a preview), or the day of a premiere before that, where the visitor is or in the film's own country. */
 export function isFirstDay(entry, film, country) {
   const late = daysLate(entry, film, country);
-  if (late === 0 || (late === -1 && isTheatre(entry))) return true;
+  if (late === 0 || late === -1) return true;
   return !(late > 0) && [country, film?.countries?.[0]].some(place => film?.premieres?.[place]?.includes(entry.date));
 }
 
