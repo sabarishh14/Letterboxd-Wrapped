@@ -43,12 +43,12 @@ export function Face({ person, size = 'w185' }) {
 
 /** Who you watched, and heard, the most. One film isn't a pattern, so it takes two. */
 export function People({ people, onOpen }) {
-  const groups = [['cast', 'Most watched actors'], ['directors', 'Most watched directors'], ['composers', 'Most heard composers']]
+  const groups = [['leads', 'Most watched actors'], ['directors', 'Most watched directors'], ['composers', 'Most heard composers']]
     .map(([job, title]) => [job, title, people[job].filter(p => p.count > 1).slice(0, 5)]).filter(([, , list]) => list.length);
   if (!groups.length) return null;
   return (
     <>
-      <div className="stats-section-header"><span className="stats-section-title">🎬 Your People</span></div>
+      <div className="stats-section-header"><span className="stats-section-title">🎬 Your People</span><span className="stats-section-hint">Actors in lead roles</span></div>
       <div className="people">
         {groups.map(([job, title, list]) => (
           <div key={job} className="people-group">

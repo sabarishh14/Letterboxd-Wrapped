@@ -205,7 +205,7 @@ function buildSlides(d, year) {
     ) });
   }
 
-  const [actor, composer] = [d.people.cast[0], d.people.composers[0]].map(p => (p?.count > 1 ? p : null));
+  const [actor, composer] = [d.people.leads[0], d.people.composers[0]].map(p => (p?.count > 1 ? p : null));
   if (actor || composer) {
     const who = (person, text, delay) => (
       <motion.div className="who" {...rise(delay)}>

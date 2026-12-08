@@ -127,6 +127,9 @@ export default function FilmsPage({ entries, films, country, filter, setFilter, 
   const picked = activeFilters(filter), on = activeToggles(filter);
   const clear = () => { setFilter({ year: 'all' }); setQ(''); };
 
+  // Nothing this year? Say so if another year has it.
+  const otherYears = list.length ? 0 : new Set(applyFilter(entries, films, filter, context, q, 'year').map(e => e.filmKey)).size;
+
   const drop = (f) => <FilterDrop key={f.key} {...{ f, entries, films, filter, context, q, setFilter }} />;
   const toggle = (t) => {
     const Icon = ICONS[t.key];
@@ -201,7 +204,15 @@ export default function FilmsPage({ entries, films, country, filter, setFilter, 
       </div>
 
       {list.length === 0
-        ? <div className="empty">Nothing matches all of that.<br /><button className="btn btn-ghost btn-sm" onClick={clear} style={{ marginTop: '1rem' }}>Clear filters</button></div>
+        ? (
+          <div className="empty">
+            Nothing {picksOf(filter, 'year').length ? `in ${picksOf(filter, 'year').join(', ')} ` : ''}matches that.
+            <div className="row">
+              {otherYears > 0 && <button className="btn btn-primary btn-sm" onClick={() => setFilter({ ...filter, year: 'all' })}>Show {plural(otherYears, 'film', 'films')} from other years</button>}
+              <button className="btn btn-ghost btn-sm" onClick={clear}>Clear filters</button>
+            </div>
+          </div>
+        )
         : <div className="films-grid">{cards}</div>}
       {list.length > shown && (
         <div style={{ textAlign: 'center', marginTop: '1.5rem' }}>

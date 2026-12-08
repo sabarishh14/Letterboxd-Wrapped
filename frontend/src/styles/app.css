@@ -1,5 +1,5 @@
 /* ── Shell ─────────────────────────────────────────────────────────────── */
-.page { width: 100%; max-width: 1440px; margin: 0 auto; padding: 1.5rem clamp(16px, 3vw, 40px) 4rem; }
+.page { width: 100%; max-width: 1440px; margin: 0 auto; padding: 1.5rem clamp(16px, 3vw, 40px) 2.5rem; }
 
 .topbar {
   position: sticky; top: 0; z-index: 40;
@@ -213,7 +213,7 @@
 .films-panel > div { min-width: 0; }
 .films-panel > div:nth-child(-n + 2) { grid-column: 1 / -1; }
 .films-panel h4 { margin-bottom: 0.5rem; font-size: 0.8rem; font-weight: 600; color: var(--text3); }
-.films-drops { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.55rem; }
+.films-drops { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.55rem; }
 .films-drops .dd-btn { width: 100%; }
 .films-toggles { display: flex; flex-wrap: wrap; gap: 0.55rem; }
 .films-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem; }
@@ -226,7 +226,8 @@
 .films-month { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 0.6rem; margin-top: 0.9rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); font-family: var(--font-display); font-size: 1.05rem; }
 .films-month:first-child { margin-top: 0; }
 .films-month span { font-family: var(--font-body); font-size: 0.82rem; font-weight: 500; color: var(--text2); }
-@media (max-width: 860px) { .films-panel { grid-template-columns: 1fr; } .films-drops { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .films-drops { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .films-panel { grid-template-columns: 1fr; } }
 @media (max-width: 640px) {
   .films-toolbar { flex-wrap: nowrap; }
   .films-toolbar .field { flex: 1; }
@@ -257,6 +258,7 @@
 .stars { color: var(--accent3); letter-spacing: 0.02em; }
 [data-theme="lb"] .stars { color: var(--accent); }
 .empty { padding: 4rem 1rem; text-align: center; color: var(--text2); }
+.empty .row { justify-content: center; margin-top: 1rem; }
 
 /* ── Film details ──────────────────────────────────────────────────────── */
 .modal-backdrop { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(3, 6, 12, 0.66); backdrop-filter: blur(6px); }

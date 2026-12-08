@@ -136,8 +136,10 @@ export function oneFilmEach(entries, films) {
   return out;
 }
 
-/** Who did a job on a film ('directors', 'cast' or 'composers'): [{name, photo}]. */
-export const peopleOn = (film, job) => film?.[job] || (job === 'directors' && film?.director ? [{ name: film.director }] : []);
+const LEADS = 3;         // the cast is in billing order: the first few are who the film is about
+
+/** Who did a job on a film ('directors', 'composers', 'cast', or its 'leads' and 'support'): [{name, photo}]. */
+export const peopleOn = (film, job) => (job === 'leads' ? film?.cast?.slice(0, LEADS) : job === 'support' ? film?.cast?.slice(LEADS) : film?.[job]) || (job === 'directors' && film?.director ? [{ name: film.director }] : []);
 
 /** How many days after a film came out a watch was, or null if that's not known. It came out when it
  *  did where the visitor is, or else in its own country, or else on its main date. */

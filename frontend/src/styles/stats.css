@@ -3,10 +3,6 @@
    MOVIE STATS PAGE — Letterboxd-Inspired
    ═══════════════════════════════════════════════════════════════════════ */
 
-.stats-container {
-  padding-bottom: 6rem;
-}
-
 /* ─── HERO ─── */
 .stats-hero {
   position: relative;

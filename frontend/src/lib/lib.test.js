@@ -237,8 +237,8 @@ test('more stats: people, release days, last year, milestones, places and decade
   const anirudh = [person('Anirudh', '/a.jpg')];
   add('Last year', '2025-02-01', { release_year: 2025 });
   add('Late last year', '2025-11-01', { release_year: 2025 });
-  add('Day one', '2026-01-10', { releases: { IN: '2026-01-10', US: '2026-01-05' }, countries: ['IN'], composers: anirudh, cast: [person('Vijay'), person('Trisha')] });
-  add('Preview', '2026-01-14', { releases: { IN: '2026-01-15' }, countries: ['US', 'GB'], composers: anirudh, cast: [person('Vijay')] }, { tags: ['theatre'] });
+  add('Day one', '2026-01-10', { releases: { IN: '2026-01-10', US: '2026-01-05' }, countries: ['IN'], composers: anirudh, cast: [person('Vijay'), person('Trisha'), person('Arjun'), person('Yogi Babu')] });
+  add('Preview', '2026-01-14', { releases: { IN: '2026-01-15' }, countries: ['US', 'GB'], composers: anirudh, cast: [person('Vijay'), person('Simran'), person('Nassar'), person('Yogi Babu')] }, { tags: ['theatre'] });
   add('Too early', '2026-01-20', { releases: { IN: '2026-01-21' } });
   add('Weekend', '2026-01-25', { releases: { IN: '2026-01-23' }, directors: [person('Joel Coen'), person('Ethan Coen')] });
   add('No date here', '2026-02-01', { releases: { US: '2026-02-01' }, countries: ['US'], release_year: 1994, director: 'Ethan Coen' });
@@ -247,7 +247,8 @@ test('more stats: people, release days, last year, milestones, places and decade
   assert.deepEqual(s.first_day.map(m => m.name), ['Day one', 'Preview', 'No date here']);
   assert.equal(s.first_days, 1);
   assert.deepEqual(s.people.composers, [{ name: 'Anirudh', photo: '/a.jpg', count: 2 }]);
-  assert.deepEqual(s.people.cast.map(p => [p.name, p.count]), [['Vijay', 2], ['Trisha', 1]]);
+  // Only the leads: Yogi Babu is in both films, billed fourth.
+  assert.deepEqual(s.people.leads.map(p => [p.name, p.count]), [['Vijay', 2], ['Arjun', 1], ['Nassar', 1], ['Simran', 1], ['Trisha', 1]]);
   assert.deepEqual(s.people.directors.map(p => [p.name, p.count]), [['Ethan Coen', 2], ['Joel Coen', 1]]);
   assert.deepEqual([s.compare.before, s.compare.soFar, s.compare.now.films, s.compare.then.films], [2025, true, 5, 1]);
   assert.deepEqual([s.compare.until, s.compare.whole], ['2025-06-01', 2]);

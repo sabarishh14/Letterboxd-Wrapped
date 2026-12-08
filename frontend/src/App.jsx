@@ -27,13 +27,14 @@ export default function App() {
   const entries = useMemo(() => oneFilmEach(all.filter(e => !isSeries(films[e.filmKey])), films), [all, films]);
   const [page, setPage] = useState('stats');
   const [year, setYear] = useState(null);
-  const [filter, setFilter] = useState({ year: 'all' });
+  const [filter, setFilter] = useState(null);       // the Films page's; this year until something's picked
   const [openFilm, setOpenFilm] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
 
   const years = useMemo(() => [...new Set(entries.map(e => Number(e.date.slice(0, 4))))].sort((a, b) => b - a), [entries]);
   const shownYear = year && (year === 'all' || years.includes(Number(year))) ? year : years.length ? String(years[0]) : 'all';
+  const latest = useMemo(() => ({ year: years.length ? String(years[0]) : 'all' }), [years]);
   const stats = useMemo(() => computeStats(entries, films, shownYear, new Date(), COUNTRY), [entries, films, shownYear]);
   // Films with no TMDB facts: not found, or not looked up yet (the server couldn't be reached).
   const unmatched = useMemo(() => [...new Map(entries.filter(e => !films[e.filmKey]).map(e => [e.filmKey, e])).values()], [entries, films]);
@@ -62,7 +63,7 @@ export default function App() {
             <motion.div key="start" {...pageMotion}><Start /></motion.div>
           ) : page === 'films' ? (
             <motion.div key="films" {...pageMotion}>
-              <FilmsPage entries={entries} films={films} country={COUNTRY} filter={filter} setFilter={setFilter} onOpen={setOpenFilm} />
+              <FilmsPage entries={entries} films={films} country={COUNTRY} filter={filter || latest} setFilter={setFilter} onOpen={setOpenFilm} />
             </motion.div>
           ) : (
             <motion.div key="stats" {...pageMotion}>

@@ -212,7 +212,7 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
       .sort((a, b) => b.count - a.count || average(b) - average(a) || (a.name < b.name ? -1 : 1))
       .slice(0, 10).map(({ name, photo, count }) => ({ name, photo, count }));
   };
-  const people = { directors: mostSeen('directors'), cast: mostSeen('cast'), composers: mostSeen('composers') };
+  const people = { directors: mostSeen('directors'), leads: mostSeen('leads'), composers: mostSeen('composers') };
 
   // Seen the day it came out (or at a preview in a theatre the night before), and within three days.
   const first_day = [], seenNew = new Set();

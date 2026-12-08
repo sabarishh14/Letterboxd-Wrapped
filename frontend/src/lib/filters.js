@@ -3,7 +3,7 @@
  * a few more. Each filter says which values a watch has, so matching, the lists of choices and
  * their counts all come from the same place.
  *
- *   filter: {year: ['2026'], cast: ['Vijay', 'Trisha'], theatre: true, together: {cast: true}}
+ *   filter: {year: ['2026'], leads: ['Vijay', 'Trisha'], theatre: true, together: {leads: true}}
  * Several picks mean any of them, or all at once for those in `together`. A single value does for
  * a list of one; a missing or empty one (or year 'all') doesn't filter.
  */
@@ -30,7 +30,8 @@ export const FILTERS = [
   { key: 'language', label: 'Language', of: (e, film) => [(film?.language || 'unknown').toLowerCase()], text: l => languageLabel(l), films: true },
   { key: 'country', several: true, group: 'film', label: 'Country', of: (e, film) => film?.countries || [], text: c => countryLabel(c), films: true },
   { key: 'decade', group: 'film', label: 'Decade', of: (e, film) => { const y = film?.release_year || Number(e.year); return y ? [Math.floor(y / 10) * 10] : []; }, text: d => `${d}s`, order: 'down', films: true },
-  { key: 'cast', several: true, group: 'film', label: 'Actor', of: names('cast'), text: same, chip: n => `With ${n}`, films: true },
+  { key: 'leads', several: true, group: 'film', label: 'Lead actor', of: names('leads'), text: same, chip: n => `Starring ${n}`, films: true },
+  { key: 'support', several: true, group: 'film', label: 'Supporting', of: names('support'), text: same, chip: n => `${n}, supporting`, films: true },
   { key: 'directors', several: true, group: 'film', label: 'Director', of: names('directors'), text: same, chip: n => `Directed by ${n}`, films: true },
   { key: 'composers', several: true, group: 'film', label: 'Composer', of: names('composers'), text: same, chip: n => `Music by ${n}`, films: true },
 ];
