@@ -32,6 +32,7 @@ export function StoreProvider({ children }) {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [busy, setBusy] = useState(null);         // {kind, label, done, total, last}
   const [notice, setNotice] = useState(null);     // {tone, text}
+  const [caughtUp, setCaughtUp] = useState(false);  // the newest watches are in (or couldn't be had)
   const state = useRef({ entries: [], films: {} });
   const server = useRef(null);                    // what the server said when the page opened (a promise)
 
@@ -240,6 +241,7 @@ export function StoreProvider({ children }) {
     (async () => {
       if (due) await sync(undefined, { quiet: true });
       else if (unmatchedFilms(state.current.entries, state.current.films).length) await lookUp('Loading your films', true);
+      setCaughtUp(true);
       if (stale) await relook().catch(() => {});                     // tried again next time
       await fillIn().catch(() => {});
       setBusy(b => (b?.quiet ? null : b));
@@ -298,6 +300,15 @@ export function StoreProvider({ children }) {
     await keepEntries(state.current.entries.map(e => (e.id === entryId ? { ...e, theatre: value } : e)));
   }, [keepEntries]);
 
+  /** The visitor's answer about watches from the feed: the ones in a theatre, of those asked about.
+   *  The others aren't set to "no": a later export may have a tag for one. */
+  const answerTheatre = useCallback(async (picked, asked) => {
+    const yes = new Set(picked), settled = new Set(asked);
+    updateSettings({ theatreAsked: Date.now() });
+    await keepEntries(state.current.entries.map(e => (settled.has(e.id) ? { ...e, theatreAsked: true, theatre: yes.has(e.id) ? true : e.theatre } : e)));
+    if (yes.size) setNotice({ tone: 'good', text: `${yes.size} theatre ${yes.size === 1 ? 'visit' : 'visits'} added.` });
+  }, [keepEntries, updateSettings]);
+
   const forgetUsername = useCallback(() => updateSettings({ username: '', lastSync: null }), [updateSettings]);
 
   const wipe = useCallback(async () => {
@@ -310,10 +321,10 @@ export function StoreProvider({ children }) {
   }, [settings.theme]);
 
   const value = useMemo(() => ({
-    ready, entries, films, watched, settings, busy, notice, persistent,
-    setUp, importFile, sync, retryUnmatched, rematch, leaveOut, putBack, setTheatre, updateSettings, forgetUsername, wipe,
+    ready, caughtUp, entries, films, watched, settings, busy, notice, persistent,
+    setUp, importFile, sync, retryUnmatched, rematch, leaveOut, putBack, setTheatre, answerTheatre, updateSettings, forgetUsername, wipe,
     dismissNotice: () => setNotice(null),
-  }), [ready, entries, films, watched, settings, busy, notice, setUp, importFile, sync, retryUnmatched, rematch, leaveOut, putBack, setTheatre, updateSettings, forgetUsername, wipe]);
+  }), [ready, caughtUp, entries, films, watched, settings, busy, notice, setUp, importFile, sync, retryUnmatched, rematch, leaveOut, putBack, setTheatre, answerTheatre, updateSettings, forgetUsername, wipe]);
 
   return <Store.Provider value={value}>{children}</Store.Provider>;
 }

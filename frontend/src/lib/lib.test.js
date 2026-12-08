@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { parseCsv } from './csv.js';
 import { readExport, isTheatreTag, usernameOf, ExportError } from './letterboxdExport.js';
-import { filmKeyOf, isFirstDay, isNewIn, isSeries, isTheatre, mergeWatches, oneFilmEach, outdatedFilms, titleMatched, unmatchedFilms } from './diary.js';
+import { filmKeyOf, isFirstDay, isNewIn, isSeries, isTheatre, mergeWatches, oneFilmEach, outdatedFilms, theatreUnknown, titleMatched, unmatchedFilms, wasShowing } from './diary.js';
 import { flipPlan } from './flipbook.js';
 import { drawOf, pairIn, placesOf } from './knockout.js';
 import { computeStats } from './stats.js';
@@ -304,6 +304,24 @@ test('new releases: out this year, or last year and online this year; first day:
   const first = (date) => isFirstDay(on(date), out, 'IN');
   assert.deepEqual(['2026-01-15', '2025-12-12', '2026-01-08'].map(first), [true, true, true]);
   assert.deepEqual(['2026-01-16', '2026-01-05', '2026-01-09'].map(first), [false, false, false]);      // after it was out, elsewhere, no premiere
+});
+
+test('theatre visits to ask about: from the feed, not answered, and the likely ones', () => {
+  const feed = [{ title: 'Leo', year: '2023', date: '2023-10-20' }, { title: 'Heat', year: '1995', date: '2023-11-02' }];
+  const { entries } = mergeWatches(mergeWatches([], [{ title: 'Jawan', year: '2023', date: '2023-09-07' }], 'export').entries, feed, 'rss');
+  const unknown = (list) => theatreUnknown(list).map(e => e.title);
+  assert.deepEqual(unknown(entries), ['Leo', 'Heat']);
+  assert.deepEqual(unknown(entries.map(e => (e.title === 'Leo' ? { ...e, theatre: false } : { ...e, theatreAsked: true }))), []);
+  // An export that has the watch settles it, and its tag counts even after "none of them".
+  const asked = entries.map(e => ({ ...e, theatreAsked: e.source === 'rss' || undefined }));
+  const { entries: later, updated } = mergeWatches(asked, [{ ...feed[0], tags: ['theatre'] }, feed[1]], 'export');
+  assert.deepEqual([later.filter(isTheatre).map(e => e.title), updated, unknown(later.map(e => ({ ...e, theatreAsked: undefined, tags: [] })))], [['Leo'], 1, []]);
+
+  const leo = { releases: { IN: '2023-10-19' }, online: { IN: '2023-11-24' } };
+  const showing = (date, film = leo) => wasShowing({ date }, film, 'IN');
+  assert.deepEqual(['2023-10-17', '2023-10-18', '2023-11-23', '2023-11-24'].map(d => showing(d)), [false, true, true, false]);
+  assert.deepEqual([showing('2023-12-14', { releases: { IN: '2023-10-19' } }), showing('2023-12-15', { releases: { IN: '2023-10-19' } }), showing('2023-12-15', null)], [true, false, false]);
+  assert.equal(showing('2026-01-30', { releases: { IN: '2026-01-30' }, online: { IN: '2026-01-30' } }), false);        // straight to online
 });
 
 test('face-off: the two best meet last, and everyone ends up with a place', () => {

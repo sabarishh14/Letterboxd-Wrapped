@@ -50,7 +50,10 @@ function PosterGrid({ items, onOpen, badge, rating = true, theatre = false }) {
   );
 }
 
-function Theatre({ d, onOpen }) {
+/** Opens the cards to tap, for the watches that came without tags. */
+const MarkVisits = ({ count, onClick }) => <button className="btn btn-ghost btn-sm mark-visits" onClick={onClick}>🍿 Mark visits <span>{count}</span></button>;
+
+function Theatre({ d, onOpen, toMark, onMark }) {
   const [tag, setTag] = useState('all');
   const [allTags, setAllTags] = useState(false);
   const grouped = useMemo(() => {
@@ -66,7 +69,7 @@ function Theatre({ d, onOpen }) {
     <>
       <div className="stats-section-header" style={{ marginBottom: '0.75rem' }}>
         <span className="stats-section-title">🍿 Theatre Experiences <span style={{ opacity: 0.6, fontSize: '0.85rem' }}>({d.theatre_stats.total_visits})</span></span>
-        <span className="stats-section-hint"><Tag size={12} style={{ verticalAlign: '-1px' }} /> From your Letterboxd tags</span>
+        {toMark > 0 ? <MarkVisits count={toMark} onClick={onMark} /> : <span className="stats-section-hint"><Tag size={12} style={{ verticalAlign: '-1px' }} /> From your Letterboxd tags</span>}
       </div>
       {tags.length > 0 && (
         <div className="stats-theatre-filters">
@@ -86,7 +89,7 @@ function Theatre({ d, onOpen }) {
   );
 }
 
-function TheatreHint() {
+function TheatreHint({ toMark, onMark }) {
   return (
     <Reveal>
       <div className="stats-theatre-hint">
@@ -95,6 +98,7 @@ function TheatreHint() {
           <b>Track your theatre trips.</b> Add the tag <b>"theatre"</b> or <b>"cinema"</b> when you log a film on Letterboxd and import your export,
           or mark it 🍿 here on any film.
         </span>
+        {toMark > 0 && <MarkVisits count={toMark} onClick={onMark} />}
       </div>
     </Reveal>
   );
@@ -118,7 +122,7 @@ function Unmatched({ list, onRetry, onOpen }) {
 
 const KINDS = [['new', 'New', 'Films that came out that year, in theatres or online'], ['old', 'Old is gold', 'Older films you saw for the first time'], ['again', 'Rewatched', 'Films you had already seen before that year']];
 
-export default function StatsPage({ stats: d, year, country, years, setYear, onPlay, onOpen, onFilter, unmatched, onRetry, hasFeedOnly, noUsername, syncing }) {
+export default function StatsPage({ stats: d, year, country, years, setYear, onPlay, onOpen, onFilter, unmatched, onRetry, hasFeedOnly, noUsername, syncing, toMark, onMark }) {
   const [kind, setKind] = useState('new');
   useEffect(() => setKind('new'), [year]);
   const filterTo = (slice) => onFilter({ year, ...slice });
@@ -230,7 +234,7 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
           )}
 
           {/* ─── THEATRE ─── */}
-          {d.theatre_stats.total_visits > 0 ? <Reveal><Theatre d={d} onOpen={onOpen} /></Reveal> : <TheatreHint />}
+          {d.theatre_stats.total_visits > 0 ? <Reveal><Theatre d={d} onOpen={onOpen} toMark={toMark} onMark={onMark} /></Reveal> : <TheatreHint toMark={toMark} onMark={onMark} />}
           {year === 'all' && d.theatre_stats.total_visits > 0 && new Set(d.theatre_stats.movies.map(m => m.year)).size > 1 && (
             <Reveal><TheatreYears visits={d.theatre_stats.movies} /></Reveal>
           )}

@@ -3,7 +3,7 @@
  * the RSS feed alike.
  *
  *   entry: {id, filmKey, title, year, date, rating, rewatch, liked, review,
- *           tags, link, tmdbId, tmdbTv, source, theatre}
+ *           tags, link, tmdbId, tmdbTv, source, theatre, theatreAsked}
  *
  * tmdbTv is set when the feed says the "film" is a series (Letterboxd lists some
  * miniseries): series are kept, but left out of the stats.
@@ -11,7 +11,8 @@
  * A watch is a film on a day (id = filmKey@date), so importing again, or the
  * feed repeating what the export had, never logs it twice: each only fills in
  * what the entry lacks. `theatre` is the visitor's own say (true / false), or
- * null to go by the tags.
+ * null to go by the tags. `source` is 'export' once an export has the watch (its tags are known then),
+ * 'rss' until then; theatreAsked is set once the visitor has been asked about one of those.
  */
 import { parseDay } from './format.js';
 import { isTheatreTag } from './letterboxdExport.js';
@@ -26,6 +27,9 @@ export function isTheatre(entry) {
   if (entry.theatre === true || entry.theatre === false) return entry.theatre;
   return (entry.tags || []).some(isTheatreTag);
 }
+
+/** The watches to ask about: the feed has no tags, so any of them could have been in a theatre. */
+export const theatreUnknown = (entries) => entries.filter(e => e.source === 'rss' && !e.theatreAsked && typeof e.theatre !== 'boolean' && !isTheatre(e));
 
 /** The tags of a watch that aren't the theatre ones (IMAX, a cinema's name, who with). */
 export const otherTags = (entry) => (entry.tags || []).filter(t => !isTheatreTag(t));
@@ -54,6 +58,7 @@ export function mergeWatches(existing, incoming, source) {
       added++;
       continue;
     }
+    if (source === 'export') old.source = source;
     let changed = false;
     for (const [field, value] of [['rating', w.rating], ['review', w.review], ['link', w.link], ['tmdbId', w.tmdb_id], ['tmdbTv', w.tmdb_tv]]) {
       if (value && !old[field]) { old[field] = value; changed = true; }
@@ -153,6 +158,14 @@ export function isFirstDay(entry, film, country) {
   const late = daysLate(entry, film, country);
   if (late === 0 || late === -1) return true;
   return !(late > 0) && [country, film?.countries?.[0]].some(place => film?.premieres?.[place]?.includes(entry.date));
+}
+
+const THEATRE_RUN = 56;  // days a film is in theatres, give or take
+
+/** Whether a film was probably in theatres when it was watched: out (or about to be), and not online yet. */
+export function wasShowing(entry, film, country) {
+  const late = daysLate(entry, film, country), online = film?.online?.[country] || film?.online?.[film.countries?.[0]];
+  return late !== null && late >= -1 && late <= THEATRE_RUN && !(online <= entry.date);
 }
 
 /** {film: its first watch in the diary}. */

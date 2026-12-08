@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useStore } from './store.jsx';
 import { computeStats } from './lib/stats.js';
-import { isSeries, oneFilmEach } from './lib/diary.js';
+import { isSeries, oneFilmEach, theatreUnknown } from './lib/diary.js';
 import { homeCountry } from './lib/region.js';
 import { Busy, Footer, Toast, TopBar } from './components/Chrome.jsx';
 import Start from './components/Start.jsx';
@@ -10,10 +10,12 @@ import StatsPage from './components/StatsPage.jsx';
 import FilmsPage from './components/FilmsPage.jsx';
 import FilmModal from './components/FilmModal.jsx';
 import Settings from './components/Settings.jsx';
+import TheatreAsk from './components/TheatreAsk.jsx';
 import Wrapped from './components/Wrapped.jsx';
 import { Logo } from './components/ui.jsx';
 
 const COUNTRY = homeCountry();
+const ASK_EVERY = 7 * 86400000;      // about theatre visits: at most once a week
 
 const pageMotion = {
   initial: { opacity: 0, y: 18 },
@@ -22,7 +24,7 @@ const pageMotion = {
 };
 
 export default function App() {
-  const { ready, entries: all, films, settings, busy, setTheatre, retryUnmatched, updateSettings } = useStore();
+  const { ready, entries: all, films, settings, busy, caughtUp, setTheatre, answerTheatre, retryUnmatched, updateSettings } = useStore();
   // Series (Letterboxd lists some miniseries) are kept, but nothing counts or shows them.
   const entries = useMemo(() => oneFilmEach(all.filter(e => !isSeries(films[e.filmKey])), films), [all, films]);
   const [page, setPage] = useState('stats');
@@ -40,6 +42,16 @@ export default function App() {
   const unmatched = useMemo(() => [...new Map(entries.filter(e => !films[e.filmKey]).map(e => [e.filmKey, e])).values()], [entries, films]);
   const hasFeedOnly = all.length > 0 && !all.some(e => e.source === 'export');
   const hasData = all.length > 0;
+  // On opening, if it's been a week: which of the new watches were in a theatre? It waits for the
+  // newest ones, and until nothing else is open.
+  const unknown = useMemo(() => theatreUnknown(entries), [entries]);
+  const [asking, setAsking] = useState(false);
+  const thought = useRef(false);                    // once a visit, and not right after setting up
+  useEffect(() => {
+    if (!caughtUp || thought.current || openFilm || settingsOpen || playing) return;
+    thought.current = true;
+    if (unknown.length && Date.now() - (settings.theatreAsked || 0) > ASK_EVERY) setAsking(true);
+  }, [caughtUp, openFilm, settingsOpen, playing, unknown, settings.theatreAsked]);
   // The start page's button is at its foot; the stats open from the top.
   useEffect(() => { window.scrollTo(0, 0); }, [hasData]);
 
@@ -69,7 +81,7 @@ export default function App() {
             <motion.div key="stats" {...pageMotion}>
               <StatsPage stats={stats} year={shownYear} country={COUNTRY} years={years} setYear={setYear} onPlay={() => setPlaying(true)}
                 onOpen={setOpenFilm} onFilter={showFilms} unmatched={busy ? [] : unmatched} onRetry={retryUnmatched} hasFeedOnly={hasFeedOnly} noUsername={!settings.username}
-                syncing={busy?.quiet ? busy : null} />
+                syncing={busy?.quiet ? busy : null} toMark={unknown.length} onMark={() => setAsking(true)} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -78,6 +90,10 @@ export default function App() {
 
       <AnimatePresence>
         {openFilm && <FilmModal key="film" filmKey={openFilm} entries={entries} films={films} onClose={() => setOpenFilm(null)} onTheatre={setTheatre} />}
+      </AnimatePresence>
+      <AnimatePresence>
+        {asking && unknown.length > 0 && <TheatreAsk key="theatre" entries={unknown} films={films} country={COUNTRY}
+          onSave={(picked, asked) => { setAsking(false); answerTheatre(picked, asked); }} onLater={() => { setAsking(false); updateSettings({ theatreAsked: Date.now() }); }} />}
       </AnimatePresence>
       <AnimatePresence>{settingsOpen && <Settings key="settings" onClose={() => setSettingsOpen(false)} />}</AnimatePresence>
       <AnimatePresence>
