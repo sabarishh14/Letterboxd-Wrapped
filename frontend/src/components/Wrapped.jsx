@@ -74,13 +74,16 @@ function Also({ films, onMore }) {
 
 /** All of them with their posters, over the paused story. */
 function MoreSheet({ films, onClose }) {
+  // Without preventScroll the browser scrolls the whole story up to the button, which starts below it.
+  const close = useRef(null);
+  useEffect(() => close.current.focus({ preventScroll: true }), []);
   return (
     <motion.div className="more-backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.div className="more-sheet" role="dialog" aria-modal="true" aria-label="Films with the same rating" onClick={e => e.stopPropagation()}
         initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 320, damping: 34 }}>
         <div className="more-head">
           <span><b>Also rated</b> <Stars rating={films[0].rating} className="stars-white" /> · {films.length} films</span>
-          <button onClick={onClose} aria-label="Close list" autoFocus><X size={18} /></button>
+          <button ref={close} onClick={onClose} aria-label="Close list"><X size={18} /></button>
         </div>
         <div className="more-films">
           {films.map(m => <div key={m.movie_id}><Img path={m.poster_path} size="w185" /><span>{m.name}</span></div>)}
@@ -134,7 +137,7 @@ function buildSlides(d, year) {
       <motion.div className="kicker" {...rise(0.1)}>{year === 'all' ? 'You have watched' : `In ${year} you watched`}</motion.div>
       <motion.div className="huge" {...pop(0.35)}><CountUp value={d.films_logged} duration={1600} /></motion.div>
       <motion.h2 {...rise(0.6)}>{d.films_logged === 1 ? 'film' : 'films'}</motion.h2>
-      <motion.p {...rise(1.2)}>Across {d.total_entries.toLocaleString('en-IN')} diary entries and <b><CountUp value={d.total_hours} decimals={d.total_hours % 1 ? 1 : 0} duration={1800} /> hours</b>{days >= 1 ? `: that's ${days} full ${days === 1 ? 'day' : 'days'} of film.` : '.'}</motion.p>
+      <motion.p {...rise(1.2)}>Across {d.total_entries.toLocaleString('en-IN')} diary entries and <b>{d.total_hours.toLocaleString('en-IN')} hours</b>{days >= 1 ? `: that's ${days} full ${days === 1 ? 'day' : 'days'} of film.` : '.'}</motion.p>
       {d.compare && <motion.p {...rise(1.7)}>{comparison(d.compare)}</motion.p>}
     </>
   ) });
@@ -150,14 +153,16 @@ function buildSlides(d, year) {
     ) });
   }
 
+  const filmDays = Object.keys(d.by_date).length;
   const peak = peakIndex(d.by_month);
   if (peak >= 0) {
     const max = Math.max(...d.by_month, 1);
+    const peakDays = Object.keys(d.by_date).filter(day => Number(day.slice(5, 7)) === peak + 1).length;
     slides.push({ id: 'month', render: () => (
       <>
         <motion.div className="kicker" {...rise(0.1)}>Your busiest month</motion.div>
         <motion.div className="big" {...pop(0.3)}>{MONTHS_LONG[peak]}</motion.div>
-        <motion.p {...rise(0.6)}>{d.by_month[peak]} films{year === 'all' ? ' across the years' : ''}.</motion.p>
+        <motion.p {...rise(0.6)}>{plural(d.by_month[peak], 'watch', 'watches')} on {plural(peakDays, 'day', 'days')}{year === 'all' ? ', across the years' : ''}.</motion.p>
         <div className="bars">
           {d.by_month.map((n, i) => (
             <motion.div key={i} className={i === peak ? 'peak' : ''} style={{ height: `${Math.max(4, (n / max) * 100)}%` }}
@@ -165,6 +170,7 @@ function buildSlides(d, year) {
           ))}
         </div>
         <div className="bar-labels">{MONTHS_SHORT.map(m => <span key={m}>{m[0]}</span>)}</div>
+        <motion.p {...rise(1.8)}>{year === 'all' ? 'In all' : `In ${year}`}, you watched at least one film on <b>{plural(filmDays, 'day', 'days')}</b>.</motion.p>
       </>
     ) });
   }
@@ -347,7 +353,7 @@ function Summary({ d, year, label, onReplay, background }) {
         <div className="collage">{posters.map(m => <img key={m.movie_id} src={poster(m.poster_path, 'w185')} alt="" />)}</div>
         <div className="kicker" style={{ fontSize: '0.75rem', fontWeight: 800, letterSpacing: '.14em', textTransform: 'uppercase', opacity: 0.85 }}>Letterboxd Wrapped · {label}</div>
         <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '3.4rem', lineHeight: 1 }}>{d.films_logged}</div>
-        <div style={{ fontWeight: 700, marginBottom: '0.9rem' }}>films · {d.total_hours} hours</div>
+        <div style={{ fontWeight: 700, marginBottom: '0.9rem' }}>{d.films_logged === 1 ? 'film' : 'films'} on {plural(Object.keys(d.by_date).length, 'day', 'days')} · {d.total_hours.toLocaleString('en-IN')} hours</div>
         <div className="grid2">
           <div className="stat"><Fit max={22} lines={2}>{director?.name || d.wrapped.top_genres[0]?.name || '—'}</Fit><span>{director || !d.wrapped.top_genres[0] ? 'top director' : 'top genre'}</span></div>
           <div className="stat"><Fit max={22}>{month >= 0 ? MONTHS_LONG[month] : '—'}</Fit><span>busiest month</span></div>
@@ -373,15 +379,16 @@ export default function Wrapped({ stats, year, theme, onClose }) {
   const slides = useMemo(() => buildSlides(stats, year), [stats, year]);
   const palette = PALETTES[theme === 'lb' ? 'lb' : 'midnight'];
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(false);       // with the button: stays until play
+  const [held, setHeld] = useState(false);           // with a finger: until it lets go
   const [elapsed, setElapsed] = useState(0);
   const [more, setMore] = useState(null);
   const slide = slides[index];
   const slideMs = slide.ms || SLIDE_MS;
   // Holding pauses; letting go after a hold doesn't also skip, like a story.
   const heldSince = useRef(0);
-  const hold = { onPointerDown: () => { heldSince.current = Date.now(); setPaused(true); },
-                 onPointerUp: () => setPaused(false), onPointerLeave: () => setPaused(false) };
+  const hold = { onPointerDown: () => { heldSince.current = Date.now(); setHeld(true); },
+                 onPointerUp: () => setHeld(false), onPointerLeave: () => setHeld(false), onPointerCancel: () => setHeld(false) };
   const tap = (step) => () => { if (Date.now() - heldSince.current < 300) go(step); };
 
   const go = useCallback((step) => {
@@ -390,7 +397,7 @@ export default function Wrapped({ stats, year, theme, onClose }) {
   }, [slides.length]);
 
   useEffect(() => {
-    if (paused || more || slide.last) return undefined;
+    if (paused || held || more || slide.last) return undefined;
     const started = performance.now() - elapsed;
     let frame;
     const tick = (now) => {
@@ -402,7 +409,7 @@ export default function Wrapped({ stats, year, theme, onClose }) {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, paused, more, slide.last, go]);
+  }, [index, paused, held, more, slide.last, go]);
 
   // Ready before its slide comes up.
   useEffect(() => { new Image().src = popcorn; }, []);
@@ -442,7 +449,7 @@ export default function Wrapped({ stats, year, theme, onClose }) {
         {!slide.last && <button className="story-tap right" aria-label="Next" onClick={tap(1)} {...hold} />}
         <AnimatePresence mode="wait">
           <motion.div key={slide.id} className="slide" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.3 }}>
-            {slide.render({ onMore: setMore, onReplay: () => { setIndex(0); setElapsed(0); }, background: palette[index % palette.length] })}
+            {slide.render({ onMore: setMore, onReplay: () => { setIndex(0); setElapsed(0); setPaused(false); }, background: palette[index % palette.length] })}
           </motion.div>
         </AnimatePresence>
         <AnimatePresence>{more && <MoreSheet films={more} onClose={() => setMore(null)} />}</AnimatePresence>

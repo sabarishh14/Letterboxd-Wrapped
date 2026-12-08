@@ -1,9 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Poster } from './ui.jsx';
 import { MONTHS_LONG, MONTHS_SHORT, nativeLanguage, peakIndex, plural } from '../lib/format.js';
-import { countryLabel } from '../lib/region.js';
 
-// What a film is (its language, country and decade) and the months, as pictures instead of bars.
+// What a film is (its language and decade) and the months, as pictures instead of bars.
 // Every one opens Films on exactly what it counted.
 
 const Title = ({ children, hint }) => (
@@ -67,36 +66,6 @@ export function Languages({ languages, onOpen }) {
           {rest.map(l => <button key={l.code} onClick={() => onOpen(l.code)}>{l.language} <b>{l.count}</b></button>)}
         </div>
       )}
-    </>
-  );
-}
-
-const NOT_WIDE = ['CH', 'VA', 'NP'];        // flags that would lose a part if they filled the box
-
-/** A country's flag, or its letters for one that's gone (the Soviet Union has films, but no flag here). */
-function Flag({ code }) {
-  const [missing, setMissing] = useState(false);
-  return <span className="flag">{missing ? code : <img className={NOT_WIDE.includes(code) ? 'whole' : ''} src={`/flags/${code.toLowerCase()}.png`} alt="" loading="lazy" onError={() => setMissing(true)} />}</span>;
-}
-
-const FLAGS = 12;
-
-export function Countries({ countries, onOpen }) {
-  const [all, setAll] = useState(false);
-  const shown = all ? countries : countries.slice(0, FLAGS);
-  return (
-    <>
-      <Title hint={plural(countries.length, 'country', 'countries')}>🌍 Films by Country</Title>
-      <div className="flags">
-        {shown.map(c => (
-          <button key={c.code} onClick={() => onOpen(c.code)} title={`See films from ${countryLabel(c.code)}`}>
-            <Flag code={c.code} />
-            <b>{c.count.toLocaleString('en-IN')}</b>
-            <span>{countryLabel(c.code, true)}</span>
-          </button>
-        ))}
-      </div>
-      {countries.length > FLAGS && <button className="stats-show-more-btn" onClick={() => setAll(!all)}>{all ? '− Show Less' : `+ Show ${countries.length - FLAGS} More`}</button>}
     </>
   );
 }
