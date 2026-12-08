@@ -215,11 +215,56 @@
 .films-panel h4 { margin-bottom: 0.5rem; font-size: 0.8rem; font-weight: 600; color: var(--text3); }
 .films-drops { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.55rem; }
 .films-drops .dd-btn { width: 100%; }
-.dd-day .dd-btn { position: relative; }
-.dd-day .dd-btn:focus-within { border-color: var(--accent); }
+.dd-dates { grid-column: span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+.dd-dates .dd-btn { position: relative; }
+.dd-dates .dd-btn:focus-within, .dd-dates .dd-btn.open { border-color: var(--accent); }
+.dd-day { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: inherit; text-align: left; outline: none; }
+.dd-day::after { content: ''; position: absolute; inset: 0; }             /* the whole box opens it */
 .dd-day small { margin-right: 0.15rem; font-size: 0.76rem; font-weight: 500; opacity: 0.8; }
-.dd-day input { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; opacity: 0; cursor: pointer; -webkit-appearance: none; appearance: none; }
-.dd-day button { position: relative; z-index: 1; display: grid; place-items: center; flex: 0 0 auto; width: 30px; height: 34px; margin-right: -0.6rem; }
+.dd-day-clear { position: relative; z-index: 1; flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 34px; margin-right: -0.6rem; color: inherit; }
+/* Its calendar */
+.days-pop { outline: none; }
+.days-pop:not(.sheet) { width: 308px; max-width: none; max-height: none; min-width: 0; }
+.days-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; padding: 0.7rem 0.7rem 0; }
+.days-ends button { padding: 0.35rem 0.7rem; border-radius: 10px; border: 1px solid var(--border); font-size: 0.85rem; font-weight: 600; text-align: left; color: var(--text); }
+.days-ends button[aria-pressed="true"] { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+.days-ends small { display: block; font-size: 0.68rem; font-weight: 500; color: var(--text2); }
+.days { padding: 0.45rem 0.7rem 0.7rem; }
+.days button:disabled { opacity: 0.28; cursor: default; }
+.days-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.2rem; }
+.days-nav button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--text); }
+.days-nav .days-title { grid-auto-flow: column; gap: 0.3rem; width: auto; padding: 0 0.7rem; font-family: var(--font-display); font-size: 0.95rem; font-weight: 700; }
+.days-title svg { color: var(--text2); transition: transform 0.2s; }
+.days-title[aria-expanded="true"] svg { transform: rotate(180deg); }
+.days-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: auto repeat(6, 32px); row-gap: 2px; text-align: center; }
+.days-grid > span { padding-bottom: 0.3rem; font-size: 0.68rem; font-weight: 600; color: var(--text2); }
+.days-grid button { position: relative; display: grid; place-items: center; font-size: 0.85rem; color: var(--text); outline: none; }
+.days-grid b { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-weight: 600; }
+.days-grid .watched::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+.days-grid .between { background: rgba(var(--accent-rgb), 0.16); }
+.days-grid .between.first { border-radius: 16px 0 0 16px; }
+.days-grid .between.last { border-radius: 0 16px 16px 0; }
+.days-grid .between.first.last { background: none; }
+.days-grid .first b, .days-grid .last b { background: var(--accent); color: var(--on-accent); }
+.days-grid .first::after, .days-grid .last::after { background: var(--on-accent); }
+.days-grid button:focus-visible b { box-shadow: 0 0 0 2px var(--accent); }
+.days-months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.45rem; padding-top: 0.3rem; }
+.days-months button { height: 48px; border-radius: 10px; border: 1px solid var(--border); font-size: 0.88rem; font-weight: 600; color: var(--text); }
+.days-months .here { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+@media (hover: hover) { .days-nav button:not(:disabled):hover, .days-grid button:not(:disabled, .first, .last):hover b, .days-months button:not(:disabled):hover { background: rgba(var(--accent-rgb), 0.2); } }
+.sheet .days-ends { padding: 0.9rem 1.15rem 0; }
+.sheet .days-ends button { padding: 0.5rem 0.85rem; font-size: 0.95rem; }
+.sheet .days { padding: 0.6rem 1.15rem 1.15rem; }
+.sheet .days-nav button { width: 44px; height: 44px; }
+.sheet .days-nav .days-title { width: auto; font-size: 1.05rem; }
+.sheet .days-grid { grid-template-rows: auto repeat(6, 40px); }
+.sheet .days-grid button { font-size: 0.95rem; }
+.sheet .days-grid b { width: 38px; height: 38px; }
+.sheet .days-grid .between.first { border-radius: 20px 0 0 20px; }
+.sheet .days-grid .between.last { border-radius: 0 20px 20px 0; }
+.sheet .days-grid .between.first.last { border-radius: 0; }
+.sheet .days-months button { height: 56px; }
+.days-pop.sheet { max-height: 92vh; overflow-y: auto; }
 .films-toggles { display: flex; flex-wrap: wrap; gap: 0.55rem; }
 .films-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem; }
 .films-about { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; font-size: 0.9rem; color: var(--text2); }
@@ -231,7 +276,7 @@
 .films-month { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 0.6rem; margin-top: 0.9rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); font-family: var(--font-display); font-size: 1.05rem; }
 .films-month:first-child { margin-top: 0; }
 .films-month span { font-family: var(--font-body); font-size: 0.82rem; font-weight: 500; color: var(--text2); }
-@media (max-width: 1100px) { .films-drops { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } .films-drops:has(.dd-day) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .films-drops { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } .films-drops:has(.dd-dates) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .films-panel { grid-template-columns: 1fr; } }
 @media (max-width: 640px) {
   .films-toolbar { flex-wrap: nowrap; }
@@ -246,9 +291,9 @@
   .films-main .dd-btn { max-width: 170px; min-height: 40px; padding: 0 0.8rem; }
   .films-main .more-btn { order: -1; }
   .films-main .more-btn span { display: none; }
-  .films-drops, .films-drops:has(.dd-day) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .films-drops, .films-drops:has(.dd-dates) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .films-drops .dd:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .dd-day .dd-btn > span { line-height: 1.2; }
+  .dd-day { line-height: 1.2; }
   .dd-day small { display: block; font-size: 0.68rem; }
   .film-card .meta { gap: 0; }
 }
@@ -312,7 +357,7 @@ body:has(.timeline.stuck) .topbar { border-bottom-color: transparent; }
 .small h3::before { display: none; }
 .small h3 button { display: flex; align-items: baseline; gap: 0.6rem; width: 100%; padding: 0.6rem 0 0.15rem; font: inherit; color: inherit; text-align: left; }
 .small h3 svg { align-self: center; margin-left: -0.2rem; color: var(--text3); }
-.small .timeline-rail { height: 17px; outline: none; }
+.small .timeline-rail { height: 26px; outline: none; }
 .small .timeline-rail::before, .small .timeline-rail::after { top: 7px; }
 .small .timeline-handle { top: 8px; left: calc(5px + var(--at) * (100% - 10px)); width: 10px; height: 10px; box-shadow: none; transition: width 0.15s, height 0.15s; }
 .small.dragging .timeline-handle, .small .timeline-rail:focus-visible .timeline-handle { width: 15px; height: 15px; box-shadow: none; }
@@ -534,4 +579,4 @@ body:has(.timeline.stuck) .topbar { border-bottom-color: transparent; }
 @media (max-width: 350px) {
   .copy-btn span { display: none; }
 }
-@media (max-width: 350px) { .film-card .meta { font-size: 0.62rem; } .films-drops .dd-day { grid-column: 1 / -1; } }
+@media (max-width: 350px) { .film-card .meta { font-size: 0.62rem; } .dd-dates { grid-template-columns: 1fr; } }

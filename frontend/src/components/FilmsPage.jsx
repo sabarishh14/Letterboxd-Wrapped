@@ -1,13 +1,14 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { motion } from 'framer-motion';
-import { ArrowUpDown, CalendarDays, Grid2x2, Grid3x3, Heart, ListFilter, MessageSquareText, Popcorn, Repeat, Search, SlidersHorizontal, Sparkles, Star, Ticket, X } from 'lucide-react';
+import { ArrowUpDown, Grid2x2, Grid3x3, Heart, ListFilter, MessageSquareText, Popcorn, Repeat, Search, SlidersHorizontal, Sparkles, Star, Ticket, X } from 'lucide-react';
+import DateRange from './DateRange.jsx';
 import Dropdown from './Dropdown.jsx';
 import Timeline from './Timeline.jsx';
 import { Poster, Stars } from './ui.jsx';
 import { isTheatre } from '../lib/diary.js';
-import { FILTERS, RATINGS, SORTS, TOGGLES, activeFilters, activeToggles, applyFilter, choicesFor, contextOf, datesText, listsFilms, picksOf, ratedUpFrom, textOf, withDate } from '../lib/filters.js';
-import { MONTHS_LONG, MONTHS_SHORT, dayLabel, plural } from '../lib/format.js';
+import { FILTERS, RATINGS, SORTS, TOGGLES, activeFilters, activeToggles, applyFilter, choicesFor, contextOf, datesText, listsFilms, picksOf, ratedUpFrom, textOf, withDates } from '../lib/filters.js';
+import { MONTHS_LONG, MONTHS_SHORT, plural } from '../lib/format.js';
 
 const PAGE = 60;
 const SIZE = 'films-size';       // where this browser keeps 'compact'
@@ -100,21 +101,6 @@ function FilterDrop({ f, entries, films, filter, context, q, setFilter }) {
         </div>
       )}
     </Dropdown>
-  );
-}
-
-/** The first or last day to show. It looks like the other filters, with the browser's own calendar behind it. */
-function DayDrop({ label, value, min, max, onChange }) {
-  const change = (day) => { if (!day || day >= '1900') onChange(day); };       // a year half typed is year 2 or 20
-  return (
-    <div className="dd dd-day">
-      <div className={`dd-btn ${value ? 'active' : ''}`}>
-        <span>{value ? <><small>{label}</small> {dayLabel(value)}</> : label}</span>{!value && <CalendarDays size={15} />}
-        <input type="date" aria-label={`Watched ${label.toLowerCase()}`} value={value || ''} min={min} max={max} onChange={e => change(e.target.value)}
-               onClick={e => { try { e.currentTarget.showPicker(); } catch { /* it opens by itself */ } }} />
-        {value && <button aria-label={`Clear ${label.toLowerCase()} date`} onClick={() => onChange('')}><X size={15} /></button>}
-      </div>
-    </div>
   );
 }
 
@@ -222,8 +208,10 @@ export default function FilmsPage({ entries, films, country, filter, setFilter: 
     );
   };
   const dates = datesText(filter);
-  const ends = useMemo(() => entries.reduce(([a, b], { date }) => [a && a < date ? a : date, b > date ? b : date], ['', '']), [entries]);
-  const day = (end, label) => <DayDrop label={label} value={filter[end]} min={(end === 'to' && filter.from) || ends[0]} max={(end === 'from' && filter.to) || ends[1]} onChange={d => setFilter(withDate(filter, end, d))} />;
+  const days = useMemo(() => {
+    const all = entries.map(e => e.date).sort();
+    return { watched: new Set(all), first: all[0], last: all.at(-1) };
+  }, [entries]);
   // What's picked under More filters, each with a way to take it off. With those open, only what isn't in there.
   const inPanel = picked.filter(f => f.group && !f.hidden).length + on.filter(t => t.group).length + (dates ? 1 : 0);
   const chips = [
@@ -286,7 +274,7 @@ export default function FilmsPage({ entries, films, country, filter, setFilter: 
 
           {more && (
             <motion.div className="films-panel" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
-              <div><h4>When you watched</h4><div className="films-drops">{day('from', 'From')}{day('to', 'To')}{FILTERS.filter(f => f.group === 'when' && !f.hidden).map(drop)}</div></div>
+              <div><h4>When you watched</h4><div className="films-drops"><DateRange from={filter.from} to={filter.to} {...days} year={picksOf(filter, 'year')[0]} onChange={(from, to) => setFilter(withDates(filter, from, to))} />{FILTERS.filter(f => f.group === 'when' && !f.hidden).map(drop)}</div></div>
               <div><h4>The film</h4><div className="films-drops">{FILTERS.filter(f => f.group === 'film').map(drop)}</div></div>
               <div><h4>Only</h4><div className="films-toggles">{TOGGLES.filter(t => t.group).map(toggle)}</div></div>
               <div><h4>Watched twice?</h4><Switch label="Films watched twice" options={VIEWS} value={byFilm ? 'films' : 'watches'} onChange={view => setFilter({ ...filter, view })} /></div>

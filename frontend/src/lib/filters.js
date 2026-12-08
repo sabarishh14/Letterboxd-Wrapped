@@ -90,12 +90,11 @@ export function datesText({ from, to }) {
   return from ? `From ${dayLabel(from)}` : to ? `Until ${dayLabel(to)}` : null;
 }
 
-/** The filter with another first or last day. One outside the years picked lets go of them. */
-export function withDate(filter, end, day) {
-  const next = { ...filter, [end]: day || null };
-  if (next.from && next.to && next.from > next.to) [next.from, next.to] = [next.to, next.from];
+/** The filter with these first and last days (either can be null). One outside the years picked lets go of them. */
+export function withDates(filter, from, to) {
   const years = picksOf(filter, 'year');
-  return day && years.length && !years.includes(day.slice(0, 4)) ? { ...next, year: 'all' } : next;
+  const outside = years.length > 0 && [from, to].some(day => day && !years.includes(day.slice(0, 4)));
+  return { ...filter, from, to, ...(outside && { year: 'all' }) };
 }
 
 const matches = (f, picks, together, has) => (f.several && together?.[f.key] ? picks.every(p => has.includes(p)) : picks.some(p => has.includes(p)));

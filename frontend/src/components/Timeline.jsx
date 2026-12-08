@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 
 const GAP = 16;          // px between this heading and the films
+const SMALL_GAP = 10;    // the same on a phone, where there's already some below the line
 const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
 const films = () => document.querySelector('.films-grid');
 const isSmall = () => window.matchMedia('(max-width: 760px)').matches;
@@ -124,7 +125,7 @@ export default function Timeline({ stops, reveal, tools, handle }) {
     const began = performance.now();
     const box = (i ? reveal(i) : films())?.getBoundingClientRect();
     if (!box) return;
-    const to = window.scrollY + (i ? box.bottom : box.top - GAP) - under();
+    const to = window.scrollY + (i ? box.bottom : box.top - (small ? SMALL_GAP : GAP)) - under();
     if (i || window.scrollY > to) window.scrollTo({ top: to, behavior: 'instant' });
     pinned.current = window.scrollY;
     slow.current = performance.now() - began > 60;
@@ -217,7 +218,7 @@ export default function Timeline({ stops, reveal, tools, handle }) {
   if (small) {
     return (
       <>
-        <div ref={bar} className={`${look} small`} style={{ marginBottom: GAP }} {...(last ? touch : {})} onClick={() => { if (last && !slid.current) setOpen(true); }}>
+        <div ref={bar} className={`${look} small`} style={{ marginBottom: SMALL_GAP }} {...(last ? touch : {})} onClick={() => { if (last && !slid.current) setOpen(true); }}>
           <h3><button aria-haspopup="dialog" disabled={!last}>{now.label}<span>{now.count}</span>{last > 0 && <ChevronDown size={18} />}</button></h3>
           {tools}
           <div ref={rail} className="timeline-rail" {...(last ? slider : {})}><b className="timeline-handle" /></div>
