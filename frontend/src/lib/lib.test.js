@@ -7,7 +7,7 @@ import { parseCsv } from './csv.js';
 import { readExport, isTheatreTag, usernameOf, ExportError } from './letterboxdExport.js';
 import { mergeWatches, filmKeyOf, unmatchedFilms, isTheatre, titleMatched, isSeries, outdatedFilms, oneFilmEach } from './diary.js';
 import { computeStats } from './stats.js';
-import { FILTERS, RATINGS, SORTS, applyFilter, choicesFor, contextOf, listsFilms, textOf } from './filters.js';
+import { FILTERS, RATINGS, SORTS, applyFilter, choicesFor, contextOf, datesText, listsFilms, textOf, withDate } from './filters.js';
 import { themeOf } from './themes.js';
 import { countryLabel, homeCountry } from './region.js';
 import { chartWeek, isoWeek, parseDay, weekLabel } from './format.js';
@@ -297,10 +297,15 @@ test('films page: filters add up, and each choice counts what it would show', ()
   assert.deepEqual(show({ perDay: 2, genre: 'Crime' }), ['heat@2022-06-05']);
   assert.deepEqual(show({ composers: 'Anirudh', firstDay: true, theatre: true }), ['vikram@2022-06-03']);
   assert.deepEqual(show({ directors: 'Michael Mann' }), ['heat@2022-06-05']);
+  assert.deepEqual(show({ from: '2022-06-05' }), ['vikram@2022-06-05', 'heat@2022-06-05', 'unknown@2023-01-02']);
+  assert.deepEqual(show({ from: '2022-06-04', to: '2022-06-05', genre: 'Crime' }), ['heat@2022-06-05']);
+  assert.deepEqual(withDate({ year: '2022', from: '2022-06-04' }, 'to', '2022-06-30'), { year: '2022', from: '2022-06-04', to: '2022-06-30' });
+  assert.deepEqual(withDate({ year: '2022', from: '2022-06-04' }, 'to', '2021-12-01'), { year: 'all', from: '2021-12-01', to: '2022-06-04' });
+  assert.deepEqual([datesText({}), datesText({ to: '2022-06-04' })], [null, 'Until 4 Jun 2022']);
   assert.deepEqual(show({ newRelease: true }), ['vikram@2022-06-03', 'vikram@2022-06-05']);
   assert.deepEqual(show({ rating: 0 }), ['vikram@2022-06-05']);
   assert.equal(show({}, 'kamal').length, 2);
-  assert.deepEqual([listsFilms({ year: '2022' }), listsFilms({ genre: 'Action' }), listsFilms({ genre: 'Action', view: 'watches' })], [false, true, false]);
+  assert.deepEqual([listsFilms({ year: '2022' }), listsFilms({ year: '2022', view: 'watches' })], [true, false]);
   assert.deepEqual(choicesFor('genre', entries, films, { year: '2022' }, context).map(c => [c.value, c.count]), [['Action', 2], ['Crime', 1]]);
   assert.deepEqual(choicesFor('rating', entries, films, { rating: 5 }, context).filter(c => c.count).map(c => [c.text, c.count]), [['★★★★★', 1], ['★★★★', 2], ['Not rated', 1]]);
   assert.equal(choicesFor('composers', entries, films, { view: 'watches' }, context)[0].count, 1);      // one film, watched twice

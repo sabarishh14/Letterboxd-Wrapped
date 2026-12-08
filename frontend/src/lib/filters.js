@@ -3,7 +3,7 @@
  * a few more. Each filter says which values a watch has, so matching, the lists of choices and
  * their counts all come from the same place.
  *
- *   filter: {year: ['2026'], leads: ['Vijay', 'Trisha'], theatre: true, together: {leads: true}}
+ *   filter: {year: ['2026'], leads: ['Vijay', 'Trisha'], theatre: true, together: {leads: true}, from: '2026-03-10', to: '2026-06-30'}
  * Several picks mean any of them, or all at once for those in `together`. A single value does for
  * a list of one; a missing or empty one (or year 'all') doesn't filter.
  */
@@ -14,26 +14,26 @@ import { countryLabel } from './region.js';
 const names = (job) => (e, film) => peopleOn(film, job).map(p => p.name);
 const same = (value) => String(value);
 
-// `films`: it's about the film, not the watch, so a film seen twice is listed once.
 // `order`: 'up' or 'down' by value; otherwise the most common first.
 // `several`: a film can have more than one.
 // `group`: where it sits under More filters; the ones without are always in sight.
+// `hidden`: not there to pick by hand, only set by a chart on the stats page.
 export const FILTERS = [
   { key: 'year', label: 'Year', of: e => [e.date.slice(0, 4)], text: same, order: 'down' },
   { key: 'month', group: 'when', label: 'Month', of: e => [Number(e.date.slice(5, 7))], text: m => MONTHS_LONG[m - 1], order: 'up' },
-  { key: 'week', group: 'when', label: 'Week', of: e => [chartWeek(parseDay(e.date))], text: (w, filter) => weekLabel(picksOf(filter, 'year').length === 1 ? Number(picksOf(filter, 'year')[0]) : 'all', w), order: 'up' },
+  { key: 'week', group: 'when', hidden: true, label: 'Week', of: e => [chartWeek(parseDay(e.date))], text: (w, filter) => weekLabel(picksOf(filter, 'year').length === 1 ? Number(picksOf(filter, 'year')[0]) : 'all', w), order: 'up' },
   { key: 'weekday', group: 'when', label: 'Weekday', of: e => [(parseDay(e.date).getDay() + 6) % 7], text: d => WEEKDAYS_LONG[d], order: 'up' },
-  { key: 'date', group: 'when', label: 'Date', of: e => [e.date], text: d => dayLabel(d), order: 'down' },
-  { key: 'perDay', group: 'when', label: 'Films in a day', of: (e, film, { onDay }) => [onDay[e.date]], text: n => `${n}-film days`, order: 'up' },
+  { key: 'date', group: 'when', hidden: true, label: 'Date', of: e => [e.date], text: d => dayLabel(d), order: 'down' },
+  { key: 'perDay', group: 'when', hidden: true, label: 'Films in a day', of: (e, film, { onDay }) => [onDay[e.date]], text: n => `${n}-film days`, order: 'up' },
   { key: 'rating', label: 'Rating', of: e => [e.rating || 0], text: r => (r ? starsLabel(r) : 'Not rated'), order: 'down' },
-  { key: 'genre', several: true, label: 'Genre', of: (e, film) => film?.genres || [], text: same, films: true },
-  { key: 'language', label: 'Language', of: (e, film) => [(film?.language || 'unknown').toLowerCase()], text: l => languageLabel(l), films: true },
-  { key: 'country', several: true, group: 'film', label: 'Country', of: (e, film) => film?.countries || [], text: c => countryLabel(c), films: true },
-  { key: 'decade', group: 'film', label: 'Decade', of: (e, film) => { const y = film?.release_year || Number(e.year); return y ? [Math.floor(y / 10) * 10] : []; }, text: d => `${d}s`, order: 'down', films: true },
-  { key: 'leads', several: true, group: 'film', label: 'Lead actor', of: names('leads'), text: same, chip: n => `Starring ${n}`, films: true },
-  { key: 'support', several: true, group: 'film', label: 'Supporting', of: names('support'), text: same, chip: n => `${n}, supporting`, films: true },
-  { key: 'directors', several: true, group: 'film', label: 'Director', of: names('directors'), text: same, chip: n => `Directed by ${n}`, films: true },
-  { key: 'composers', several: true, group: 'film', label: 'Composer', of: names('composers'), text: same, chip: n => `Music by ${n}`, films: true },
+  { key: 'genre', several: true, label: 'Genre', of: (e, film) => film?.genres || [], text: same },
+  { key: 'language', label: 'Language', of: (e, film) => [(film?.language || 'unknown').toLowerCase()], text: l => languageLabel(l) },
+  { key: 'country', several: true, group: 'film', label: 'Country', of: (e, film) => film?.countries || [], text: c => countryLabel(c) },
+  { key: 'decade', group: 'film', label: 'Decade', of: (e, film) => { const y = film?.release_year || Number(e.year); return y ? [Math.floor(y / 10) * 10] : []; }, text: d => `${d}s`, order: 'down' },
+  { key: 'leads', several: true, group: 'film', label: 'Lead actor', of: names('leads'), text: same, chip: n => `Starring ${n}` },
+  { key: 'support', several: true, group: 'film', label: 'Supporting', of: names('support'), text: same, chip: n => `${n}, supporting` },
+  { key: 'directors', several: true, group: 'film', label: 'Director', of: names('directors'), text: same, chip: n => `Directed by ${n}` },
+  { key: 'composers', several: true, group: 'film', label: 'Composer', of: names('composers'), text: same, chip: n => `Music by ${n}` },
 ];
 
 // `beside`: the filter it sits next to.
@@ -74,14 +74,28 @@ export function textOf(f, filter) {
   return f.text(picks[0], filter) + (picks.length > 1 ? ` +${picks.length - 1}` : '');
 }
 
-/** Whether a film seen twice is listed once: the visitor's say, or else what's being filtered by. */
-export const listsFilms = (filter) => (filter.view ? filter.view === 'films' : activeFilters(filter).some(f => f.films));
+/** Whether a film seen twice is listed once, as it is unless the visitor asks for each watch. */
+export const listsFilms = (filter) => filter.view !== 'watches';
 
 /** What the filters need besides the watch itself. */
 export function contextOf(entries, country) {
   const onDay = {};
   for (const e of entries) onDay[e.date] = (onDay[e.date] || 0) + 1;
   return { onDay, country };
+}
+
+/** The days watched between, in words: "10 Mar 2026 to 30 Jun 2026", "From 10 Mar 2026", or null. */
+export function datesText({ from, to }) {
+  if (from && to) return from === to ? dayLabel(from) : `${dayLabel(from)} to ${dayLabel(to)}`;
+  return from ? `From ${dayLabel(from)}` : to ? `Until ${dayLabel(to)}` : null;
+}
+
+/** The filter with another first or last day. One outside the years picked lets go of them. */
+export function withDate(filter, end, day) {
+  const next = { ...filter, [end]: day || null };
+  if (next.from && next.to && next.from > next.to) [next.from, next.to] = [next.to, next.from];
+  const years = picksOf(filter, 'year');
+  return day && years.length && !years.includes(day.slice(0, 4)) ? { ...next, year: 'all' } : next;
 }
 
 const matches = (f, picks, together, has) => (f.several && together?.[f.key] ? picks.every(p => has.includes(p)) : picks.some(p => has.includes(p)));
@@ -93,7 +107,8 @@ export function applyFilter(entries, films, filter, context, search = '', except
   const needle = search.trim().toLowerCase();
   return entries.filter(e => {
     const film = films[e.filmKey];
-    return wanted.every(([f, picks]) => matches(f, picks, filter.together, f.of(e, film, context)))
+    return (!filter.from || e.date >= filter.from) && (!filter.to || e.date <= filter.to)
+      && wanted.every(([f, picks]) => matches(f, picks, filter.together, f.of(e, film, context)))
       && toggles.every(t => t.is(e, film, context))
       && (!needle || e.title.toLowerCase().includes(needle)
         || ['cast', 'directors', 'composers'].some(job => peopleOn(film, job).some(p => p.name.toLowerCase().includes(needle))));
