@@ -7,6 +7,7 @@ import { parseCsv } from './csv.js';
 import { readExport, isTheatreTag, usernameOf, ExportError } from './letterboxdExport.js';
 import { filmKeyOf, isFirstDay, isNewIn, isSeries, isTheatre, mergeWatches, oneFilmEach, outdatedFilms, titleMatched, unmatchedFilms } from './diary.js';
 import { flipPlan } from './flipbook.js';
+import { drawOf, pairIn, placesOf } from './knockout.js';
 import { computeStats } from './stats.js';
 import { FILTERS, RATINGS, SORTS, applyFilter, choicesFor, contextOf, datesText, listsFilms, textOf, withDates } from './filters.js';
 import { themeOf } from './themes.js';
@@ -213,8 +214,8 @@ test('story: top fives by rating then heart, directors by films watched', () => 
   add('Old D', '2003', 'Most Watched', 1);
   add('Old E', '2004', 'Most Watched', 1);
   const s = computeStats(entries, films, '2026', new Date(2026, 11, 8));
-  assert.deepEqual(s.highest_rated_current.map(m => m.name), ['New B', 'New A', 'New C']);
-  assert.deepEqual(s.highest_rated_older.slice(0, 2).map(m => m.name), ['Old B', 'Old A']);
+  assert.deepEqual(s.highest_rated_by.new.map(m => m.name), ['New B', 'New A', 'New C']);
+  assert.deepEqual(s.highest_rated_by.old.slice(0, 2).map(m => m.name), ['Old B', 'Old A']);
   // Fewer than five: nobody missed out. Past five: whoever ties with the fifth is named.
   assert.deepEqual([s.wrapped.top_released.films.length, s.wrapped.top_released.also], [3, []]);
   assert.deepEqual([s.wrapped.top_older.films.length, s.wrapped.top_older.also], [5, []]);
@@ -242,7 +243,24 @@ test('story: the book has every film in order, and stops at the favourites', () 
   add('E', '2026-02-05', null);
   const w = computeStats(entries, films, '2026', new Date(2026, 11, 8)).wrapped;
   assert.deepEqual(w.reel.map(m => [m.name, m.date]), [['A', '2026-01-02'], ['B', '2026-01-05'], ['C', '2026-02-01'], ['D', '2026-02-04'], ['E', '2026-02-05']]);
-  assert.deepEqual(w.contenders.map(m => m.name), ['C', 'B', 'A', 'D']);        // the heart, then watched twice
+  assert.deepEqual([w.contenders, w.old_contenders.map(m => m.name)], [[], ['C', 'B', 'A', 'D']]);        // the heart, then watched twice
+  assert.deepEqual(computeStats(entries, films, 'all').wrapped.contenders.map(m => m.name), ['C', 'B', 'A', 'D']);
+  // Three kinds: B was there the year before, and E starts as a rewatch.
+  add('B', '2025-05-05', 4);
+  entries.unshift(entries.pop());
+  entries.find(e => e.title === 'E').rewatch = true;
+  films[filmKeyOf('A', '2020')].release_year = 2026;
+  const three = computeStats(entries, films, '2026', new Date(2026, 11, 8)).wrapped;
+  assert.deepEqual([three.kinds, three.reel.map(m => m.kind)], [{ new: 1, old: 2, again: 2 }, ['new', 'again', 'old', 'old', 'again']]);
+  assert.deepEqual(three.again.map(m => [m.name, m.times, m.at_least]), [['B', 3, false], ['E', 2, true]]);
+  assert.deepEqual([three.top_older.films.map(m => m.name), three.old_contenders.length], [['C', 'D'], 2]);
+  // A month's best, all rated 5: new before old before a rewatch, whatever has a heart.
+  const bestIn = () => computeStats(entries, films, '2026', new Date(2026, 11, 8)).month_best.map(m => m?.name);
+  entries.find(e => e.title === 'B' && e.date === '2026-01-05').liked = true;
+  assert.deepEqual(bestIn().slice(0, 3), ['A', 'C', undefined]);
+  add('A', '2026-03-01', 5);
+  add('F', '2026-03-02', 5);
+  assert.deepEqual(bestIn()[2], 'F');                                          // A is a rewatch by then
 
   for (const n of [1, 2, 5, 24, 185, 900]) {
     const reel = Array.from({ length: n }, (_, i) => ({ name: `Film ${i}`, rating: i % 9 === 4 ? 5 : 3, liked: i % 4 === 0 }));
@@ -275,17 +293,28 @@ test('new releases: out this year, or last year and online this year; first day:
 
   const films = { f: film({ online: { IN: '2026-01-30' } }) }, entries = [{ ...on('2026-02-10', { rating: 5 }), id: 'f', title: 'F' }];
   const s = computeStats(entries, films, '2026', new Date(2026, 11, 8), 'IN');
-  assert.deepEqual([s.highest_rated_current.length, s.highest_rated_older.length, s.wrapped.top_released.films.length, s.wrapped.top_older.films.length, s.wrapped.reel[0].is_new], [1, 0, 1, 0, true]);
+  assert.deepEqual([s.highest_rated_by.new.length, s.highest_rated_by.old.length, s.wrapped.top_released.films.length, s.wrapped.top_older.films.length, s.wrapped.reel[0].kind], [1, 0, 1, 0, 'new']);
   assert.equal(applyFilter(entries, films, { newRelease: true }, contextOf(entries, 'IN')).length, 1);
   const twice = [{ ...entries[0], id: 'before', date: '2025-12-19' }, ...entries];
   const again = computeStats(twice, films, '2026', new Date(2026, 11, 8), 'IN');
-  assert.deepEqual([again.highest_rated_current.length, again.highest_rated_older.length, again.wrapped.reel[0].is_new], [0, 1, false]);
+  assert.deepEqual([again.highest_rated_by.new.length, again.highest_rated_by.old.length, again.highest_rated_by.again.length, again.wrapped.reel[0].kind], [0, 0, 1, 'again']);
   assert.deepEqual(applyFilter(twice, films, { newRelease: true }, contextOf(twice, 'IN')).map(e => e.date), ['2025-12-19']);
 
   const out = film({ releases: { IN: '2026-01-15' }, premieres: { IN: ['2025-12-12'], US: ['2026-01-08', '2026-01-16'], FR: ['2026-01-05'] } });
   const first = (date) => isFirstDay(on(date), out, 'IN');
   assert.deepEqual(['2026-01-15', '2025-12-12', '2026-01-08'].map(first), [true, true, true]);
   assert.deepEqual(['2026-01-16', '2026-01-05', '2026-01-09'].map(first), [false, false, false]);      // after it was out, elsewhere, no premiere
+});
+
+test('face-off: the two best meet last, and everyone ends up with a place', () => {
+  const play = (n, won) => {
+    const draw = drawOf(Array.from({ length: n }, (_, i) => i + 1)), winners = [];
+    for (let m = 0; m < n - 1; m++) winners.push(won(pairIn(draw, winners, m)));
+    return placesOf(draw, winners);
+  };
+  const better = (pair) => Math.min(...pair), worse = (pair) => Math.max(...pair);
+  assert.deepEqual(play(8, better), [1, 2, 4, 3, 8, 7, 5, 6]);
+  assert.deepEqual([play(8, worse)[0], new Set(play(8, worse)).size, play(4, better), play(2, worse)], [8, 8, [1, 2, 4, 3], [2, 1]]);
 });
 
 test('more stats: people, release days, last year, milestones, places and decades', () => {

@@ -163,16 +163,22 @@ export function firstWatches(entries) {
   return first;
 }
 
-/** Whether a film is one of that year's: out that year, or out the year before, but online that year
- *  (where the visitor is, or else in its own country, or else anywhere) and not seen until then.
- *  `first` is its first watch in the whole diary. */
+/** Whether a film is one of that year's: not seen before it, and out that year (or still to come out),
+ *  or out the year before but online that year (where the visitor is, or else in its own country, or
+ *  else anywhere). `first` is its first watch in the whole diary. */
 export function isNewIn(year, film, first, country) {
+  if (Number(first.date.slice(0, 4)) < year) return false;
   const out = film?.release_year || Number(first.year);
-  if (out === year) return true;
-  if (out !== year - 1 || first.rewatch || Number(first.date.slice(0, 4)) !== year || !film?.online) return false;
+  if (out >= year) return true;
+  if (out !== year - 1 || first.rewatch || !film?.online) return false;
   const { online } = film;
   return (online[country] || online[film.countries?.[0]] || Object.values(online).sort()[0] || '').startsWith(`${year}-`);
 }
+
+/** A year's films come in three kinds: 'new', 'old' (an older film, seen for the first time) and
+ *  'again' (one already seen before that year, or logged as a rewatch from the start). */
+export const kindIn = (year, film, first, country) => (isNewIn(year, film, first, country) ? 'new'
+  : first.rewatch || Number(first.date.slice(0, 4)) < year ? 'again' : 'old');
 
 /** Series aren't films: kept, but left out of everything counted. */
 export const isSeries = (film) => film?.media === 'tv';

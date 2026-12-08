@@ -97,6 +97,24 @@ function MoreSheet({ films, onClose }) {
   );
 }
 
+const KINDS = [['new', 'new'], ['old', 'old is gold'], ['again', 'rewatched']];
+
+/** A year's films by kind: how many of each, and a bar of them. */
+function Kinds({ kinds }) {
+  return (
+    <motion.div className="kinds" {...rise(1.5)}>
+      <div className="kinds-bar">{kinds.map(([k, , n], i) => <motion.i key={k} className={k} style={{ flexGrow: n }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 1.7 + i * 0.22, duration: 0.5, ease: [0.22, 1, 0.36, 1] }} />)}</div>
+      <div className="kinds-names">{kinds.map(([k, text, n]) => <span key={k}><b>{n}</b><small><i className={k} />{text}</small></span>)}</div>
+    </motion.div>
+  );
+}
+
+/** How a face-off ended, the winner first (an early one kept only that). None if the winner isn't one of those films any more. */
+function placesIn(w, favourites, slot, kind) {
+  const places = [].concat(favourites?.[slot] || []).map(key => w.reel.find(m => m.film_key === key && (!m.kind || m.kind === kind)));
+  return places[0] ? places.filter(Boolean) : [];
+}
+
 /** "That's 12 more than by this time last year." */
 function comparison({ now, then, before, soFar }) {
   const gap = now.films - then.films, last = soFar ? 'by this time last year' : `in ${before}`;
@@ -126,7 +144,7 @@ function buildSlides(d, year, book) {
   const label = year === 'all' ? 'all time' : year;
   const slides = [];
   // The book is of the year's own films, not older ones watched in it, unless that'd make a very thin book.
-  const fresh = w.reel.filter(m => m.is_new), own = fresh.length >= THIN_BOOK;
+  const fresh = w.reel.filter(m => m.kind === 'new'), own = fresh.length >= THIN_BOOK;
   const reel = own ? fresh : w.reel;
   if (book) slides.push({ id: 'book', manual: true, render: (api) => <StoryBook reel={reel} own={own} year={year} soFar={year === d.today.slice(0, 4)} {...api} /> });
   else slides.push({ id: 'intro', render: () => (
@@ -140,13 +158,15 @@ function buildSlides(d, year, book) {
   ) });
 
   const days = Math.floor(d.total_minutes / 1440);
-  slides.push({ id: 'count', render: () => (
+  const kinds = w.kinds ? KINDS.map(([k, text]) => [k, text, w.kinds[k]]).filter(([, , n]) => n) : [];
+  slides.push({ id: 'count', ms: kinds.length > 1 ? LIST_MS : SLIDE_MS, render: () => (
     <>
       <motion.div className="kicker" {...rise(0.1)}>{year === 'all' ? 'You have watched' : `In ${year} you watched`}</motion.div>
       <motion.div className="huge" {...pop(0.35)}><CountUp value={d.films_logged} duration={1600} /></motion.div>
       <motion.h2 {...rise(0.6)}>{d.films_logged === 1 ? 'film' : 'films'}</motion.h2>
       <motion.p {...rise(1.2)}>Across {d.total_entries.toLocaleString('en-IN')} diary entries and <b>{d.total_hours.toLocaleString('en-IN')} hours</b>{days >= 1 ? `: that's ${days} full ${days === 1 ? 'day' : 'days'} of film.` : '.'}</motion.p>
-      {d.compare && <motion.p {...rise(1.7)}>{comparison(d.compare)}</motion.p>}
+      {kinds.length > 1 && <Kinds kinds={kinds} />}
+      {d.compare && <motion.p {...rise(kinds.length > 1 ? 2.3 : 1.7)}>{comparison(d.compare)}</motion.p>}
     </>
   ) });
 
@@ -183,17 +203,33 @@ function buildSlides(d, year, book) {
     ) });
   }
 
-  // A year has two top fives: what came out that year, and everything older.
-  // With too few rated for either, or for all time, there's one.
+  // New films and older ones seen for the first time each have a top five and a favourite to choose.
+  // With too few rated for either top five, or for all time, there's one for everything.
   const enough = (list) => list.films.length >= 3;
   const { top_released: released, top_older: older, top_all: top } = w;
+  const faceOff = (films, slot, kind, title) => {
+    if (films.length) slides.push({ id: `faceoff-${kind}`, manual: true, render: ({ favourites, onPick, ...api }) => (
+      <FaceOff films={films} title={title} pick={placesIn(w, favourites, slot, kind)[0]} onPick={places => onPick(slot, places.map(m => m.film_key))} {...api} />
+    ) });
+  };
   if (enough(released)) slides.push(topSlide('released', `Top ${released.films.length} of ${year}`, 'Your favourite new releases', released));
-  if (enough(older)) slides.push(topSlide('older', 'Old is gold', `Your top ${older.films.length} from before ${year}`, older));
   if (!enough(released) && !enough(older) && enough(top)) slides.push(topSlide('favourites', `Your top ${top.films.length}`, 'The ones you loved most', top));
+  faceOff(w.contenders, year, 'new', year === 'all' ? 'Favourite film' : `Film of ${year}`);
+  if (enough(older)) slides.push(topSlide('older', 'Old is gold', 'Your favourite first watches', older));
+  faceOff(w.old_contenders, `${year}-old`, 'old', `Old gold of ${year}`);
 
-  if (w.contenders.length) {
-    slides.push({ id: 'faceoff', manual: true, render: ({ pick, ...api }) => (
-      <FaceOff films={w.contenders} label={year === 'all' ? 'Your favourite film' : `Your film of ${year}`} pick={w.reel.find(m => m.film_key === pick)} {...api} />
+  if (w.again.length) {
+    slides.push({ id: 'again', render: () => (
+      <>
+        <motion.div className="kicker" {...rise(0.1)}>Back for more</motion.div>
+        <motion.h2 {...rise(0.25)}>{w.kinds.again === 1 ? 'The film you went back to' : `The ${w.kinds.again} films you went back to`}</motion.h2>
+        {w.again.map((m, i) => (
+          <motion.div key={m.film_key} className="rank" initial={{ opacity: 0, rotateX: -90, y: -20 }} animate={{ opacity: 1, rotateX: 0, y: 0 }} style={{ transformPerspective: 700, originY: 0 }}
+            transition={{ delay: 0.5 + i * 0.17, type: 'spring', stiffness: 170, damping: 15 }}>
+            <Img path={m.poster_path} size="w92" /><span className="t two">{m.name}</span><b>{m.times}{m.at_least ? '+' : ''} times</b>
+          </motion.div>
+        ))}
+      </>
     ) });
   }
 
@@ -343,13 +379,16 @@ function buildSlides(d, year, book) {
   return slides;
 }
 
-function Summary({ d, year, label, pick, onReplay, background }) {
+function Summary({ d, year, label, favourites: chosen, onReplay, background }) {
   const card = useRef(null);
-  const favourite = d.wrapped.reel.find(m => m.film_key === pick);
+  const best = placesIn(d.wrapped, chosen, year, 'new'), old = placesIn(d.wrapped, chosen, `${year}-old`, 'old');
+  const picks = [[best[0], year === 'all' ? 'My favourite' : `Film of ${year}`], [old[0], 'Old gold']].filter(([film]) => film);
   const [saving, setSaving] = useState(false);
   const posters = d.highest_rated.filter(m => m.poster_path).slice(0, 10);
   const released = d.wrapped.top_released.films;
-  const favourites = released.length ? released : d.wrapped.top_all.films;
+  // As they came in the face-off, then by rating.
+  const rated = released.length ? released : d.wrapped.top_all.films;
+  const favourites = [...new Map([...(best.length ? best : released.length ? [] : old), ...rated].map(m => [m.film_key, m])).values()].slice(0, 5);
   const director = d.wrapped.top_directors.find(x => x.count >= 2);
   const month = peakIndex(d.by_month);
   const save = async () => {
@@ -366,18 +405,18 @@ function Summary({ d, year, label, pick, onReplay, background }) {
     <>
       <motion.div ref={card} className="share-card" {...pop(0.1)} style={{ background: `linear-gradient(rgba(0,0,0,.42), rgba(0,0,0,.42)), ${background}` }}>
         <div className="collage">{posters.map(m => <img key={m.movie_id} src={poster(m.poster_path, 'w185')} alt="" />)}</div>
-        <div className={`card-head ${favourite ? 'picked' : ''}`}>
+        <div className="kicker" style={{ fontSize: '0.75rem', fontWeight: 800, letterSpacing: '.14em', textTransform: 'uppercase', opacity: 0.85 }}>Letterboxd Wrapped · {label}</div>
+        <div className={`card-head picks-${picks.length}`}>
           <div>
-            <div className="kicker" style={{ fontSize: '0.75rem', fontWeight: 800, letterSpacing: '.14em', textTransform: 'uppercase', opacity: 0.85 }}>Letterboxd Wrapped · {label}</div>
-            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '3.4rem', lineHeight: 1 }}>{d.films_logged}</div>
-            <div style={{ fontWeight: 700 }}>{d.films_logged === 1 ? 'film' : 'films'} on {plural(Object.keys(d.by_date).length, 'day', 'days')}{favourite ? <br /> : ' · '}{d.total_hours.toLocaleString('en-IN')} hours</div>
+            <div className="card-count">{d.films_logged}</div>
+            <div style={{ fontWeight: 700 }}>{d.films_logged === 1 ? 'film' : 'films'} on {plural(Object.keys(d.by_date).length, 'day', 'days')}{picks.length ? <br /> : ' · '}{d.total_hours.toLocaleString('en-IN')} hours</div>
           </div>
-          {favourite && (
-            <div className="card-pick">
-              {favourite.poster_path ? <img src={poster(favourite.poster_path, 'w342')} alt={favourite.name} /> : <i>{favourite.name}</i>}
-              <span>{year === 'all' ? 'My favourite' : `Film of ${year}`}</span>
+          {picks.map(([film, text]) => (
+            <div key={text} className="card-pick">
+              {film.poster_path ? <img src={poster(film.poster_path, 'w342')} alt={film.name} /> : <i>{film.name}</i>}
+              <span>{text}</span>
             </div>
-          )}
+          ))}
         </div>
         <div className="grid2">
           <div className="stat"><Fit max={22} lines={2}>{director?.name || d.wrapped.top_genres[0]?.name || '—'}</Fit><span>{director || !d.wrapped.top_genres[0] ? 'top director' : 'top genre'}</span></div>
@@ -388,7 +427,7 @@ function Summary({ d, year, label, pick, onReplay, background }) {
         {favourites.length > 0 && (
           <div className="card-films">
             <span>{released.length ? `My favourite ${year} releases` : 'My favourites'}</span>
-            <div>{favourites.map(m => (m.poster_path ? <img key={m.movie_id} src={poster(m.poster_path, 'w185')} alt={m.name} /> : <i key={m.movie_id}>{m.name}</i>))}</div>
+            <div>{favourites.map(m => (m.poster_path ? <img key={m.film_key} src={poster(m.poster_path, 'w185')} alt={m.name} /> : <i key={m.film_key}>{m.name}</i>))}</div>
           </div>
         )}
       </motion.div>
@@ -403,7 +442,7 @@ function Summary({ d, year, label, pick, onReplay, background }) {
 /** Whether the 3D book can be shown: not on a browser without WebGL 2, or for someone who wants less motion. */
 const canShowBook = () => !reducedMotion() && typeof WebGL2RenderingContext !== 'undefined' && typeof createImageBitmap === 'function';
 
-export default function Wrapped({ stats, year, theme, username, pick, onPick, onClose }) {
+export default function Wrapped({ stats, year, theme, username, favourites, onPick, onClose }) {
   const slides = useMemo(() => buildSlides(stats, year, stats.wrapped.reel.length > 0 && canShowBook()), [stats, year]);
   const palette = PALETTES[theme === 'lb' ? 'lb' : 'midnight'];
   const [index, setIndex] = useState(0);
@@ -496,7 +535,7 @@ export default function Wrapped({ stats, year, theme, username, pick, onPick, on
         {!slide.last && <button className="story-tap right" aria-label="Next" onClick={tap(1)} {...hold} />}
         <AnimatePresence mode="wait">
           <motion.div key={key} className="slide" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.3 }}>
-            {slide.render({ onMore: setMore, onReplay: replay, background: palette[index % palette.length], theme, username, pick, onPick: film => onPick(film.film_key),
+            {slide.render({ onMore: setMore, onReplay: replay, background: palette[index % palette.length], theme, username, favourites, onPick,
               ...(slide.manual && { takeTap, stopped, progress, run, play: () => setPaused(false), onNext: () => go(1) }) })}
           </motion.div>
         </AnimatePresence>

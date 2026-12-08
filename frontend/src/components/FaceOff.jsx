@@ -2,13 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { RotateCcw } from 'lucide-react';
 import { poster } from '../lib/format.js';
+import { drawOf, pairIn, placesOf } from '../lib/knockout.js';
 
 // The story's knockout: two of the best films at a time, tap the one you loved more, until one is left.
 
 const REVEAL_MS = 7000;
 const ROUNDS = { 4: 'Quarter-final', 2: 'Semi-final', 1: 'The final' };
-// The two best rated can only meet in the final.
-const SEEDS = { 8: [0, 7, 3, 4, 1, 6, 2, 5], 4: [0, 3, 1, 2], 2: [0, 1] };
 const CONFETTI = ['#f7d56b', '#ff8000', '#00e054', '#40bcf4', '#ff5d7a', '#ffffff'];
 
 function Film({ film, size = 'w342' }) {
@@ -69,13 +68,13 @@ function Winner({ film, beaten, label, onAgain }) {
 
 /**
  *   films      2, 4 or 8, best first
- *   label      'Your film of 2026'
- *   pick       the one chosen before, if any; onPick(film) keeps one
+ *   title      'Film of 2026'
+ *   pick       the one chosen before, if any; onPick(films) keeps how they all came, the winner first
  *   takeTap    a ref: a function here gets every tap first, and returns true if it used it
  *   run(ms)    lets the story go on by itself after that long; run(null) has it wait
  */
-export default function FaceOff({ films, label, pick, onPick, takeTap, run, onNext }) {
-  const order = useMemo(() => SEEDS[films.length].map(i => films[i]), [films]);
+export default function FaceOff({ films, title, pick, onPick, takeTap, run, onNext }) {
+  const draw = useMemo(() => drawOf(films), [films]);
   const [picks, setPicks] = useState([]);            // the winner of each match so far
   const [chosen, setChosen] = useState(null);        // of the match on screen
   const [result, setResult] = useState(() => (pick ? { film: pick } : null));
@@ -83,12 +82,10 @@ export default function FaceOff({ films, label, pick, onPick, takeTap, run, onNe
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => films.forEach(m => { if (m.poster_path) new Image().src = poster(m.poster_path, 'w342'); }), [films]);
 
-  // Matches go in order: the first round's, then their winners'. All of it follows from the picks.
-  const field = [...order, ...picks];
-  const match = picks.length, pair = [field[match * 2], field[match * 2 + 1]];
+  const match = picks.length, pair = pairIn(draw, picks, match);
   let round = films.length / 2, nth = match;
   while (nth >= round && round > 1) { nth -= round; round /= 2; }
-  const out = new Set(picks.map((won, i) => (field[i * 2] === won ? field[i * 2 + 1] : field[i * 2]).film_key));
+  const out = new Set(picks.map((won, i) => pairIn(draw, picks, i).find(m => m !== won).film_key));
   if (chosen) out.add(pair.find(m => m !== chosen).film_key);
 
   useEffect(() => { run(result ? REVEAL_MS : null); }, [result, run]);
@@ -102,7 +99,7 @@ export default function FaceOff({ films, label, pick, onPick, takeTap, run, onNe
     if (chosen) return;
     setChosen(film);
     const final = round === 1;
-    if (final) onPick(film);
+    if (final) onPick(placesOf(draw, [...picks, film]));
     timer.current = setTimeout(() => {
       if (final) setResult({ film, beaten: pair.find(m => m !== film) });
       else setPicks(p => [...p, film]);
@@ -114,13 +111,9 @@ export default function FaceOff({ films, label, pick, onPick, takeTap, run, onNe
   return (
     <div className="faceoff">
       <AnimatePresence mode="wait">
-        {result ? <Winner key="winner" film={result.film} beaten={result.beaten} label={label} onAgain={again} /> : (
+        {result ? <Winner key="winner" film={result.film} beaten={result.beaten} label={`Your ${title[0].toLowerCase()}${title.slice(1)}`} onAgain={again} /> : (
           <motion.div key="choose" className="choose" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.22 } }}>
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.div key={round} className={`kicker ${round === 1 ? 'gold' : ''}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={{ duration: 0.3 }}>
-                {ROUNDS[round]}{round > 1 && <span> · {nth + 1} of {round}</span>}
-              </motion.div>
-            </AnimatePresence>
+            <motion.div className="kicker gold" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>{title}</motion.div>
             <motion.h2 initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}>Which did you love more?</motion.h2>
             <div className={`ring ${round === 1 ? 'final' : ''}`}>
               <AnimatePresence mode="popLayout">
@@ -131,8 +124,13 @@ export default function FaceOff({ films, label, pick, onPick, takeTap, run, onNe
                 </motion.div>
               </AnimatePresence>
             </div>
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.div key={round} className="round" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={{ duration: 0.3 }}>
+                {ROUNDS[round]}{round > 1 && ` ${nth + 1} of ${round}`}
+              </motion.div>
+            </AnimatePresence>
             <motion.div className="bracket" aria-hidden="true" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6, duration: 0.5 }}>
-              {order.map(m => <span key={m.film_key} className={out.has(m.film_key) ? 'out' : pair.includes(m) ? 'up' : ''}>{m.poster_path && <img src={poster(m.poster_path, 'w92')} alt="" />}</span>)}
+              {draw.map(m => <span key={m.film_key} className={out.has(m.film_key) ? 'out' : pair.includes(m) ? 'up' : ''}>{m.poster_path && <img src={poster(m.poster_path, 'w92')} alt="" />}</span>)}
             </motion.div>
             <motion.div className="skip" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }}><button onClick={onNext}>Skip</button></motion.div>
           </motion.div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { createBook } from '../lib/book3d.js';
 import { OPENING, flipPlan } from '../lib/flipbook.js';
@@ -117,9 +117,11 @@ export default function StoryBook({ reel, own, year, soFar, username, theme, tak
   const yearly = year === 'all';
   const steps = useMemo(() => (yearly ? [...new Set(reel.map(m => m.date.slice(0, 4)))] : MONTHS_SHORT), [reel, yearly]);
 
-  useEffect(() => {
+  // A layout effect, so that it's stopped before what it draws on is gone.
+  useLayoutEffect(() => {
     const canvas = document.createElement('canvas');
-    holder.current.append(canvas);
+    const view = holder.current;            // the ref is let go before this is cleaned up
+    view.append(canvas);
     let book = null;
     try { book = createBook(canvas); } catch { /* no book, then */ }
     if (!book) { now.current.onNext(); return () => canvas.remove(); }
@@ -194,9 +196,9 @@ export default function StoryBook({ reel, own, year, soFar, username, theme, tak
 
     // ── How sharp: less if this phone can't keep up.
     let sharpness = Math.min(window.devicePixelRatio || 1, 2.5), seen = 0, spent = 0;
-    const fit = () => book.resize(holder.current.clientWidth, holder.current.clientHeight, sharpness);
+    const fit = () => book.resize(view.clientWidth, view.clientHeight, sharpness);
     const sizes = new ResizeObserver(fit);
-    sizes.observe(holder.current);
+    sizes.observe(view);
     fit();
     const keepUp = (dt) => {
       seen += 1; spent += dt;
@@ -211,7 +213,7 @@ export default function StoryBook({ reel, own, year, soFar, username, theme, tak
     const mouse = { x: 0, y: 0 };
     const follow = (e) => {
       if (e.pointerType !== 'mouse') return;
-      const box = holder.current.getBoundingClientRect();
+      const box = view.getBoundingClientRect();
       mouse.x = Math.max(-1, Math.min(1, (e.clientX - box.left - box.width / 2) / box.width));
       mouse.y = Math.max(-1, Math.min(1, (e.clientY - box.top - box.height / 2) / box.height));
     };

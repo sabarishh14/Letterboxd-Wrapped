@@ -436,6 +436,10 @@ body:has(.timeline.stuck) .topbar { border-bottom-color: transparent; }
 .kv span:first-child { color: var(--text2); }
 .row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 
+/* New, Old is gold and Rewatched go under their heading when there's no room beside it. */
+.stats-section-header:has(.stats-section-toggles) { flex-wrap: wrap; row-gap: 0.75rem; }
+.stats-toggle-btn { white-space: nowrap; }
+
 /* ── Wrapped story ─────────────────────────────────────────────────────── */
 .wrapped { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #050608; }
 .story { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; position: relative; width: min(440px, 100vw); height: min(820px, 100dvh); overflow: hidden; overflow: clip; color: #fff; border-radius: clamp(0px, (100vw - 480px) * 999, 28px); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.7); }
@@ -504,13 +508,21 @@ body:has(.timeline.stuck) .topbar { border-bottom-color: transparent; }
 .share-card .collage img { width: 100%; height: 100%; object-fit: cover; }
 .share-card > *:not(.collage) { position: relative; }
 .share-card .stat { display: flex; flex-direction: column; justify-content: space-between; padding: 0.7rem 0.8rem; }
-.card-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; }
-.card-head.picked .kicker { font-size: 0.64rem !important; letter-spacing: 0.07em !important; white-space: nowrap; }
-@media (max-width: 350px) { .card-head.picked .kicker { font-size: 0.55rem !important; letter-spacing: 0.03em !important; } }
-.card-pick { flex: 0 0 auto; width: 76px; text-align: center; }
+.card-head { display: flex; align-items: center; gap: 8px; margin: 5px 0 0.9rem; }
+.card-head > :first-child { flex: 1; min-width: 0; }
+.card-count { font-family: var(--font-display); font-weight: 800; font-size: 3.4rem; line-height: 1; }
+:root:not([data-theme="lb"]) .picks-2 .card-count { font-size: 2.8rem; }
+.card-pick { flex: 0 0 auto; width: 66px; text-align: center; }
 .card-pick img, .card-pick i { display: block; width: 100%; aspect-ratio: 2 / 3; border: 2px solid #f7d56b; border-radius: 9px; object-fit: cover; background: rgba(255, 255, 255, 0.16); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
 .card-pick i { padding: 5px; overflow: hidden; font-size: 0.62rem; font-style: normal; font-weight: 700; line-height: 1.2; text-align: left; }
-.card-pick span { display: block; margin-top: 4px; color: #f7d56b; font-size: 0.68rem; font-weight: 800; white-space: nowrap; }
+.card-pick span { display: block; margin: 4px -4px 0; color: #f7d56b; font-size: 0.64rem; font-weight: 800; white-space: nowrap; }
+@media (max-width: 350px) {
+  .picks-2 .card-count { font-size: 2.6rem; }
+  :root:not([data-theme="lb"]) .picks-2 .card-count { font-size: 2.1rem; }
+  .picks-2 > :first-child { font-size: 0.85rem; }
+  .picks-2 .card-pick { width: 56px; }
+  .picks-2 .card-pick span { font-size: 0.56rem; }
+}
 .card-films { margin-top: 0.9rem; }
 .card-films > span { display: block; margin-bottom: 0.45rem; font-size: 0.82rem; font-weight: 700; }
 .card-films > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
@@ -548,6 +560,17 @@ body:has(.timeline.stuck) .topbar { border-bottom-color: transparent; }
 .choose, .winner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.7rem; padding: 70px 20px 24px; }
 .slide .choose h2 { font-size: min(1.8rem, (100vw - 40px) / 12.2); white-space: nowrap; }
 :root:not([data-theme="lb"]) .slide .choose h2 { font-size: min(1.3rem, (100vw - 32px) / 19.2); }
+.kinds { margin-top: 0.4rem; }
+.kinds-bar { display: flex; gap: 3px; height: 12px; }
+.kinds-bar i { flex: 1 1 0; min-width: 6px; border-radius: 4px; transform-origin: left; }
+.kinds .new { background: #fff; }
+.kinds .old { background: #f7d56b; }
+.kinds .again { background: rgba(255, 255, 255, 0.42); }
+.kinds-names { display: flex; justify-content: space-between; gap: 0.75rem; margin-top: 0.7rem; }
+.kinds-names b { display: block; font-family: var(--font-display); font-size: 1.5rem; line-height: 1.1; }
+.kinds-names small { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+.kinds-names small i { width: 9px; height: 9px; border-radius: 3px; }
+.choose .round { min-height: 1.3em; font-size: 0.9rem; font-weight: 700; opacity: 0.85; }
 .choose .kicker.gold { color: #f7d56b; opacity: 1; }
 .ring { position: relative; width: 100%; margin: 1.5rem 0 0.4rem; perspective: 1100px; }
 .ring::before { content: ''; position: absolute; inset: -18% -20%; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.2), transparent); opacity: 0; transition: opacity 0.6s; }

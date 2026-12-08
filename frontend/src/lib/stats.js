@@ -6,7 +6,7 @@
  * release days, last year alongside, milestones, every day, places and decades.
  */
 import { chartWeek, isoDay, languageLabel, parseDay } from './format.js';
-import { daysLate, firstWatches, isFirstDay, isNewIn, isTheatre, otherTags, peopleOn } from './diary.js';
+import { daysLate, firstWatches, isFirstDay, isTheatre, kindIn, otherTags, peopleOn } from './diary.js';
 
 const yearOf = (iso) => Number(iso.slice(0, 4));
 
@@ -115,16 +115,12 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
   // Between films with the same rating, the ones you gave a heart come first.
   const allRated = rated.sort((a, b) => b.rating - a.rating || loved.has(b.film_key) - loved.has(a.film_key));
   const highest_rated = allRated.slice(0, 20);
-  // The year's own films, and those from before it.
-  const firstEver = firstWatches(entries);
-  const newKeys = new Set(year === 'all' ? [] : uniqueKeys.filter(key => isNewIn(Number(year), films[key], firstEver[key], country)));
-  const fromBefore = (m) => m.release_year && m.release_year < Number(year) && !newKeys.has(m.film_key);
-  let highest_rated_current = highest_rated, highest_rated_older = [];
-  if (year !== 'all') {
-    highest_rated_current = allRated.filter(m => newKeys.has(m.film_key)).slice(0, 20);
-    const older = allRated.filter(fromBefore).slice(0, 20);
-    highest_rated_older = [...older, ...allRated.filter(m => !m.release_year)].slice(0, 20);
-  }
+  // A year's films by kind: its own, older ones seen for the first time, and ones seen before.
+  const firstEver = firstWatches(entries), kinds = {};
+  if (year !== 'all') for (const key of uniqueKeys) kinds[key] = kindIn(Number(year), films[key], firstEver[key], country);
+  const ofKind = (kind) => allRated.filter(m => kinds[m.film_key] === kind);
+  const howMany = (kind) => uniqueKeys.filter(key => kinds[key] === kind).length;
+  const highest_rated_by = { new: ofKind('new').slice(0, 20), old: ofKind('old').slice(0, 20), again: ofKind('again').slice(0, 20) };
 
   const by_week = Array(52).fill(0), by_day = Array(7).fill(0), by_month = Array(12).fill(0);
   for (const e of logs) {
@@ -256,7 +252,12 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
   const favourites = (keys, n) => [...new Set(keys)]
     .sort((a, b) => (bestEver[b] || 0) - (bestEver[a] || 0) || loved.has(b) - loved.has(a))
     .slice(0, n).map(key => card(firstLog[key]));
-  const month_best = by_month.map((_, i) => favourites(logs.filter(e => Number(e.date.slice(5, 7)) === i + 1).map(e => e.filmKey), 1)[0] || null);
+  // A month's best: between equals, a new film, then an older one seen for the first time, then a rewatch
+  // (also of a film first seen earlier that year), and then one with a heart.
+  const freshness = (e) => (firstEver[e.filmKey] === e ? ['new', 'old', 'again'].indexOf(kindIn(yearOf(e.date), filmOf(e), e, country)) : 2);
+  const bestOf = (watches) => [...watches].sort((a, b) => (bestEver[b.filmKey] || 0) - (bestEver[a.filmKey] || 0)
+    || freshness(a) - freshness(b) || loved.has(b.filmKey) - loved.has(a.filmKey))[0];
+  const month_best = by_month.map((n, i) => (n ? card(bestOf(logs.filter(e => Number(e.date.slice(5, 7)) === i + 1))) : null));
 
   const places = {}, decades = {};
   for (const key of uniqueKeys) {
@@ -272,31 +273,38 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
   // the favourite from: between equals, one with a heart, then watched more, then seen in a theatre.
   const reel = [], times = {}, trips = {};
   for (const e of logs) {
-    if (!times[e.filmKey]) reel.push({ ...card(e), date: e.date, rating: bestEver[e.filmKey] || null, liked: loved.has(e.filmKey), is_new: newKeys.has(e.filmKey) });
+    if (!times[e.filmKey]) reel.push({ ...card(e), date: e.date, rating: bestEver[e.filmKey] || null, liked: loved.has(e.filmKey), kind: kinds[e.filmKey] });
     times[e.filmKey] = (times[e.filmKey] || 0) + 1;
     if (isTheatre(e)) trips[e.filmKey] = 1;
   }
   const ranked = [...allRated].sort((a, b) => b.rating - a.rating || loved.has(b.film_key) - loved.has(a.film_key)
     || times[b.film_key] - times[a.film_key] || (trips[b.film_key] || 0) - (trips[a.film_key] || 0));
-  const contenders = ranked.slice(0, [8, 4, 2].find(n => ranked.length >= n) || 0);
+  const bracket = (list, most) => list.slice(0, [8, 4, 2].find(n => n <= most && list.length >= n) || 0);
+  const rankedOf = (kind) => ranked.filter(m => kinds[m.film_key] === kind);
+  const contenders = bracket(year === 'all' ? ranked : rankedOf('new'), 8), old_contenders = bracket(rankedOf('old'), 4);
+  // What you went back to, with how often it's in the diary by then (and once more if that began with a rewatch).
+  const everWatched = {};
+  if (year !== 'all') for (const e of entries) if (yearOf(e.date) <= Number(year)) everWatched[e.filmKey] = (everWatched[e.filmKey] || 0) + 1;
+  const again = reel.filter(m => m.kind === 'again')
+    .map(m => ({ ...m, times: everWatched[m.film_key] + (firstEver[m.film_key].rewatch ? 1 : 0), at_least: Boolean(firstEver[m.film_key].rewatch) }))
+    .sort((a, b) => b.times - a.times || times[b.film_key] - times[a.film_key] || (b.rating || 0) - (a.rating || 0)).slice(0, 5);
 
   const ratings = logs.filter(e => e.rating > 0).map(e => e.rating);
   const fiveStars = new Set(logs.filter(e => e.rating === 5).map(e => e.filmKey)).size;
-  const newReleases = year === 'all' ? null : newKeys.size;
 
   return {
     year: String(year), available_years, today: isoDay(today),
     total_entries, total_reviews, total_likes, total_minutes, total_hours, films_logged,
     avg_per_month, avg_per_week,
-    highest_rated, highest_rated_current, highest_rated_older,
+    highest_rated, highest_rated_by,
     by_week, by_month, month_best, month_visits, by_day, rating_distribution, theatre_stats,
     extremes: { longest, shortest, oldest, newest },
     films_by_year, films_by_language, all_languages, films_by_country, films_by_decade, most_rewatched, longest_streak,
     people, first_day, first_days, compare, milestones, next_milestone, by_date, theatre_days,
     wrapped: {
       top_all: topFive(allRated),
-      top_released: topFive(allRated.filter(m => newKeys.has(m.film_key))),
-      top_older: topFive(year === 'all' ? [] : allRated.filter(fromBefore)),
+      top_released: topFive(ofKind('new')),
+      top_older: topFive(ofKind('old')),
       top_directors: people.directors.slice(0, 5).map(({ name, count, films: of }) => ({ name, count, films: of })),
       top_genres: topCounts(genres, 5),
       first: logs.length ? { ...card(logs[0]), date: logs[0].date } : null,
@@ -304,9 +312,9 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
       average_rating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 100) / 100 : null,
       five_stars: fiveStars,
       rewatches: logs.filter(e => e.rewatch).length,
-      new_releases: newReleases,
       matched: uniqueKeys.filter(k => films[k]).length,
-      reel, contenders,
+      kinds: year === 'all' ? null : { new: howMany('new'), old: howMany('old'), again: howMany('again') },
+      reel, contenders, old_contenders, again,
     },
   };
 }

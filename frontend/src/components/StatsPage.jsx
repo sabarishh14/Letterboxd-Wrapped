@@ -116,11 +116,16 @@ function Unmatched({ list, onRetry, onOpen }) {
   );
 }
 
+const KINDS = [['new', 'New', 'Films that came out that year, in theatres or online'], ['old', 'Old is gold', 'Older films you saw for the first time'], ['again', 'Rewatched', 'Films you had already seen before that year']];
+
 export default function StatsPage({ stats: d, year, country, years, setYear, onPlay, onOpen, onFilter, unmatched, onRetry, hasFeedOnly, noUsername, syncing }) {
-  const [hrFilter, setHrFilter] = useState('current');
-  useEffect(() => setHrFilter('current'), [year]);
+  const [kind, setKind] = useState('new');
+  useEffect(() => setKind('new'), [year]);
   const filterTo = (slice) => onFilter({ year, ...slice });
-  const highest = year === 'all' ? d.highest_rated : hrFilter === 'current' ? d.highest_rated_current : d.highest_rated_older;
+  // Only the kinds of film there are, and the first of them if there are none of the one picked.
+  const kinds = year === 'all' ? [] : KINDS.filter(([k]) => d.highest_rated_by[k].length);
+  const shownKind = kinds.some(([k]) => k === kind) ? kind : kinds[0]?.[0];
+  const highest = shownKind ? d.highest_rated_by[shownKind] : d.highest_rated;
 
   return (
     <div className="stats-container">
@@ -200,10 +205,9 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
             <Reveal>
               <div className="stats-section-header">
                 <span className="stats-section-title">🏆 Highest Rated Films</span>
-                {year !== 'all' && (
+                {kinds.length > 0 && (
                   <div className="stats-section-toggles">
-                    <button className={`stats-toggle-btn ${hrFilter === 'current' ? 'active' : ''}`} onClick={() => setHrFilter('current')}>{year}</button>
-                    <button className={`stats-toggle-btn ${hrFilter === 'older' ? 'active' : ''}`} onClick={() => setHrFilter('older')}>Older</button>
+                    {kinds.map(([k, label, hint]) => <button key={k} className={`stats-toggle-btn ${k === shownKind ? 'active' : ''}`} title={hint} aria-pressed={k === shownKind} onClick={() => setKind(k)}>{label}</button>)}
                   </div>
                 )}
               </div>
