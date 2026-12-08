@@ -156,13 +156,20 @@ export function isFirstDay(entry, film, country) {
   return !(late > 0) && [country, film?.countries?.[0]].some(place => film?.premieres?.[place]?.includes(entry.date));
 }
 
-/** Whether a watch is of one of that year's films: out that year, or out the year before and online
- *  that year (where the visitor is, or else in its own country, or else anywhere). Seeing one again
- *  doesn't make it new: it was the year before's. */
-export function isNewIn(year, entry, film, country) {
-  const out = film?.release_year || Number(entry.year);
+/** {film: its first watch in the diary}. */
+export function firstWatches(entries) {
+  const first = {};
+  for (const e of entries) if (!first[e.filmKey] || e.date < first[e.filmKey].date) first[e.filmKey] = e;
+  return first;
+}
+
+/** Whether a film is one of that year's: out that year, or out the year before, but online that year
+ *  (where the visitor is, or else in its own country, or else anywhere) and not seen until then.
+ *  `first` is its first watch in the whole diary. */
+export function isNewIn(year, film, first, country) {
+  const out = film?.release_year || Number(first.year);
   if (out === year) return true;
-  if (out !== year - 1 || entry.rewatch || !film?.online) return false;
+  if (out !== year - 1 || first.rewatch || Number(first.date.slice(0, 4)) !== year || !film?.online) return false;
   const { online } = film;
   return (online[country] || online[film.countries?.[0]] || Object.values(online).sort()[0] || '').startsWith(`${year}-`);
 }

@@ -261,20 +261,26 @@ test('story: the book has every film in order, and stops at the favourites', () 
 test('new releases: out this year, or last year and online this year; first day: a premiere too', () => {
   const on = (date, more = {}) => ({ filmKey: 'f', year: '2025', date, tags: [], ...more });
   const film = (more) => ({ release_year: 2025, countries: ['US'], ...more });
-  const isNew = (f, more) => isNewIn(2026, on('2026-02-10', more), f, 'IN');
+  const isNew = (f, more) => isNewIn(2026, f, on('2026-02-10', more), 'IN');
   assert.ok(isNew(film({ release_year: 2026 }), { rewatch: true }));
   assert.ok(isNew(film({ online: { IN: '2026-01-30', US: '2025-12-20' } })));          // where you are comes first
   assert.ok(!isNew(film({ online: { IN: '2025-12-31', US: '2026-01-30' } })));
   assert.ok(!isNew(film({ online: { US: '2025-11-30', FR: '2026-01-30' } })));         // then its own country
   assert.ok(isNew(film({ online: { FR: '2026-03-30', DE: '2026-01-02' } })));          // then whichever was first
-  assert.ok(!isNew(film({ online: { IN: '2026-01-30' } }), { rewatch: true }));        // already seen: last year's
+  // Already seen: last year's, whether or not the diary calls it a rewatch.
+  assert.ok(!isNew(film({ online: { IN: '2026-01-30' } }), { rewatch: true }));
+  assert.ok(!isNew(film({ online: { IN: '2026-01-30' } }), { date: '2025-12-19' }));
   assert.ok(!isNew(film({ release_year: 2024, online: { IN: '2026-01-30' } })));
-  assert.ok(!isNew(film({})) && !isNew(null) && isNewIn(2025, on('2025-03-01'), null, 'IN'));
+  assert.ok(!isNew(film({})) && !isNew(null) && isNewIn(2025, null, on('2025-03-01'), 'IN'));
 
   const films = { f: film({ online: { IN: '2026-01-30' } }) }, entries = [{ ...on('2026-02-10', { rating: 5 }), id: 'f', title: 'F' }];
   const s = computeStats(entries, films, '2026', new Date(2026, 11, 8), 'IN');
-  assert.deepEqual([s.highest_rated_current.length, s.highest_rated_older.length, s.wrapped.top_released.films.length, s.wrapped.top_older.films.length], [1, 0, 1, 0]);
+  assert.deepEqual([s.highest_rated_current.length, s.highest_rated_older.length, s.wrapped.top_released.films.length, s.wrapped.top_older.films.length, s.wrapped.reel[0].is_new], [1, 0, 1, 0, true]);
   assert.equal(applyFilter(entries, films, { newRelease: true }, contextOf(entries, 'IN')).length, 1);
+  const twice = [{ ...entries[0], id: 'before', date: '2025-12-19' }, ...entries];
+  const again = computeStats(twice, films, '2026', new Date(2026, 11, 8), 'IN');
+  assert.deepEqual([again.highest_rated_current.length, again.highest_rated_older.length, again.wrapped.reel[0].is_new], [0, 1, false]);
+  assert.deepEqual(applyFilter(twice, films, { newRelease: true }, contextOf(twice, 'IN')).map(e => e.date), ['2025-12-19']);
 
   const out = film({ releases: { IN: '2026-01-15' }, premieres: { IN: ['2025-12-12'], US: ['2026-01-08', '2026-01-16'], FR: ['2026-01-05'] } });
   const first = (date) => isFirstDay(on(date), out, 'IN');

@@ -7,7 +7,7 @@
  * Several picks mean any of them, or all at once for those in `together`. A single value does for
  * a list of one; a missing or empty one (or year 'all') doesn't filter.
  */
-import { isFirstDay, isNewIn, isTheatre, peopleOn } from './diary.js';
+import { firstWatches, isFirstDay, isNewIn, isTheatre, peopleOn } from './diary.js';
 import { MONTHS_LONG, WEEKDAYS_LONG, chartWeek, dayLabel, languageLabel, parseDay, starsLabel, weekLabel } from './format.js';
 import { countryLabel } from './region.js';
 
@@ -38,7 +38,7 @@ export const FILTERS = [
 
 // `beside`: the filter it sits next to.
 export const TOGGLES = [
-  { key: 'newRelease', beside: 'year', label: 'New releases', hint: 'Films you watched the year they came out, in theatres or online', is: (e, film, { country }) => isNewIn(Number(e.date.slice(0, 4)), e, film, country),
+  { key: 'newRelease', beside: 'year', label: 'New releases', hint: 'Films you watched the year they came out, in theatres or online', is: (e, film, { country, first }) => isNewIn(Number(e.date.slice(0, 4)), film, first[e.filmKey] || e, country),
     text: filter => (picksOf(filter, 'year').length === 1 ? `${picksOf(filter, 'year')[0]} releases` : 'New releases') },
   { key: 'theatre', label: 'Theatre', is: e => isTheatre(e) },
   { key: 'firstDay', group: 'watch', label: 'Release day', is: (e, film, { country }) => isFirstDay(e, film, country) },
@@ -81,7 +81,7 @@ export const listsFilms = (filter) => filter.view !== 'watches';
 export function contextOf(entries, country) {
   const onDay = {};
   for (const e of entries) onDay[e.date] = (onDay[e.date] || 0) + 1;
-  return { onDay, country };
+  return { onDay, country, first: firstWatches(entries) };
 }
 
 /** The days watched between, in words: "10 Mar 2026 to 30 Jun 2026", "From 10 Mar 2026", or null. */

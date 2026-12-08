@@ -100,12 +100,13 @@ const namePage = (film, font, plain) => paper((c, w, h) => {
 
 /**
  *   reel       the films, in the order watched
+ *   own        they're all that year's films
  *   soFar      the year isn't over
  *   takeTap    a ref: a function here gets every tap first, and returns true if it used it
  *   stopped    paused, or held
  *   progress(0 to 1), onNext, play (undo a pause)
  */
-export default function StoryBook({ reel, year, soFar, username, theme, takeTap, stopped, progress, onNext, play }) {
+export default function StoryBook({ reel, own, year, soFar, username, theme, takeTap, stopped, progress, onNext, play }) {
   const plan = useMemo(() => flipPlan(reel), [reel]);
   const [opened, setOpened] = useState(false);
   const holder = useRef(null), label = useRef(null), count = useRef(null), marks = useRef(null), caption = useRef(null), name = useRef(null), about = useRef(null);
@@ -179,7 +180,7 @@ export default function StoryBook({ reel, year, soFar, username, theme, takeTap,
       pages.set(0, book.texture(paper((c, w, h) => {
         const end = write(c, yearly ? 'All time' : year, w / 2, h * 0.3, { font, size: 104, width: w - 80 });
         star(c, w / 2, end + 34, 15);
-        write(c, `${plural(reel.length, 'film', 'films')}, in the order you watched them`, w / 2, end + 76, { font: plain, size: 29, width: w - 130, weight: 600, line: 1.35 });
+        write(c, `${plural(reel.length, 'film', 'films')}${own ? ` of ${year}` : ''}, in the order you watched them`, w / 2, end + 76, { font: plain, size: 29, width: w - 130, weight: 600, line: 1.35 });
       })));
       if (!films[lastPage - 2]) pages.set(lastPage - 1, book.texture(paper((c, w, h) => write(c, 'Fin.', w / 2, h * 0.43, { font, size: 62, width: w }))));
       pages.set(lastPage, book.texture(paper((c, w, h) => {

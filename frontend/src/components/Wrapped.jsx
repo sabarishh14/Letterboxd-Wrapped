@@ -14,6 +14,7 @@ import { MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, dayLabel, languageLabel, peak
 // A slide has its own time (ms), or is manual: it shows how far along it is and says when it's done.
 
 const SLIDE_MS = 6500;
+const THIN_BOOK = 10;      // films
 const LIST_MS = 9000;      // a top five with a list to open: time to read it, and to tap
 const PALETTES = {
   midnight: ['linear-gradient(160deg,#312e81,#6366f1 45%,#06b6d4)', 'linear-gradient(165deg,#4c1d95,#7c3aed 50%,#db2777)',
@@ -124,7 +125,10 @@ function buildSlides(d, year, book) {
   const w = d.wrapped;
   const label = year === 'all' ? 'all time' : year;
   const slides = [];
-  if (book) slides.push({ id: 'book', manual: true, render: (api) => <StoryBook reel={w.reel} year={year} soFar={year === d.today.slice(0, 4)} {...api} /> });
+  // The book is of the year's own films, not older ones watched in it, unless that'd make a very thin book.
+  const fresh = w.reel.filter(m => m.is_new), own = fresh.length >= THIN_BOOK;
+  const reel = own ? fresh : w.reel;
+  if (book) slides.push({ id: 'book', manual: true, render: (api) => <StoryBook reel={reel} own={own} year={year} soFar={year === d.today.slice(0, 4)} {...api} /> });
   else slides.push({ id: 'intro', render: () => (
     <>
       <motion.div className="kicker" {...rise(0.1)}>Letterboxd Wrapped</motion.div>

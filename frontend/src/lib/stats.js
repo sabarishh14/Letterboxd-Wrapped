@@ -6,7 +6,7 @@
  * release days, last year alongside, milestones, every day, places and decades.
  */
 import { chartWeek, isoDay, languageLabel, parseDay } from './format.js';
-import { daysLate, isFirstDay, isNewIn, isTheatre, otherTags, peopleOn } from './diary.js';
+import { daysLate, firstWatches, isFirstDay, isNewIn, isTheatre, otherTags, peopleOn } from './diary.js';
 
 const yearOf = (iso) => Number(iso.slice(0, 4));
 
@@ -116,7 +116,8 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
   const allRated = rated.sort((a, b) => b.rating - a.rating || loved.has(b.film_key) - loved.has(a.film_key));
   const highest_rated = allRated.slice(0, 20);
   // The year's own films, and those from before it.
-  const newKeys = new Set(year === 'all' ? [] : logs.filter(e => isNewIn(Number(year), e, filmOf(e), country)).map(e => e.filmKey));
+  const firstEver = firstWatches(entries);
+  const newKeys = new Set(year === 'all' ? [] : uniqueKeys.filter(key => isNewIn(Number(year), films[key], firstEver[key], country)));
   const fromBefore = (m) => m.release_year && m.release_year < Number(year) && !newKeys.has(m.film_key);
   let highest_rated_current = highest_rated, highest_rated_older = [];
   if (year !== 'all') {
@@ -267,11 +268,11 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
   const films_by_decade = Object.keys(decades).map(Number).sort((a, b) => b - a)
     .map(decade => ({ decade, count: decades[decade].length, top: favourites(decades[decade], 3) }));
 
-  // For the story. Its book: every film once, in the order first watched. And the best few, to choose
+  // For the story. Every film once, in the order first watched, for its book. And the best few, to choose
   // the favourite from: between equals, one with a heart, then watched more, then seen in a theatre.
   const reel = [], times = {}, trips = {};
   for (const e of logs) {
-    if (!times[e.filmKey]) reel.push({ ...card(e), date: e.date, rating: bestEver[e.filmKey] || null, liked: loved.has(e.filmKey) });
+    if (!times[e.filmKey]) reel.push({ ...card(e), date: e.date, rating: bestEver[e.filmKey] || null, liked: loved.has(e.filmKey), is_new: newKeys.has(e.filmKey) });
     times[e.filmKey] = (times[e.filmKey] || 0) + 1;
     if (isTheatre(e)) trips[e.filmKey] = 1;
   }
