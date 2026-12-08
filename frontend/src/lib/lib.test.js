@@ -6,6 +6,7 @@ import JSZip from 'jszip';
 import { parseCsv } from './csv.js';
 import { readExport, isTheatreTag, usernameOf, ExportError } from './letterboxdExport.js';
 import { mergeWatches, filmKeyOf, unmatchedFilms, isTheatre, titleMatched, isSeries, outdatedFilms, oneFilmEach } from './diary.js';
+import { flipPlan } from './flipbook.js';
 import { computeStats } from './stats.js';
 import { FILTERS, RATINGS, SORTS, applyFilter, choicesFor, contextOf, datesText, listsFilms, textOf, withDates } from './filters.js';
 import { themeOf } from './themes.js';
@@ -224,6 +225,37 @@ test('story: top fives by rating then heart, directors by films watched', () => 
   assert.deepEqual(computeStats(entries, films, 'all').wrapped.top_released, { films: [], also: [] });
   assert.deepEqual(s.wrapped.top_directors.map(d => [d.name, d.count]),
     [['Most Watched', 3], ['Better Liked', 2], ['Adds Up', 2], ['One Film Wonder', 1]]);
+});
+
+test('story: the book has every film in order, and stops at the favourites', () => {
+  const films = {}, entries = [];
+  const add = (title, date, rating, more = {}) => {
+    const filmKey = filmKeyOf(title, '2020');
+    films[filmKey] = { tmdb_id: 1, release_year: 2020 };
+    entries.push({ id: title + date, filmKey, title, year: '2020', date, rating, tags: [], ...more });
+  };
+  add('A', '2026-01-02', 5);
+  add('B', '2026-01-05', 5);
+  add('C', '2026-02-01', 5, { liked: true });
+  add('B', '2026-02-03', 5);
+  add('D', '2026-02-04', 3);
+  add('E', '2026-02-05', null);
+  const w = computeStats(entries, films, '2026', new Date(2026, 11, 8)).wrapped;
+  assert.deepEqual(w.reel.map(m => [m.name, m.date]), [['A', '2026-01-02'], ['B', '2026-01-05'], ['C', '2026-02-01'], ['D', '2026-02-04'], ['E', '2026-02-05']]);
+  assert.deepEqual(w.contenders.map(m => m.name), ['C', 'B', 'A', 'D']);        // the heart, then watched twice
+
+  for (const n of [1, 2, 5, 24, 185, 900]) {
+    const reel = Array.from({ length: n }, (_, i) => ({ name: `Film ${i}`, rating: i % 9 === 4 ? 5 : 3, liked: i % 4 === 0 }));
+    const { films: inside, leaves, stops, length } = flipPlan(reel);
+    assert.equal(inside.length, Math.min(n, 200));
+    assert.deepEqual([inside[0].nth, inside[inside.length - 1].nth], [1, n]);
+    assert.equal(leaves.length, Math.ceil((inside.length + 1) / 2));
+    assert.ok(leaves.every((l, i) => !i || (l.start > leaves[i - 1].start && l.start + l.ms > leaves[i - 1].start + leaves[i - 1].ms)), 'leaves turn in order');
+    assert.ok(stops.every(s => s.film.rating === 5 && inside[s.page - 1] === s.film));
+    assert.equal(stops.length, { 1: 0, 2: 0, 5: 1, 24: 3, 185: 4, 900: 4 }[n]);
+    assert.ok(length < 18000, `${n} films take ${length} ms`);
+    if (process.env.SHOW) console.log(n, leaves.length, 'leaves', Math.round(length), 'ms, sharp', flipPlan(reel).slow.size);
+  }
 });
 
 test('more stats: people, release days, last year, milestones, places and decades', () => {

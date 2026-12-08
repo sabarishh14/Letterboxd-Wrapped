@@ -265,6 +265,18 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
   const films_by_decade = Object.keys(decades).map(Number).sort((a, b) => b - a)
     .map(decade => ({ decade, count: decades[decade].length, top: favourites(decades[decade], 3) }));
 
+  // For the story. Its book: every film once, in the order first watched. And the best few, to choose
+  // the favourite from: between equals, one with a heart, then watched more, then seen in a theatre.
+  const reel = [], times = {}, trips = {};
+  for (const e of logs) {
+    if (!times[e.filmKey]) reel.push({ ...card(e), date: e.date, rating: bestEver[e.filmKey] || null, liked: loved.has(e.filmKey) });
+    times[e.filmKey] = (times[e.filmKey] || 0) + 1;
+    if (isTheatre(e)) trips[e.filmKey] = 1;
+  }
+  const ranked = [...allRated].sort((a, b) => b.rating - a.rating || loved.has(b.film_key) - loved.has(a.film_key)
+    || times[b.film_key] - times[a.film_key] || (trips[b.film_key] || 0) - (trips[a.film_key] || 0));
+  const contenders = ranked.slice(0, [8, 4, 2].find(n => ranked.length >= n) || 0);
+
   const ratings = logs.filter(e => e.rating > 0).map(e => e.rating);
   const fiveStars = new Set(logs.filter(e => e.rating === 5).map(e => e.filmKey)).size;
   const newReleases = year === 'all' ? null : uniqueKeys.filter(k => films[k]?.release_year === Number(year)).length;
@@ -291,6 +303,7 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
       rewatches: logs.filter(e => e.rewatch).length,
       new_releases: newReleases,
       matched: uniqueKeys.filter(k => films[k]).length,
+      reel, contenders,
     },
   };
 }

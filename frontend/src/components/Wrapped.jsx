@@ -2,13 +2,16 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AnimatePresence, motion } from 'framer-motion';
 import { Download, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { toPng } from 'html-to-image';
+import FaceOff from './FaceOff.jsx';
 import { Face } from './StatsMore.jsx';
-import { CountUp, Stars } from './ui.jsx';
+import StoryBook from './StoryBook.jsx';
+import { CountUp, Stars, reducedMotion } from './ui.jsx';
 import popcorn from '../assets/popcorn.png';
 import { MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, dayLabel, languageLabel, peakIndex, plural, poster, releaseLabel } from '../lib/format.js';
 
 // Wrapped: the year's stats as a story of full-screen slides. Each slide is
 // shown only when there's something to say; the last is a card to save.
+// A slide has its own time (ms), or is manual: it shows how far along it is and says when it's done.
 
 const SLIDE_MS = 6500;
 const LIST_MS = 9000;      // a top five with a list to open: time to read it, and to tap
@@ -117,11 +120,12 @@ function topSlide(id, kicker, title, { films, also }) {
   ) };
 }
 
-function buildSlides(d, year) {
+function buildSlides(d, year, book) {
   const w = d.wrapped;
   const label = year === 'all' ? 'all time' : year;
   const slides = [];
-  slides.push({ id: 'intro', render: () => (
+  if (book) slides.push({ id: 'book', manual: true, render: (api) => <StoryBook reel={w.reel} year={year} soFar={year === d.today.slice(0, 4)} {...api} /> });
+  else slides.push({ id: 'intro', render: () => (
     <>
       <motion.div className="kicker" {...rise(0.1)}>Letterboxd Wrapped</motion.div>
       <motion.div className="huge" initial={{ opacity: 0, scale: 0.4, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }}
@@ -182,6 +186,12 @@ function buildSlides(d, year) {
   if (enough(released)) slides.push(topSlide('released', `Top ${released.films.length} of ${year}`, 'Your favourite new releases', released));
   if (enough(older)) slides.push(topSlide('older', 'Old is gold', `Your top ${older.films.length} from before ${year}`, older));
   if (!enough(released) && !enough(older) && enough(top)) slides.push(topSlide('favourites', `Your top ${top.films.length}`, 'The ones you loved most', top));
+
+  if (w.contenders.length) {
+    slides.push({ id: 'faceoff', manual: true, render: ({ pick, ...api }) => (
+      <FaceOff films={w.contenders} label={year === 'all' ? 'Your favourite film' : `Your film of ${year}`} pick={w.reel.find(m => m.film_key === pick)} {...api} />
+    ) });
+  }
 
   // Once doesn't make someone your director.
   const directors = w.top_directors.filter(x => x.count >= 2).slice(0, 3);
@@ -329,8 +339,9 @@ function buildSlides(d, year) {
   return slides;
 }
 
-function Summary({ d, year, label, onReplay, background }) {
+function Summary({ d, year, label, pick, onReplay, background }) {
   const card = useRef(null);
+  const favourite = d.wrapped.reel.find(m => m.film_key === pick);
   const [saving, setSaving] = useState(false);
   const posters = d.highest_rated.filter(m => m.poster_path).slice(0, 10);
   const released = d.wrapped.top_released.films;
@@ -351,9 +362,19 @@ function Summary({ d, year, label, onReplay, background }) {
     <>
       <motion.div ref={card} className="share-card" {...pop(0.1)} style={{ background: `linear-gradient(rgba(0,0,0,.42), rgba(0,0,0,.42)), ${background}` }}>
         <div className="collage">{posters.map(m => <img key={m.movie_id} src={poster(m.poster_path, 'w185')} alt="" />)}</div>
-        <div className="kicker" style={{ fontSize: '0.75rem', fontWeight: 800, letterSpacing: '.14em', textTransform: 'uppercase', opacity: 0.85 }}>Letterboxd Wrapped · {label}</div>
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '3.4rem', lineHeight: 1 }}>{d.films_logged}</div>
-        <div style={{ fontWeight: 700, marginBottom: '0.9rem' }}>{d.films_logged === 1 ? 'film' : 'films'} on {plural(Object.keys(d.by_date).length, 'day', 'days')} · {d.total_hours.toLocaleString('en-IN')} hours</div>
+        <div className={`card-head ${favourite ? 'picked' : ''}`}>
+          <div>
+            <div className="kicker" style={{ fontSize: '0.75rem', fontWeight: 800, letterSpacing: '.14em', textTransform: 'uppercase', opacity: 0.85 }}>Letterboxd Wrapped · {label}</div>
+            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '3.4rem', lineHeight: 1 }}>{d.films_logged}</div>
+            <div style={{ fontWeight: 700 }}>{d.films_logged === 1 ? 'film' : 'films'} on {plural(Object.keys(d.by_date).length, 'day', 'days')}{favourite ? <br /> : ' · '}{d.total_hours.toLocaleString('en-IN')} hours</div>
+          </div>
+          {favourite && (
+            <div className="card-pick">
+              {favourite.poster_path ? <img src={poster(favourite.poster_path, 'w342')} alt={favourite.name} /> : <i>{favourite.name}</i>}
+              <span>{year === 'all' ? 'My favourite' : `Film of ${year}`}</span>
+            </div>
+          )}
+        </div>
         <div className="grid2">
           <div className="stat"><Fit max={22} lines={2}>{director?.name || d.wrapped.top_genres[0]?.name || '—'}</Fit><span>{director || !d.wrapped.top_genres[0] ? 'top director' : 'top genre'}</span></div>
           <div className="stat"><Fit max={22}>{month >= 0 ? MONTHS_LONG[month] : '—'}</Fit><span>busiest month</span></div>
@@ -375,41 +396,65 @@ function Summary({ d, year, label, onReplay, background }) {
   );
 }
 
-export default function Wrapped({ stats, year, theme, onClose }) {
-  const slides = useMemo(() => buildSlides(stats, year), [stats, year]);
+/** Whether the 3D book can be shown: not on a browser without WebGL 2, or for someone who wants less motion. */
+const canShowBook = () => !reducedMotion() && typeof WebGL2RenderingContext !== 'undefined' && typeof createImageBitmap === 'function';
+
+export default function Wrapped({ stats, year, theme, username, pick, onPick, onClose }) {
+  const slides = useMemo(() => buildSlides(stats, year, stats.wrapped.reel.length > 0 && canShowBook()), [stats, year]);
   const palette = PALETTES[theme === 'lb' ? 'lb' : 'midnight'];
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);       // with the button: stays until play
   const [held, setHeld] = useState(false);           // with a finger: until it lets go
-  const [elapsed, setElapsed] = useState(0);
   const [more, setMore] = useState(null);
+  const [own, setOwn] = useState(null);              // the time a manual slide asked for
+  const [replays, setReplays] = useState(0);
   const slide = slides[index];
-  const slideMs = slide.ms || SLIDE_MS;
+  const slideMs = slide.manual ? own : slide.ms || SLIDE_MS;
+  const stopped = paused || held || Boolean(more);
   // Holding pauses; letting go after a hold doesn't also skip, like a story.
   const heldSince = useRef(0);
   const hold = { onPointerDown: () => { heldSince.current = Date.now(); setHeld(true); },
                  onPointerUp: () => setHeld(false), onPointerLeave: () => setHeld(false), onPointerCancel: () => setHeld(false) };
-  const tap = (step) => () => { if (Date.now() - heldSince.current < 300) go(step); };
+  // A slide can use a tap itself (to open the book, say).
+  const takeTap = useRef(null);
+  const move = (step, how) => { if (!takeTap.current?.(step, how)) go(step); };
+  const tap = (step) => () => { if (Date.now() - heldSince.current < 300) move(step, 'tap'); };
 
+  // The bars are set by hand: drawing the whole story again for each step of them would cost smoothness.
+  const bars = useRef(null), elapsed = useRef(0), shown = useRef('');
+  const key = `${slide.id}-${replays}`;
+  const progress = useCallback((part) => {
+    // A slide on its way out may still be counting.
+    if (shown.current === key) bars.current.children[index].firstChild.style.transform = `scaleX(${part})`;
+  }, [index, key]);
   const go = useCallback((step) => {
-    setElapsed(0);
-    setIndex(i => Math.max(0, Math.min(slides.length - 1, i + step)));
-  }, [slides.length]);
+    // Back from the first slide starts it again.
+    if (index + step < 0) setReplays(n => n + 1);
+    setOwn(null);
+    setIndex(Math.max(0, Math.min(slides.length - 1, index + step)));
+  }, [index, slides.length]);
+  const replay = () => { setIndex(0); setOwn(null); setPaused(false); };
+  const run = useCallback((ms) => { elapsed.current = 0; setOwn(ms); if (!ms) progress(0); }, [progress]);
+
+  useLayoutEffect(() => {
+    elapsed.current = 0;
+    shown.current = key;
+    [...bars.current.children].forEach((bar, i) => { bar.firstChild.style.transform = `scaleX(${i < index || slides[i].last && i === index ? 1 : 0})`; });
+  }, [index, key, slides]);
 
   useEffect(() => {
-    if (paused || held || more || slide.last) return undefined;
-    const started = performance.now() - elapsed;
-    let frame;
+    if (stopped || slide.last || !slideMs) return undefined;
+    let last = performance.now(), frame;
     const tick = (now) => {
-      const t = now - started;
-      if (t >= slideMs) { go(1); return; }
-      setElapsed(t);
+      elapsed.current += Math.max(0, Math.min(100, now - last));      // not the time away in another tab
+      last = now;
+      if (elapsed.current >= slideMs) { go(1); return; }
+      progress(elapsed.current / slideMs);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, paused, held, more, slide.last, go]);
+  }, [slide, stopped, slideMs, go, progress]);
 
   // Ready before its slide comes up.
   useEffect(() => { new Image().src = popcorn; }, []);
@@ -420,24 +465,22 @@ export default function Wrapped({ stats, year, theme, onClose }) {
         if (e.key === 'Escape') setMore(null);
         return;
       }
-      if (e.key === 'ArrowRight' || e.key === ' ') go(1);
-      else if (e.key === 'ArrowLeft') go(-1);
+      // Space presses a button that has the focus.
+      if (e.key === 'ArrowRight' || (e.key === ' ' && !e.target.closest?.('.slide button'))) move(1, 'key');
+      else if (e.key === 'ArrowLeft') move(-1, 'key');
       else if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', key);
     document.body.style.overflow = 'hidden';
     return () => { window.removeEventListener('keydown', key); document.body.style.overflow = ''; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [go, onClose, more]);
 
   return (
     <motion.div className="wrapped" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.div className="story" initial={{ scale: 0.9, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', stiffness: 220, damping: 24 }}>
         <div className="story-bg" style={{ background: palette[index % palette.length] }} />
-        <div className="story-bars">
-          {slides.map((s, i) => (
-            <div key={s.id}><div style={{ width: i < index ? '100%' : i === index ? (slide.last ? '100%' : `${(elapsed / slideMs) * 100}%`) : '0%' }} /></div>
-          ))}
-        </div>
+        <div className="story-bars" ref={bars}>{slides.map(s => <div key={s.id}><div /></div>)}</div>
         <div className="story-top">
           <span>{year === 'all' ? 'All time' : year}</span>
           <span style={{ display: 'flex', gap: 6 }}>
@@ -448,8 +491,9 @@ export default function Wrapped({ stats, year, theme, onClose }) {
         <button className="story-tap left" aria-label="Back" onClick={tap(-1)} {...hold} />
         {!slide.last && <button className="story-tap right" aria-label="Next" onClick={tap(1)} {...hold} />}
         <AnimatePresence mode="wait">
-          <motion.div key={slide.id} className="slide" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.3 }}>
-            {slide.render({ onMore: setMore, onReplay: () => { setIndex(0); setElapsed(0); setPaused(false); }, background: palette[index % palette.length] })}
+          <motion.div key={key} className="slide" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.3 }}>
+            {slide.render({ onMore: setMore, onReplay: replay, background: palette[index % palette.length], theme, username, pick, onPick: film => onPick(film.film_key),
+              ...(slide.manual && { takeTap, stopped, progress, run, play: () => setPaused(false), onNext: () => go(1) }) })}
           </motion.div>
         </AnimatePresence>
         <AnimatePresence>{more && <MoreSheet films={more} onClose={() => setMore(null)} />}</AnimatePresence>

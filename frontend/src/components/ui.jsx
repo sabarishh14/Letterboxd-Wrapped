@@ -4,7 +4,7 @@ import { poster as posterUrl } from '../lib/format.js';
 import logoForDark from '../assets/letterboxd-logo-h-neg-rgb.svg';
 import logoForLight from '../assets/letterboxd-logo-h-pos-rgb.svg';
 
-const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+export const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** A number that counts up when it first shows, and eases to a new value (another year). From DailyTrack. */
 export function CountUp({ value, decimals = 0, duration = 900 }) {

@@ -22,7 +22,7 @@ const pageMotion = {
 };
 
 export default function App() {
-  const { ready, entries: all, films, settings, busy, setTheatre, retryUnmatched } = useStore();
+  const { ready, entries: all, films, settings, busy, setTheatre, retryUnmatched, updateSettings } = useStore();
   // Series (Letterboxd lists some miniseries) are kept, but nothing counts or shows them.
   const entries = useMemo(() => oneFilmEach(all.filter(e => !isSeries(films[e.filmKey])), films), [all, films]);
   const [page, setPage] = useState('stats');
@@ -81,7 +81,8 @@ export default function App() {
       </AnimatePresence>
       <AnimatePresence>{settingsOpen && <Settings key="settings" onClose={() => setSettingsOpen(false)} />}</AnimatePresence>
       <AnimatePresence>
-        {playing && <Wrapped key="wrapped" stats={stats} year={shownYear} theme={settings.theme} onClose={() => setPlaying(false)} />}
+        {playing && <Wrapped key="wrapped" stats={stats} year={shownYear} theme={settings.theme} username={settings.username}
+          pick={settings.favourites?.[shownYear]} onPick={key => updateSettings({ favourites: { ...settings.favourites, [shownYear]: key } })} onClose={() => setPlaying(false)} />}
       </AnimatePresence>
       <Busy />
       <Toast />
