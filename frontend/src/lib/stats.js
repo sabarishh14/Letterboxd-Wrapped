@@ -197,20 +197,22 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
     const f = films[key];
     (f?.genres || []).forEach(g => { genres[g] = (genres[g] || 0) + 1; });
   }
-  // People go by how many of their films you watched; your ratings only settle a tie.
+  // People go by how often you watched them, so a rewatch counts again. Level on that, whoever has
+  // more different films comes first, then whose films you rated higher.
   const mostSeen = (job) => {
     const found = new Map();
     for (const key of uniqueKeys) for (const p of peopleOn(films[key], job)) {
-      const person = found.get(p.name) || { name: p.name, photo: null, count: 0, given: [] };
-      person.count++;
+      const person = found.get(p.name) || { name: p.name, photo: null, count: 0, films: 0, given: [] };
+      person.count += watchCount[key];
+      person.films++;
       person.photo ||= p.photo || null;
       if (bestEver[key]) person.given.push(bestEver[key]);
       found.set(p.name, person);
     }
     const average = ({ given }) => (given.length ? given.reduce((a, b) => a + b, 0) / given.length : 0);
     return [...found.values()]
-      .sort((a, b) => b.count - a.count || average(b) - average(a) || (a.name < b.name ? -1 : 1))
-      .slice(0, 10).map(({ name, photo, count }) => ({ name, photo, count }));
+      .sort((a, b) => b.count - a.count || b.films - a.films || average(b) - average(a) || (a.name < b.name ? -1 : 1))
+      .slice(0, 10).map(({ name, photo, count, films: of }) => ({ name, photo, count, films: of }));
   };
   const people = { directors: mostSeen('directors'), leads: mostSeen('leads'), composers: mostSeen('composers') };
 
@@ -280,7 +282,7 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
       top_all: topFive(allRated),
       top_released: topFive(year === 'all' ? [] : allRated.filter(m => m.release_year === Number(year))),
       top_older: topFive(year === 'all' ? [] : allRated.filter(m => m.release_year && m.release_year < Number(year))),
-      top_directors: people.directors.slice(0, 5).map(({ name, count }) => ({ name, count })),
+      top_directors: people.directors.slice(0, 5).map(({ name, count, films: of }) => ({ name, count, films: of })),
       top_genres: topCounts(genres, 5),
       first: logs.length ? { ...card(logs[0]), date: logs[0].date } : null,
       last: logs.length ? { ...card(logs[logs.length - 1]), date: logs[logs.length - 1].date } : null,

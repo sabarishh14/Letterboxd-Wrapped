@@ -187,7 +187,7 @@ test('stats: the numbers DailyTrack shows', async () => {
   assert.equal(s.extremes.oldest.name, 'Heat');
   assert.equal(s.extremes.newest.name, 'Crouching Tiger, Hidden Dragon');
   assert.deepEqual(s.films_by_language.map(l => l.language).sort(), ['Chinese', 'English']);
-  assert.deepEqual(s.wrapped.top_directors[0], { name: 'Ang Lee', count: 1 });
+  assert.deepEqual(s.wrapped.top_directors[0], { name: 'Michael Mann', count: 2, films: 1 });
   assert.equal(s.wrapped.five_stars, 1);
 
   const all = computeStats(entries, films, 'all', today);
@@ -246,9 +246,9 @@ test('more stats: people, release days, last year, milestones, places and decade
   const s = computeStats(entries, films, '2026', new Date(2026, 5, 1), 'IN');
   assert.deepEqual(s.first_day.map(m => m.name), ['Day one', 'Preview', 'No date here']);
   assert.equal(s.first_days, 1);
-  assert.deepEqual(s.people.composers, [{ name: 'Anirudh', photo: '/a.jpg', count: 2 }]);
-  // Only the leads: Yogi Babu is in both films, billed fourth.
-  assert.deepEqual(s.people.leads.map(p => [p.name, p.count]), [['Vijay', 2], ['Arjun', 1], ['Nassar', 1], ['Simran', 1], ['Trisha', 1]]);
+  assert.deepEqual(s.people.composers, [{ name: 'Anirudh', photo: '/a.jpg', count: 3, films: 2 }]);
+  // Only the leads (Yogi Babu is in both films, billed fourth), and 'Day one' was watched twice.
+  assert.deepEqual(s.people.leads.map(p => [p.name, p.count]), [['Vijay', 3], ['Arjun', 2], ['Trisha', 2], ['Nassar', 1], ['Simran', 1]]);
   assert.deepEqual(s.people.directors.map(p => [p.name, p.count]), [['Ethan Coen', 2], ['Joel Coen', 1]]);
   assert.deepEqual([s.compare.before, s.compare.soFar, s.compare.now.films, s.compare.then.films], [2025, true, 5, 1]);
   assert.deepEqual([s.compare.until, s.compare.whole], ['2025-06-01', 2]);

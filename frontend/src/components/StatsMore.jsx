@@ -41,7 +41,7 @@ export function Face({ person, size = 'w185' }) {
   return src ? <img className="face" src={src} alt="" loading="lazy" /> : <span className="face" aria-hidden="true">{person.name.split(' ').map(w => w[0]).slice(0, 2).join('')}</span>;
 }
 
-/** Who you watched, and heard, the most. One film isn't a pattern, so it takes two. */
+/** Who you watched, and heard, the most, rewatches included. Once isn't a pattern, so it takes two. */
 export function People({ people, onOpen }) {
   const groups = [['leads', 'Most watched actors'], ['directors', 'Most watched directors'], ['composers', 'Most heard composers']]
     .map(([job, title]) => [job, title, people[job].filter(p => p.count > 1).slice(0, 5)]).filter(([, , list]) => list.length);
@@ -55,7 +55,7 @@ export function People({ people, onOpen }) {
             <h3>{title}</h3>
             {list.map(p => (
               <button key={p.name} onClick={() => onOpen({ job, name: p.name })} title={`See the films with ${p.name}`}>
-                <Face person={p} /><span>{p.name}</span><b>{p.count} films</b>
+                <Face person={p} /><span>{p.name}</span><b>{p.count} watches{p.films !== p.count && <small>{plural(p.films, 'film', 'films')}</small>}</b>
               </button>
             ))}
           </div>

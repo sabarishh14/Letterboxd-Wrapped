@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { motion } from 'framer-motion';
 import { ArrowUpDown, Heart, MessageSquareText, Popcorn, Repeat, Search, SlidersHorizontal, Star, Ticket, X } from 'lucide-react';
 import Dropdown from './Dropdown.jsx';
+import Timeline from './Timeline.jsx';
 import { Poster, Stars } from './ui.jsx';
 import { isTheatre } from '../lib/diary.js';
 import { FILTERS, RATINGS, SORTS, TOGGLES, activeFilters, activeToggles, applyFilter, choicesFor, contextOf, listsFilms, picksOf, ratedUpFrom, textOf } from '../lib/filters.js';
@@ -13,12 +15,17 @@ const VIEWS = [['films', 'Show once'], ['watches', 'Show each watch']];
 const monthIndex = (iso) => Number(iso.slice(5, 7)) - 1;
 
 /** Headings for a list in the order it was watched: months, or years when months would have a film or
- *  two each, or none. {length: how much of the date names one, counts: {'2026-11': 12}} */
+ *  two each, or none. [{key: '2026-11', start: where in the list, size, label, short, year}] */
 function headings(list) {
   for (const length of [7, 4]) {
-    const counts = {};
-    for (const e of list) counts[e.date.slice(0, length)] = (counts[e.date.slice(0, length)] || 0) + 1;
-    if (list.length >= 3 * Object.keys(counts).length) return { length, counts };
+    const heads = [];
+    list.forEach((e, start) => {
+      const key = e.date.slice(0, length);
+      if (heads.at(-1)?.key === key) { heads.at(-1).size++; return; }
+      const year = key.slice(0, 4), month = length === 7 ? monthIndex(e.date) : null;
+      heads.push({ key, start, size: 1, year, label: month == null ? year : `${MONTHS_LONG[month]} ${year}`, short: month == null ? year : MONTHS_SHORT[month] });
+    });
+    if (list.length >= 3 * heads.length) return heads;
   }
   return null;
 }
@@ -55,10 +62,10 @@ function StarPicker({ from, onPick }) {
   );
 }
 
-function Card({ e, film, times, theatre, byFilm, date, onOpen, index }) {
+// `rise`: its place among the first cards, which come in one after the other.
+const Card = memo(function Card({ e, film, times, theatre, byFilm, date, onOpen, rise }) {
   return (
-    <motion.button className="film-card" onClick={() => onOpen(e.filmKey)}
-      initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: Math.min(index % PAGE, 16) * 0.02 }}>
+    <button className={`film-card ${rise == null ? '' : 'rise'}`} style={rise ? { animationDelay: `${rise * 20}ms` } : undefined} onClick={() => onOpen(e.filmKey)}>
       <div className="poster">
         <Poster path={film?.poster_path} name={e.title} />
         <div className="badges">
@@ -70,9 +77,9 @@ function Card({ e, film, times, theatre, byFilm, date, onOpen, index }) {
       </div>
       <div className="title">{e.title}</div>
       <div className="meta"><span>{date}</span><Stars rating={e.rating} /></div>
-    </motion.button>
+    </button>
   );
-}
+});
 
 /** One filter's dropdown. Where a film can have several (its genres, its actors), two or more picks can
  *  mean any of them or all of them together. */
@@ -146,20 +153,24 @@ export default function FilmsPage({ entries, films, country, filter, setFilter, 
     ...on.filter(t => t.group).map(t => [t.key, t.label, () => setFilter({ ...filter, [t.key]: false })]),
   ];
 
-  const cards = [];
-  let head = null;
-  list.slice(0, shown).forEach((e, i) => {
-    const its = heads && e.date.slice(0, heads.length);
-    if (its !== head) {
-      head = its;
-      cards.push(<h3 key={its} className="films-month">{heads.length === 7 && MONTHS_LONG[monthIndex(e.date)]} {its.slice(0, 4)}<span>{byFilm ? plural(heads.counts[its], 'film', 'films') : plural(heads.counts[its], 'watch', 'watches')}</span></h3>);
-    }
-    const { times, theatre } = seen.get(e.filmKey);
-    cards.push(
-      <Card key={byFilm ? e.filmKey : e.id} e={e} film={films[e.filmKey]} times={times} theatre={byFilm ? theatre : isTheatre(e)} byFilm={byFilm}
-            date={`${Number(e.date.slice(8))} ${MONTHS_SHORT[monthIndex(e.date)]}${heads ? '' : ` ’${e.date.slice(2, 4)}`}`} onOpen={onOpen} index={i} />,
+  const counted = (n) => (byFilm ? plural(n, 'film', 'films') : plural(n, 'watch', 'watches'));
+  const starts = new Map((heads || []).map(h => [h.start, h]));
+  const cards = list.slice(0, shown).flatMap((e, i) => {
+    const { times, theatre } = seen.get(e.filmKey), h = starts.get(i);
+    const card = (
+      <Card key={byFilm ? e.filmKey : e.id} e={e} film={films[e.filmKey]} times={times} theatre={byFilm ? theatre : isTheatre(e)} byFilm={byFilm} onOpen={onOpen}
+            date={`${Number(e.date.slice(8))} ${MONTHS_SHORT[monthIndex(e.date)]}${heads ? '' : ` ’${e.date.slice(2, 4)}`}`} rise={i < PAGE ? Math.min(i, 16) : null} />
     );
+    return h ? [<h3 key={h.key} id={`films-${h.key}`} className="films-month">{h.label}<span>{counted(h.size)}</span></h3>, card] : [card];
   });
+
+  // The chain down the side, once there's enough to scroll through.
+  const stops = useMemo(() => (heads?.length >= 3 && list.length >= 24 ? heads.map(h => ({ ...h, count: counted(h.size) })) : null), [heads, list, byFilm]);
+  const reveal = (i) => {
+    const need = stops[i].start + stops[i].size + PAGE;
+    if (shown < Math.min(need, list.length)) flushSync(() => setShown(need));
+    return document.getElementById(`films-${stops[i].key}`);
+  };
 
   return (
     <div>
@@ -214,6 +225,7 @@ export default function FilmsPage({ entries, films, country, filter, setFilter, 
           </div>
         )
         : <div className="films-grid">{cards}</div>}
+      {stops && <Timeline stops={stops} reveal={reveal} />}
       {list.length > shown && (
         <div style={{ textAlign: 'center', marginTop: '1.5rem' }}>
           <button className="btn btn-ghost" onClick={() => setShown(s => s + PAGE)}>Show {Math.min(PAGE, list.length - shown)} more</button>

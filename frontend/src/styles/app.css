@@ -225,6 +225,7 @@
 .films-about > button { flex: 0 0 auto; font-weight: 600; color: var(--accent-text); }
 .films-month { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 0.6rem; margin-top: 0.9rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); font-family: var(--font-display); font-size: 1.05rem; }
 .films-month:first-child { margin-top: 0; }
+.films-month { scroll-margin-top: 86px; }
 .films-month span { font-family: var(--font-body); font-size: 0.82rem; font-weight: 500; color: var(--text2); }
 @media (max-width: 1100px) { .films-drops { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .films-panel { grid-template-columns: 1fr; } }
@@ -247,6 +248,38 @@
 .filter-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.6rem 0.4rem 0.8rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600; color: var(--accent-text); background: rgba(var(--accent-rgb), 0.12); border: 1px solid rgba(var(--accent-rgb), 0.3); }
 .filter-chip button { display: grid; place-items: center; color: inherit; opacity: 0.8; }
 .films-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 1rem; }
+.film-card.rise { animation: card-rise 0.3s ease backwards; }
+@keyframes card-rise { from { opacity: 0; transform: translateY(14px); } }
+/* The chain of months down the right side. --at is how far along it the scroll is, 0 to 1. */
+.timeline { --at: 0; position: fixed; z-index: 20; right: 0; top: calc(50% + 34px); transform: translateY(-50%); box-sizing: content-box; width: clamp(26px, 3vw, 46px); border-block: 14px solid transparent; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; outline: none; }
+.timeline::before, .timeline::after { content: ''; position: absolute; right: 7px; top: 0; width: 2px; height: 100%; border-radius: 2px; background: var(--border2); }
+.timeline::after { height: calc(var(--at) * 100%); background: var(--accent); }
+.timeline-stop { position: absolute; right: 4px; display: flex; align-items: center; gap: 3px; height: 0; }
+.timeline-stop i { z-index: 1; width: 8px; height: 8px; border-radius: 50%; background: var(--bg); border: 2px solid var(--text2); transition: transform 0.15s; }
+.timeline-stop:not(.named) i { width: 4px; height: 4px; margin-right: 2px; border: none; background: var(--text2); }
+.timeline-stop small { font-size: 0.62rem; font-weight: 600; line-height: 1; color: var(--text2); }
+.timeline-stop.here small, .timeline-stop.over small { color: var(--text); }
+.timeline-stop.over i { transform: scale(1.4); }
+.timeline-handle { position: absolute; z-index: 2; right: 1px; top: calc(var(--at) * 100%); display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; transform: translateY(-50%); background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.25); cursor: grab; transition: box-shadow 0.15s; }
+.timeline-handle svg { display: none; }
+.timeline.dragging, .timeline.dragging .timeline-handle { cursor: grabbing; }
+.timeline.dragging .timeline-handle, .timeline:focus-visible .timeline-handle { box-shadow: 0 0 0 7px rgba(var(--accent-rgb), 0.3); }
+.timeline-tip { position: absolute; z-index: 3; right: calc(100% + 6px); transform: translateY(-50%); display: flex; flex-direction: column; padding: 0.5rem 0.85rem; border-radius: 12px; background: var(--card); border: 1px solid var(--border2); box-shadow: var(--shadow); font-size: 0.95rem; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.timeline-tip span { font-size: 0.78rem; font-weight: 500; color: var(--text2); }
+@media (max-width: 1279px) { .timeline-tip { right: calc(100% + 28px); } .timeline-stop small { display: none; } .timeline:hover .timeline-stop small, .timeline.dragging .timeline-stop small { display: block; padding: 3px 6px; border-radius: 6px; background: var(--card); } }
+@media (max-width: 899px), (hover: none) {
+  .timeline { width: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+  .timeline.awake, .timeline.dragging { opacity: 1; }
+  .timeline::before, .timeline::after, .timeline-stop { opacity: 0; transition: opacity 0.2s; }
+  .timeline.dragging::before, .timeline.dragging::after, .timeline.dragging .timeline-stop { opacity: 1; }
+  .timeline-stop.named i { width: 6px; height: 6px; margin-right: 1px; }
+  .timeline-stop small { display: block; margin-right: 34px; padding: 4px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--border2); font-size: 0.72rem; color: var(--text3); }
+  .timeline-handle { right: 0; width: 34px; height: 48px; border-radius: 24px 0 0 24px; padding-left: 3px; background: var(--card); color: var(--text); border: 1px solid var(--border2); border-right: none; box-shadow: var(--shadow); pointer-events: none; }
+  .awake .timeline-handle, .dragging .timeline-handle { pointer-events: auto; touch-action: none; }
+  .timeline.dragging .timeline-handle { background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow); }
+  .timeline-handle svg { display: block; }
+  .timeline-tip { right: 104px; padding: 0.65rem 1.05rem; font-size: 1.1rem; }
+}
 .film-card { position: relative; display: flex; flex-direction: column; gap: 0.45rem; text-align: left; }
 .film-card .poster { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--card2); border: 1px solid var(--border); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s; }
 .film-card:hover .poster { transform: translateY(-4px); box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45); border-color: rgba(var(--accent-rgb), 0.6); }

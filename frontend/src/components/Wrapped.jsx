@@ -5,7 +5,7 @@ import { toPng } from 'html-to-image';
 import { Face } from './StatsMore.jsx';
 import { CountUp, Stars } from './ui.jsx';
 import popcorn from '../assets/popcorn.png';
-import { MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, dayLabel, languageLabel, peakIndex, poster, releaseLabel } from '../lib/format.js';
+import { MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, dayLabel, languageLabel, peakIndex, plural, poster, releaseLabel } from '../lib/format.js';
 
 // Wrapped: the year's stats as a story of full-screen slides. Each slide is
 // shown only when there's something to say; the last is a card to save.
@@ -177,7 +177,7 @@ function buildSlides(d, year) {
   if (enough(older)) slides.push(topSlide('older', 'Old is gold', `Your top ${older.films.length} from before ${year}`, older));
   if (!enough(released) && !enough(older) && enough(top)) slides.push(topSlide('favourites', `Your top ${top.films.length}`, 'The ones you loved most', top));
 
-  // One film doesn't make someone your director.
+  // Once doesn't make someone your director.
   const directors = w.top_directors.filter(x => x.count >= 2).slice(0, 3);
   const genres = w.top_genres.slice(0, 3);
   if (directors.length > 0 || genres.length > 0) {
@@ -192,7 +192,7 @@ function buildSlides(d, year) {
           <>
             <motion.div className="kicker" {...rise(0.1)}>{directors.length > 1 ? 'Your directors' : 'Your director'}</motion.div>
             <motion.p {...rise(0.2)}>The ones you watched most{year === 'all' ? '' : ` in ${year}`}.</motion.p>
-            {ranks(directors.map(x => ({ ...x, unit: ' films' })), 0.35)}
+            {ranks(directors.map(x => ({ ...x, unit: directors.some(y => y.count !== y.films) ? ' watches' : ' films' })), 0.35)}
           </>
         )}
         {genres.length > 0 && (
@@ -205,6 +205,7 @@ function buildSlides(d, year) {
     ) });
   }
 
+  const often = (p, text) => (p.count === p.films ? `${text} ${p.films} of your films` : `${p.count} watches of ${plural(p.films, 'film', 'films')}`);
   const [actor, composer] = [d.people.leads[0], d.people.composers[0]].map(p => (p?.count > 1 ? p : null));
   if (actor || composer) {
     const who = (person, text, delay) => (
@@ -214,8 +215,8 @@ function buildSlides(d, year) {
     );
     slides.push({ id: 'people', render: () => (
       <>
-        {actor && <><motion.div className="kicker" {...rise(0.1)}>Most watched actor</motion.div>{who(actor, `in ${actor.count} of your films`, 0.3)}</>}
-        {composer && <><motion.div className="kicker" {...rise(1)} style={actor && { marginTop: '1.2rem' }}>Most heard composer</motion.div>{who(composer, `music for ${composer.count} of your films`, 1.2)}</>}
+        {actor && <><motion.div className="kicker" {...rise(0.1)}>Most watched actor</motion.div>{who(actor, often(actor, 'in'), 0.3)}</>}
+        {composer && <><motion.div className="kicker" {...rise(1)} style={actor && { marginTop: '1.2rem' }}>Most heard composer</motion.div>{who(composer, often(composer, 'music for'), 1.2)}</>}
       </>
     ) });
   }
