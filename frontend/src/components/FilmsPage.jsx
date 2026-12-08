@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { motion } from 'framer-motion';
 import { ArrowUpDown, Grid2x2, Grid3x3, Heart, MessageSquareText, Popcorn, Repeat, Search, SlidersHorizontal, Sparkles, Star, Ticket, X } from 'lucide-react';
@@ -113,7 +113,50 @@ export default function FilmsPage({ entries, films, country, filter, setFilter, 
   const [shown, setShown] = useState(page);
   const [more, setMore] = useState(false);
   useEffect(() => setShown(page), [filter, q, sort, page]);
+
+  // Further down the list, the search and filters can be pulled down under the heading that stays there.
+  const [pulled, setPulled] = useState(null);                            // {top: where they go, room: the height they leave}
+  const chain = useRef(null), controls = useRef(null), pulledAt = useRef(0), settling = useRef(false);
+  const pull = () => {
+    if (pulled) { setPulled(null); return; }
+    pulledAt.current = window.scrollY;
+    setMore(false);
+    setPulled({ top: chain.current.under(), room: controls.current.offsetHeight });
+  };
+  // Goes somewhere once the list has changed, without that counting as scrolling away from the filters.
+  const settle = (then) => {
+    settling.current = true;
+    return requestAnimationFrame(() => {
+      then();
+      pulledAt.current = window.scrollY;
+      settling.current = false;
+    });
+  };
+  useLayoutEffect(() => {
+    if (!pulled) return undefined;
+    // Something was picked: the new list from its start, or the top of the page if it's a short one.
+    const frame = settle(() => {
+      chain.current?.jump(0);
+      if (chain.current?.stuck()) return;
+      setPulled(null);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [filter, q, sort]);
+  useEffect(() => {
+    if (!pulled) return undefined;
+    const scrolled = () => {
+      if (!settling.current && (Math.abs(window.scrollY - pulledAt.current) > 120 || !chain.current?.stuck())) setPulled(null);
+    };
+    const close = () => setPulled(null);
+    const narrow = window.matchMedia('(max-width: 760px)');
+    window.addEventListener('scroll', scrolled, { passive: true });
+    narrow.addEventListener('change', close);
+    return () => { window.removeEventListener('scroll', scrolled); narrow.removeEventListener('change', close); };
+  }, [pulled]);
+
   const resize = () => {
+    if (chain.current?.stuck()) { const { at } = chain.current; settle(() => chain.current?.jump(at)); }     // the same month, in the new size
     setCompact(!compact);
     try { localStorage.setItem(SIZE, compact ? 'normal' : 'compact'); } catch { /* private window: just for now */ }
   };
@@ -163,7 +206,18 @@ export default function FilmsPage({ entries, films, country, filter, setFilter, 
 
   const counted = (n) => (byFilm ? plural(n, 'film', 'films') : plural(n, 'watch', 'watches'));
   // Once there's enough to scroll through, the first heading is the one that stays, with the rest on its line.
-  const stops = useMemo(() => (heads?.length >= 3 && list.length >= 24 ? heads.map(h => ({ ...h, count: counted(h.size) })) : null), [heads, list, byFilm]);
+  // A list that isn't by month has only that one.
+  const stops = useMemo(() => {
+    if (list.length < 24) return null;
+    return (heads || [{ key: 'all', label: order.text, short: order.text, year: '', start: 0, size: list.length }]).map(h => ({ ...h, count: counted(h.size) }));
+  }, [heads, list, byFilm, order]);
+  const filtered = picked.filter(f => f.key !== 'year').length + on.length;
+  const tools = (
+    <button className={`timeline-tools ${pulled ? 'active' : ''}`} aria-expanded={!!pulled} aria-label="Search and filters" title="Search and filters"
+            onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); pull(); }}>
+      {pulled ? <X size={17} /> : <SlidersHorizontal size={17} />}{!pulled && filtered > 0 && <b>{filtered}</b>}
+    </button>
+  );
   const starts = new Map((heads || []).slice(stops ? 1 : 0).map(h => [h.start, h]));
   const cards = list.slice(0, shown).flatMap((e, i) => {
     const { times, theatre } = seen.get(e.filmKey), h = starts.get(i);
@@ -182,48 +236,52 @@ export default function FilmsPage({ entries, films, country, filter, setFilter, 
 
   return (
     <div>
-      <div className="films-toolbar">
-        <label className="field">
-          <Search size={16} style={{ color: 'var(--text2)' }} />
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search films or people" />
-          {q && <button className="field-clear" onClick={() => setQ('')} aria-label="Clear search"><X size={15} /></button>}
-        </label>
-        <Dropdown single label="Sort by" icon={<ArrowUpDown size={15} />} picked={[sort]} shown={order.text} choices={() => SORTS} onChange={([s]) => setSort(s)} />
-        <button className="dd-btn size-btn" onClick={resize} aria-pressed={compact} aria-label="Compact view" title={compact ? 'Bigger posters' : 'Smaller posters'}>{compact ? <Grid2x2 size={17} /> : <Grid3x3 size={17} />}</button>
-      </div>
-      <div className="films-main">
-        {FILTERS.filter(f => !f.group).flatMap(f => [drop(f), ...TOGGLES.filter(t => t.beside === f.key).map(toggle)])}
-        {TOGGLES.filter(t => !t.group && !t.beside).map(toggle)}
-        <button className="dd-btn more-btn" onClick={() => setMore(!more)} aria-expanded={more} aria-label={more ? 'Fewer filters' : 'More filters'}>
-          <SlidersHorizontal size={15} /><span>{more ? 'Fewer filters' : 'More filters'}</span>{chips.length > 0 && <b>{chips.length}</b>}
-        </button>
-      </div>
+      <div style={pulled ? { height: pulled.room } : undefined}>
+        <div ref={controls} className={`films-controls ${pulled ? 'pulled' : ''}`} style={pulled ? { top: pulled.top, '--top': `${pulled.top}px` } : undefined}>
+          <div className="films-toolbar">
+            <label className="field">
+              <Search size={16} style={{ color: 'var(--text2)' }} />
+              <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search films or people" />
+              {q && <button className="field-clear" onClick={() => setQ('')} aria-label="Clear search"><X size={15} /></button>}
+            </label>
+            <Dropdown single label="Sort by" icon={<ArrowUpDown size={15} />} picked={[sort]} shown={order.text} choices={() => SORTS} onChange={([s]) => setSort(s)} />
+            <button className="dd-btn size-btn" onClick={resize} aria-pressed={compact} aria-label="Compact view" title={compact ? 'Bigger posters' : 'Smaller posters'}>{compact ? <Grid2x2 size={17} /> : <Grid3x3 size={17} />}</button>
+          </div>
+          <div className="films-main">
+            {FILTERS.filter(f => !f.group).flatMap(f => [drop(f), ...TOGGLES.filter(t => t.beside === f.key).map(toggle)])}
+            {TOGGLES.filter(t => !t.group && !t.beside).map(toggle)}
+            <button className="dd-btn more-btn" onClick={() => setMore(!more)} aria-expanded={more} aria-label={more ? 'Fewer filters' : 'More filters'}>
+              <SlidersHorizontal size={15} /><span>{more ? 'Fewer filters' : 'More filters'}</span>{chips.length > 0 && <b>{chips.length}</b>}
+            </button>
+          </div>
 
-      {more && (
-        <motion.div className="films-panel" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
-          <div><h4>When you watched</h4><div className="films-drops">{FILTERS.filter(f => f.group === 'when').map(drop)}</div></div>
-          <div><h4>The film</h4><div className="films-drops">{FILTERS.filter(f => f.group === 'film').map(drop)}</div></div>
-          <div><h4>Only</h4><div className="films-toggles">{TOGGLES.filter(t => t.group).map(toggle)}</div></div>
-          <div><h4>Watched twice?</h4><Switch label="Films watched twice" options={VIEWS} value={byFilm ? 'films' : 'watches'} onChange={view => setFilter({ ...filter, view })} /></div>
-        </motion.div>
-      )}
-      {!more && chips.length > 0 && (
-        <div className="films-chips">
-          {chips.map(([key, text, remove]) => <span key={key} className="filter-chip">{text}<button aria-label={`Remove ${text}`} onClick={remove}><X size={14} /></button></span>)}
+          {more && (
+            <motion.div className="films-panel" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+              <div><h4>When you watched</h4><div className="films-drops">{FILTERS.filter(f => f.group === 'when').map(drop)}</div></div>
+              <div><h4>The film</h4><div className="films-drops">{FILTERS.filter(f => f.group === 'film').map(drop)}</div></div>
+              <div><h4>Only</h4><div className="films-toggles">{TOGGLES.filter(t => t.group).map(toggle)}</div></div>
+              <div><h4>Watched twice?</h4><Switch label="Films watched twice" options={VIEWS} value={byFilm ? 'films' : 'watches'} onChange={view => setFilter({ ...filter, view })} /></div>
+            </motion.div>
+          )}
+          {!more && chips.length > 0 && (
+            <div className="films-chips">
+              {chips.map(([key, text, remove]) => <span key={key} className="filter-chip">{text}<button aria-label={`Remove ${text}`} onClick={remove}><X size={14} /></button></span>)}
+            </div>
+          )}
+
+          <div className="films-about">
+            <span>
+              <b>{plural(seen.size, 'film', 'films')}</b>
+              {watches !== seen.size && <span>{plural(watches, 'watch', 'watches')}</span>}
+              {hours > 0 && <span>{plural(hours, 'hour', 'hours')}</span>}
+              {rating && <span>★ {rating.toFixed(1)} avg</span>}
+            </span>
+            {(picked.length + on.length > 0 || q) && <button onClick={clear}>Clear all</button>}
+          </div>
         </div>
-      )}
-
-      <div className="films-about">
-        <span>
-          <b>{plural(seen.size, 'film', 'films')}</b>
-          {watches !== seen.size && <span>{plural(watches, 'watch', 'watches')}</span>}
-          {hours > 0 && <span>{plural(hours, 'hour', 'hours')}</span>}
-          {rating && <span>★ {rating.toFixed(1)} avg</span>}
-        </span>
-        {(picked.length + on.length > 0 || q) && <button onClick={clear}>Clear all</button>}
       </div>
 
-      {stops && <Timeline stops={stops} reveal={reveal} />}
+      {stops && <Timeline stops={stops} reveal={reveal} tools={tools} handle={chain} />}
       {list.length === 0
         ? (
           <div className="empty">

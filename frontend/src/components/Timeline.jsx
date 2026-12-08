@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 
-const GAP = 14;          // px between this heading and the films
+const GAP = 16;          // px between this heading and the films
 const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
 const films = () => document.querySelector('.films-grid');
 const isSmall = () => window.matchMedia('(max-width: 760px)').matches;
@@ -50,8 +50,11 @@ function MonthSheet({ stops, at, onPick, onClose }) {
  *
  *   stops      [{key, label, short, year, count}], as they come in the list
  *   reveal(i)  draws the list as far as stop i and gives its heading; the first one's is this one
+ *   tools      a button for the end of the row, there once it's under the top bar
+ *   handle     a ref given {at, jump(i), stuck(), under()}
+ * With a single stop (a list that isn't by month) it's only a heading.
  */
-export default function Timeline({ stops, reveal }) {
+export default function Timeline({ stops, reveal, tools, handle }) {
   const last = stops.length - 1;
   const bar = useRef(null), rail = useRef(null), drag = useRef(null), frame = useRef(0), pinned = useRef(null), along = useRef(0), slow = useRef(false), later = useRef(0), top = useRef(0);
   const [at, setAt] = useState(0);
@@ -65,17 +68,19 @@ export default function Timeline({ stops, reveal }) {
 
   const place = useCallback((p) => {
     along.current = p;
-    rail.current?.style.setProperty('--at', p / last);
+    rail.current?.style.setProperty('--at', last ? p / last : 0);
     setAt(Math.floor(p + 0.001));
   }, [last]);
 
   // Where this heading ends once it's under the top bar, and the films begin.
   const under = () => top.current + bar.current.offsetHeight;
 
+  const isStuck = () => bar.current.getBoundingClientRect().top <= top.current + 1 && window.scrollY > 0;
+
   // Where the scroll is: which heading went under this one last, and how far into its films.
   const read = useCallback(() => {
     if (!bar.current || !films()) return;
-    setStuck(bar.current.getBoundingClientRect().top <= top.current + 1 && window.scrollY > 0);
+    setStuck(isStuck());
     if (drag.current?.live) return;
     // Near the end of the page the last few headings can't reach the top: stay on the one picked.
     if (pinned.current != null && Math.abs(window.scrollY - pinned.current) < 3) return;
@@ -204,15 +209,18 @@ export default function Timeline({ stops, reveal }) {
   });
   const now = stops[Math.min(at, last)];
   const hint = over != null && !dragging && !names[over] ? stops[over] : null;
-  const look = `timeline ${stuck ? 'stuck' : ''} ${dragging ? 'dragging' : ''}`;
+  useLayoutEffect(() => { handle.current = { at: Math.min(at, last), jump, stuck: isStuck, under }; });
+  useLayoutEffect(() => () => { handle.current = null; }, [handle]);
+  const look = `timeline ${stuck ? 'stuck' : ''} ${dragging ? 'dragging' : ''} ${last ? '' : 'plain'}`;
   const touch = { onPointerDown: press, onPointerMove: move, onPointerUp: release, onPointerCancel: release, onPointerLeave: () => setOver(null) };
   const slider = { role: 'slider', tabIndex: 0, 'aria-label': 'Jump to a month', 'aria-valuemin': 0, 'aria-valuemax': last, 'aria-valuenow': Math.min(at, last), 'aria-valuetext': now.label, onKeyDown: keys };
   if (small) {
     return (
       <>
-        <div ref={bar} className={`${look} small`} style={{ marginBottom: GAP }} {...touch} onClick={() => { if (!slid.current) setOpen(true); }}>
-          <h3><button aria-haspopup="dialog">{now.label}<span>{now.count}</span><ChevronDown size={18} /></button></h3>
-          <div ref={rail} className="timeline-rail" {...slider}><b className="timeline-handle" /></div>
+        <div ref={bar} className={`${look} small`} style={{ marginBottom: GAP }} {...(last ? touch : {})} onClick={() => { if (last && !slid.current) setOpen(true); }}>
+          <h3><button aria-haspopup="dialog" disabled={!last}>{now.label}<span>{now.count}</span>{last > 0 && <ChevronDown size={18} />}</button></h3>
+          {tools}
+          <div ref={rail} className="timeline-rail" {...(last ? slider : {})}><b className="timeline-handle" /></div>
         </div>
         {open && <MonthSheet stops={stops} at={at} onClose={() => setOpen(false)} onPick={i => { setOpen(false); jump(i); }} />}
       </>
@@ -221,7 +229,7 @@ export default function Timeline({ stops, reveal }) {
   return (
     <div ref={bar} className={look} style={{ marginBottom: GAP }}>
       <h3>{now.label}<span>{now.count}</span></h3>
-      <div className="timeline-touch" {...slider} {...touch}>
+      <div className="timeline-touch" {...(last ? { ...slider, ...touch } : {})}>
         <div ref={rail} className={`timeline-rail ${gap < 6 ? 'dense' : ''}`}>
           {stops.map((s, i) => (
             <span key={s.key} className={`timeline-stop ${i === at ? 'here' : ''} ${i === over ? 'over' : ''} ${names[i] ? 'named' : ''}`} style={{ left: `${(i / last) * 100}%` }}>
@@ -232,6 +240,7 @@ export default function Timeline({ stops, reveal }) {
           {hint && <em className="timeline-hint" style={{ left: `clamp(50px, ${(over / last) * 100}%, 100% - 50px)` }}>{hint.label}</em>}
         </div>
       </div>
+      {tools}
     </div>
   );
 }

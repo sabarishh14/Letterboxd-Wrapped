@@ -255,7 +255,7 @@
 .compact .film-card > .title, .compact .film-card > .meta, .compact .film-card .badges { display: none; }
 .compact .film-card .poster { border-radius: 6px; box-shadow: none; }
 .compact .poster-ph { padding: 0.2rem; font-size: 0.6rem; overflow: hidden; }
-.compact .films-month { padding-bottom: 0.35rem; font-size: 0.95rem; }
+.compact .films-month { margin-bottom: 0.6rem; padding-bottom: 0.35rem; font-size: 0.95rem; }
 .size-btn { justify-content: center; width: 44px; padding: 0; }
 .size-btn svg { color: var(--text3); }
 /* The month being looked at, with the others as a chain along its line. --at is how far along it the scroll is, 0 to 1. */
@@ -285,13 +285,26 @@ body:has(.timeline.stuck) .topbar { border-bottom-color: transparent; }
 .dragging .timeline-touch, .dragging .timeline-handle { cursor: grabbing; }
 .dragging .timeline-handle, .timeline-touch:focus-visible .timeline-handle { box-shadow: 0 0 0 8px rgba(var(--accent-rgb), 0.3); }
 .timeline-hint { position: absolute; z-index: 3; top: 21px; transform: translateX(-50%); padding: 3px 8px; border-radius: 6px; background: var(--card); font-size: 0.72rem; font-weight: 700; font-style: normal; line-height: 1.1; white-space: nowrap; pointer-events: none; }
+/* Once it's under the top bar, a button there pulls the search and filters down below it. */
+.timeline-tools { position: relative; flex: 0 0 auto; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--border2); color: var(--text); background: var(--bg2); visibility: hidden; opacity: 0; transition: opacity 0.2s; }
+.stuck .timeline-tools { visibility: visible; opacity: 1; }
+.timeline-tools.active { color: var(--accent-text); border-color: var(--accent); }
+.timeline-tools b { position: absolute; top: -5px; right: -5px; min-width: 17px; padding: 0 4px; border-radius: 999px; font-size: 0.66rem; line-height: 17px; text-align: center; background: var(--accent); color: var(--on-accent); }
+.films-controls { display: flow-root; }
+.films-controls.pulled { position: fixed; z-index: 14; inset-inline: 0; padding: 0.7rem max(clamp(16px, 3vw, 40px), calc(50% - 680px)) 0.1rem; background: var(--card); border-bottom: 1px solid var(--border2); box-shadow: 0 14px 24px rgba(0, 0, 0, 0.3); animation: pull-down 0.2s ease; }
+@keyframes pull-down { from { opacity: 0; transform: translateY(-14px); } }
+@media (max-width: 640px) { .films-controls.pulled { max-height: calc(100vh - var(--top)); max-height: calc(100dvh - var(--top)); overflow: hidden auto; overscroll-behavior: contain; } }
+.plain .timeline-touch, .plain .timeline-handle, .plain .timeline-rail::after { visibility: hidden; }
+.plain h3 { flex: 1 0 auto; }
 /* On a phone: the heading, and its line with a small knob. */
+.small .timeline-tools { position: absolute; right: 0; top: 7px; width: 34px; height: 34px; border-radius: 10px; }
+.small.plain { cursor: default; }
 .timeline.small { flex-direction: column; align-items: stretch; gap: 0; padding: 0; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
 .timeline.small::before { border-bottom: none; }
 .small h3 { flex: none; }
 .small h3::before { display: none; }
 .small h3 button { display: flex; align-items: baseline; gap: 0.6rem; width: 100%; padding: 0.6rem 0 0.15rem; font: inherit; color: inherit; text-align: left; }
-.small h3 svg { align-self: center; margin-left: auto; color: var(--text3); }
+.small h3 svg { align-self: center; margin-left: -0.2rem; color: var(--text3); }
 .small .timeline-rail { height: 17px; outline: none; }
 .small .timeline-rail::before, .small .timeline-rail::after { top: 7px; }
 .small .timeline-handle { top: 8px; left: calc(5px + var(--at) * (100% - 10px)); width: 10px; height: 10px; box-shadow: none; transition: width 0.15s, height 0.15s; }
