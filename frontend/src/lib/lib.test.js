@@ -243,8 +243,8 @@ test('story: the book has every film in order, and stops at the favourites', () 
   add('E', '2026-02-05', null);
   const w = computeStats(entries, films, '2026', new Date(2026, 11, 8)).wrapped;
   assert.deepEqual(w.reel.map(m => [m.name, m.date]), [['A', '2026-01-02'], ['B', '2026-01-05'], ['C', '2026-02-01'], ['D', '2026-02-04'], ['E', '2026-02-05']]);
-  assert.deepEqual([w.contenders, w.old_contenders.map(m => m.name)], [[], ['C', 'B', 'A', 'D']]);        // the heart, then watched twice
-  assert.deepEqual(computeStats(entries, films, 'all').wrapped.contenders.map(m => m.name), ['C', 'B', 'A', 'D']);
+  assert.deepEqual(w.contenders, []);                                          // none of them are the year's own
+  assert.deepEqual(computeStats(entries, films, 'all').wrapped.contenders.map(m => m.name), ['C', 'B', 'A', 'D']);        // the heart, then watched twice
   // Three kinds: B was there the year before, and E starts as a rewatch.
   add('B', '2025-05-05', 4);
   entries.unshift(entries.pop());
@@ -253,7 +253,7 @@ test('story: the book has every film in order, and stops at the favourites', () 
   const three = computeStats(entries, films, '2026', new Date(2026, 11, 8)).wrapped;
   assert.deepEqual([three.kinds, three.reel.map(m => m.kind)], [{ new: 1, old: 2, again: 2 }, ['new', 'again', 'old', 'old', 'again']]);
   assert.deepEqual(three.again.map(m => [m.name, m.times, m.at_least]), [['B', 3, false], ['E', 2, true]]);
-  assert.deepEqual([three.top_older.films.map(m => m.name), three.old_contenders.length], [['C', 'D'], 2]);
+  assert.deepEqual(three.top_older.films.map(m => m.name), ['C', 'D']);
   // A month's best, all rated 5: new before old before a rewatch, whatever has a heart.
   const bestIn = () => computeStats(entries, films, '2026', new Date(2026, 11, 8)).month_best.map(m => m?.name);
   entries.find(e => e.title === 'B' && e.date === '2026-01-05').liked = true;

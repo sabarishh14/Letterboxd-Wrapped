@@ -82,7 +82,7 @@ export default function App() {
       <AnimatePresence>{settingsOpen && <Settings key="settings" onClose={() => setSettingsOpen(false)} />}</AnimatePresence>
       <AnimatePresence>
         {playing && <Wrapped key="wrapped" stats={stats} year={shownYear} theme={settings.theme} username={settings.username}
-          favourites={settings.favourites} onPick={(slot, key) => updateSettings({ favourites: { ...settings.favourites, [slot]: key } })} onClose={() => setPlaying(false)} />}
+          favourites={settings.favourites} onPick={keys => updateSettings({ favourites: { ...settings.favourites, [shownYear]: keys } })} onClose={() => setPlaying(false)} />}
       </AnimatePresence>
       <Busy />
       <Toast />

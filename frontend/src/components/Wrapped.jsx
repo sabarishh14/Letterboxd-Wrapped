@@ -109,9 +109,9 @@ function Kinds({ kinds }) {
   );
 }
 
-/** How a face-off ended, the winner first (an early one kept only that). None if the winner isn't one of those films any more. */
-function placesIn(w, favourites, slot, kind) {
-  const places = [].concat(favourites?.[slot] || []).map(key => w.reel.find(m => m.film_key === key && (!m.kind || m.kind === kind)));
+/** How the face-off ended, the winner first (an early one kept only that). None if the winner isn't one of those films any more. */
+function placesIn(w, favourites, year) {
+  const places = [].concat(favourites?.[year] || []).map(key => w.reel.find(m => m.film_key === key && (!m.kind || m.kind === 'new')));
   return places[0] ? places.filter(Boolean) : [];
 }
 
@@ -203,20 +203,18 @@ function buildSlides(d, year, book) {
     ) });
   }
 
-  // New films and older ones seen for the first time each have a top five and a favourite to choose.
+  // New films have a top five and a favourite to choose; older ones seen for the first time, a top five.
   // With too few rated for either top five, or for all time, there's one for everything.
   const enough = (list) => list.films.length >= 3;
   const { top_released: released, top_older: older, top_all: top } = w;
-  const faceOff = (films, slot, kind, title) => {
-    if (films.length) slides.push({ id: `faceoff-${kind}`, manual: true, render: ({ favourites, onPick, ...api }) => (
-      <FaceOff films={films} title={title} pick={placesIn(w, favourites, slot, kind)[0]} onPick={places => onPick(slot, places.map(m => m.film_key))} {...api} />
-    ) });
-  };
   if (enough(released)) slides.push(topSlide('released', `Top ${released.films.length} of ${year}`, 'Your favourite new releases', released));
   if (!enough(released) && !enough(older) && enough(top)) slides.push(topSlide('favourites', `Your top ${top.films.length}`, 'The ones you loved most', top));
-  faceOff(w.contenders, year, 'new', year === 'all' ? 'Favourite film' : `Film of ${year}`);
+  if (w.contenders.length) {
+    slides.push({ id: 'faceoff', manual: true, render: ({ favourites, onPick, ...api }) => (
+      <FaceOff films={w.contenders} title={year === 'all' ? 'Favourite film' : `Film of ${year}`} pick={placesIn(w, favourites, year)[0]} onPick={places => onPick(places.map(m => m.film_key))} {...api} />
+    ) });
+  }
   if (enough(older)) slides.push(topSlide('older', 'Old is gold', 'Your favourite first watches', older));
-  faceOff(w.old_contenders, `${year}-old`, 'old', `Old gold of ${year}`);
 
   if (w.again.length) {
     slides.push({ id: 'again', render: () => (
@@ -381,14 +379,13 @@ function buildSlides(d, year, book) {
 
 function Summary({ d, year, label, favourites: chosen, onReplay, background }) {
   const card = useRef(null);
-  const best = placesIn(d.wrapped, chosen, year, 'new'), old = placesIn(d.wrapped, chosen, `${year}-old`, 'old');
-  const picks = [[best[0], year === 'all' ? 'My favourite' : `Film of ${year}`], [old[0], 'Old gold']].filter(([film]) => film);
+  const places = placesIn(d.wrapped, chosen, year), [winner] = places;
   const [saving, setSaving] = useState(false);
   const posters = d.highest_rated.filter(m => m.poster_path).slice(0, 10);
   const released = d.wrapped.top_released.films;
   // As they came in the face-off, then by rating.
   const rated = released.length ? released : d.wrapped.top_all.films;
-  const favourites = [...new Map([...(best.length ? best : released.length ? [] : old), ...rated].map(m => [m.film_key, m])).values()].slice(0, 5);
+  const favourites = [...new Map([...places, ...rated].map(m => [m.film_key, m])).values()].slice(0, 5);
   const director = d.wrapped.top_directors.find(x => x.count >= 2);
   const month = peakIndex(d.by_month);
   const save = async () => {
@@ -406,17 +403,17 @@ function Summary({ d, year, label, favourites: chosen, onReplay, background }) {
       <motion.div ref={card} className="share-card" {...pop(0.1)} style={{ background: `linear-gradient(rgba(0,0,0,.42), rgba(0,0,0,.42)), ${background}` }}>
         <div className="collage">{posters.map(m => <img key={m.movie_id} src={poster(m.poster_path, 'w185')} alt="" />)}</div>
         <div className="kicker" style={{ fontSize: '0.75rem', fontWeight: 800, letterSpacing: '.14em', textTransform: 'uppercase', opacity: 0.85 }}>Letterboxd Wrapped · {label}</div>
-        <div className={`card-head picks-${picks.length}`}>
+        <div className="card-head">
           <div>
             <div className="card-count">{d.films_logged}</div>
-            <div style={{ fontWeight: 700 }}>{d.films_logged === 1 ? 'film' : 'films'} on {plural(Object.keys(d.by_date).length, 'day', 'days')}{picks.length ? <br /> : ' · '}{d.total_hours.toLocaleString('en-IN')} hours</div>
+            <div style={{ fontWeight: 700 }}>{d.films_logged === 1 ? 'film' : 'films'} on {plural(Object.keys(d.by_date).length, 'day', 'days')}{winner ? <br /> : ' · '}{d.total_hours.toLocaleString('en-IN')} hours</div>
           </div>
-          {picks.map(([film, text]) => (
-            <div key={text} className="card-pick">
-              {film.poster_path ? <img src={poster(film.poster_path, 'w342')} alt={film.name} /> : <i>{film.name}</i>}
-              <span>{text}</span>
+          {winner && (
+            <div className="card-pick">
+              {winner.poster_path ? <img src={poster(winner.poster_path, 'w342')} alt={winner.name} /> : <i>{winner.name}</i>}
+              <span>{year === 'all' ? 'My favourite' : `Film of ${year}`}</span>
             </div>
-          ))}
+          )}
         </div>
         <div className="grid2">
           <div className="stat"><Fit max={22} lines={2}>{director?.name || d.wrapped.top_genres[0]?.name || '—'}</Fit><span>{director || !d.wrapped.top_genres[0] ? 'top director' : 'top genre'}</span></div>

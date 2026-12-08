@@ -279,9 +279,8 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
   }
   const ranked = [...allRated].sort((a, b) => b.rating - a.rating || loved.has(b.film_key) - loved.has(a.film_key)
     || times[b.film_key] - times[a.film_key] || (trips[b.film_key] || 0) - (trips[a.film_key] || 0));
-  const bracket = (list, most) => list.slice(0, [8, 4, 2].find(n => n <= most && list.length >= n) || 0);
-  const rankedOf = (kind) => ranked.filter(m => kinds[m.film_key] === kind);
-  const contenders = bracket(year === 'all' ? ranked : rankedOf('new'), 8), old_contenders = bracket(rankedOf('old'), 4);
+  const inIt = ranked.filter(m => year === 'all' || kinds[m.film_key] === 'new');
+  const contenders = inIt.slice(0, [8, 4, 2].find(n => inIt.length >= n) || 0);
   // What you went back to, with how often it's in the diary by then (and once more if that began with a rewatch).
   const everWatched = {};
   if (year !== 'all') for (const e of entries) if (yearOf(e.date) <= Number(year)) everWatched[e.filmKey] = (everWatched[e.filmKey] || 0) + 1;
@@ -314,7 +313,7 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
       rewatches: logs.filter(e => e.rewatch).length,
       matched: uniqueKeys.filter(k => films[k]).length,
       kinds: year === 'all' ? null : { new: howMany('new'), old: howMany('old'), again: howMany('again') },
-      reel, contenders, old_contenders, again,
+      reel, contenders, again,
     },
   };
 }
