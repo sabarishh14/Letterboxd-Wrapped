@@ -36,7 +36,10 @@ export const FILTERS = [
   { key: 'composers', several: true, group: 'film', label: 'Composer', of: names('composers'), text: same, chip: n => `Music by ${n}`, films: true },
 ];
 
+// `beside`: the filter it sits next to.
 export const TOGGLES = [
+  { key: 'newRelease', beside: 'year', label: 'New releases', hint: 'Films you watched the year they came out', is: (e, film) => (film?.release_year || Number(e.year)) === Number(e.date.slice(0, 4)),
+    text: filter => (picksOf(filter, 'year').length === 1 ? `${picksOf(filter, 'year')[0]} releases` : 'New releases') },
   { key: 'theatre', label: 'Theatre', is: e => isTheatre(e) },
   { key: 'firstDay', group: 'watch', label: 'Release day', is: (e, film, { country }) => isFirstDay(e, film, country) },
   { key: 'liked', group: 'watch', label: 'Liked', is: e => !!e.liked },

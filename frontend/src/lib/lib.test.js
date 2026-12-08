@@ -297,6 +297,7 @@ test('films page: filters add up, and each choice counts what it would show', ()
   assert.deepEqual(show({ perDay: 2, genre: 'Crime' }), ['heat@2022-06-05']);
   assert.deepEqual(show({ composers: 'Anirudh', firstDay: true, theatre: true }), ['vikram@2022-06-03']);
   assert.deepEqual(show({ directors: 'Michael Mann' }), ['heat@2022-06-05']);
+  assert.deepEqual(show({ newRelease: true }), ['vikram@2022-06-03', 'vikram@2022-06-05']);
   assert.deepEqual(show({ rating: 0 }), ['vikram@2022-06-05']);
   assert.equal(show({}, 'kamal').length, 2);
   assert.deepEqual([listsFilms({ year: '2022' }), listsFilms({ genre: 'Action' }), listsFilms({ genre: 'Action', view: 'watches' })], [false, true, false]);

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { motion } from 'framer-motion';
-import { ArrowUpDown, Heart, MessageSquareText, Popcorn, Repeat, Search, SlidersHorizontal, Star, Ticket, X } from 'lucide-react';
+import { ArrowUpDown, Grid2x2, Grid3x3, Heart, MessageSquareText, Popcorn, Repeat, Search, SlidersHorizontal, Sparkles, Star, Ticket, X } from 'lucide-react';
 import Dropdown from './Dropdown.jsx';
 import Timeline from './Timeline.jsx';
 import { Poster, Stars } from './ui.jsx';
@@ -10,7 +10,9 @@ import { FILTERS, RATINGS, SORTS, TOGGLES, activeFilters, activeToggles, applyFi
 import { MONTHS_LONG, MONTHS_SHORT, plural } from '../lib/format.js';
 
 const PAGE = 60;
-const ICONS = { theatre: Popcorn, firstDay: Ticket, liked: Heart, rewatch: Repeat, review: MessageSquareText };
+const SIZE = 'films-size';       // where this browser keeps 'compact'
+const remembered = () => { try { return localStorage.getItem(SIZE) === 'compact'; } catch { return false; } };
+const ICONS = { newRelease: Sparkles, theatre: Popcorn, firstDay: Ticket, liked: Heart, rewatch: Repeat, review: MessageSquareText };
 const VIEWS = [['films', 'Show once'], ['watches', 'Show each watch']];
 const monthIndex = (iso) => Number(iso.slice(5, 7)) - 1;
 
@@ -63,11 +65,11 @@ function StarPicker({ from, onPick }) {
 }
 
 // `rise`: its place among the first cards, which come in one after the other.
-const Card = memo(function Card({ e, film, times, theatre, byFilm, date, onOpen, rise }) {
+const Card = memo(function Card({ e, film, times, theatre, byFilm, date, onOpen, rise, compact }) {
   return (
-    <button className={`film-card ${rise == null ? '' : 'rise'}`} style={rise ? { animationDelay: `${rise * 20}ms` } : undefined} onClick={() => onOpen(e.filmKey)}>
+    <button className={`film-card ${rise == null ? '' : 'rise'}`} style={rise ? { animationDelay: `${rise * 20}ms` } : undefined} onClick={() => onOpen(e.filmKey)} title={compact ? e.title : undefined}>
       <div className="poster">
-        <Poster path={film?.poster_path} name={e.title} />
+        <Poster path={film?.poster_path} name={e.title} size={compact ? 'w185' : 'w342'} />
         <div className="badges">
           {theatre && <span title="In a theatre">🍿</span>}
           {byFilm && times > 1 && <span title={`Watched ${times} times`}>×{times}</span>}
@@ -106,9 +108,15 @@ function FilterDrop({ f, entries, films, filter, context, q, setFilter }) {
 export default function FilmsPage({ entries, films, country, filter, setFilter, onOpen }) {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('new');
-  const [shown, setShown] = useState(PAGE);
+  const [compact, setCompact] = useState(remembered);
+  const page = compact ? PAGE * 3 : PAGE;
+  const [shown, setShown] = useState(page);
   const [more, setMore] = useState(false);
-  useEffect(() => setShown(PAGE), [filter, q, sort]);
+  useEffect(() => setShown(page), [filter, q, sort, page]);
+  const resize = () => {
+    setCompact(!compact);
+    try { localStorage.setItem(SIZE, compact ? 'normal' : 'compact'); } catch { /* private window: just for now */ }
+  };
 
   const context = useMemo(() => contextOf(entries, country), [entries, country]);
   const byFilm = listsFilms(filter);
@@ -141,8 +149,8 @@ export default function FilmsPage({ entries, films, country, filter, setFilter, 
   const toggle = (t) => {
     const Icon = ICONS[t.key];
     return (
-      <button key={t.key} className={`dd-btn ${filter[t.key] ? 'active' : ''}`} aria-pressed={!!filter[t.key]} onClick={() => setFilter({ ...filter, [t.key]: !filter[t.key] })}>
-        <Icon size={15} /><span>{t.label}</span>
+      <button key={t.key} className={`dd-btn ${filter[t.key] ? 'active' : ''}`} aria-pressed={!!filter[t.key]} title={t.hint} onClick={() => setFilter({ ...filter, [t.key]: !filter[t.key] })}>
+        <Icon size={15} /><span>{t.text?.(filter) || t.label}</span>
       </button>
     );
   };
@@ -154,20 +162,20 @@ export default function FilmsPage({ entries, films, country, filter, setFilter, 
   ];
 
   const counted = (n) => (byFilm ? plural(n, 'film', 'films') : plural(n, 'watch', 'watches'));
-  const starts = new Map((heads || []).map(h => [h.start, h]));
+  // Once there's enough to scroll through, the first heading is the one that stays, with the rest on its line.
+  const stops = useMemo(() => (heads?.length >= 3 && list.length >= 24 ? heads.map(h => ({ ...h, count: counted(h.size) })) : null), [heads, list, byFilm]);
+  const starts = new Map((heads || []).slice(stops ? 1 : 0).map(h => [h.start, h]));
   const cards = list.slice(0, shown).flatMap((e, i) => {
     const { times, theatre } = seen.get(e.filmKey), h = starts.get(i);
     const card = (
       <Card key={byFilm ? e.filmKey : e.id} e={e} film={films[e.filmKey]} times={times} theatre={byFilm ? theatre : isTheatre(e)} byFilm={byFilm} onOpen={onOpen}
-            date={`${Number(e.date.slice(8))} ${MONTHS_SHORT[monthIndex(e.date)]}${heads ? '' : ` ’${e.date.slice(2, 4)}`}`} rise={i < PAGE ? Math.min(i, 16) : null} />
+            date={`${Number(e.date.slice(8))} ${MONTHS_SHORT[monthIndex(e.date)]}${heads ? '' : ` ’${e.date.slice(2, 4)}`}`} rise={i < PAGE ? Math.min(i, 16) : null} compact={compact} />
     );
     return h ? [<h3 key={h.key} id={`films-${h.key}`} className="films-month">{h.label}<span>{counted(h.size)}</span></h3>, card] : [card];
   });
 
-  // The chain down the side, once there's enough to scroll through.
-  const stops = useMemo(() => (heads?.length >= 3 && list.length >= 24 ? heads.map(h => ({ ...h, count: counted(h.size) })) : null), [heads, list, byFilm]);
   const reveal = (i) => {
-    const need = stops[i].start + stops[i].size + PAGE;
+    const need = stops[i].start + stops[i].size + page;
     if (shown < Math.min(need, list.length)) flushSync(() => setShown(need));
     return document.getElementById(`films-${stops[i].key}`);
   };
@@ -181,10 +189,11 @@ export default function FilmsPage({ entries, films, country, filter, setFilter, 
           {q && <button className="field-clear" onClick={() => setQ('')} aria-label="Clear search"><X size={15} /></button>}
         </label>
         <Dropdown single label="Sort by" icon={<ArrowUpDown size={15} />} picked={[sort]} shown={order.text} choices={() => SORTS} onChange={([s]) => setSort(s)} />
+        <button className="dd-btn size-btn" onClick={resize} aria-pressed={compact} aria-label="Compact view" title={compact ? 'Bigger posters' : 'Smaller posters'}>{compact ? <Grid2x2 size={17} /> : <Grid3x3 size={17} />}</button>
       </div>
       <div className="films-main">
-        {FILTERS.filter(f => !f.group).map(drop)}
-        {TOGGLES.filter(t => !t.group).map(toggle)}
+        {FILTERS.filter(f => !f.group).flatMap(f => [drop(f), ...TOGGLES.filter(t => t.beside === f.key).map(toggle)])}
+        {TOGGLES.filter(t => !t.group && !t.beside).map(toggle)}
         <button className="dd-btn more-btn" onClick={() => setMore(!more)} aria-expanded={more} aria-label={more ? 'Fewer filters' : 'More filters'}>
           <SlidersHorizontal size={15} /><span>{more ? 'Fewer filters' : 'More filters'}</span>{chips.length > 0 && <b>{chips.length}</b>}
         </button>
@@ -214,6 +223,7 @@ export default function FilmsPage({ entries, films, country, filter, setFilter, 
         {(picked.length + on.length > 0 || q) && <button onClick={clear}>Clear all</button>}
       </div>
 
+      {stops && <Timeline stops={stops} reveal={reveal} />}
       {list.length === 0
         ? (
           <div className="empty">
@@ -224,11 +234,10 @@ export default function FilmsPage({ entries, films, country, filter, setFilter, 
             </div>
           </div>
         )
-        : <div className="films-grid">{cards}</div>}
-      {stops && <Timeline stops={stops} reveal={reveal} />}
+        : <div className={`films-grid ${compact ? 'compact' : ''} ${stops ? 'linked' : ''}`}>{cards}</div>}
       {list.length > shown && (
         <div style={{ textAlign: 'center', marginTop: '1.5rem' }}>
-          <button className="btn btn-ghost" onClick={() => setShown(s => s + PAGE)}>Show {Math.min(PAGE, list.length - shown)} more</button>
+          <button className="btn btn-ghost" onClick={() => setShown(s => s + page)}>Show {Math.min(page, list.length - shown)} more</button>
         </div>
       )}
     </div>
