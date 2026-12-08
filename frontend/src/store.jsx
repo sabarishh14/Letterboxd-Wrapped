@@ -21,7 +21,8 @@ const AUTO_SYNC_MINUTES = 30;
 // server that's caught up. Not in DEFAULT_SETTINGS: a diary from before has none, and is checked again.
 const MATCH_VERSION = 3;
 // What's known about each film (tmdb.py, FACTS). 2: the cast, the music, countries and release days.
-const FACTS = 2;
+// 3: when it came online, and its premieres.
+const FACTS = 3;
 
 export function StoreProvider({ children }) {
   const [ready, setReady] = useState(false);
@@ -211,7 +212,7 @@ export function StoreProvider({ children }) {
     if (((await server.current)?.facts || 1) < FACTS) return;          // the server's still the old one: next time
     const list = outdatedFilms(state.current.entries, state.current.films, FACTS);
     if (!list.length) return;
-    const label = 'Adding actors, music and release days';
+    const label = 'Adding release dates and more';
     setBusy({ kind: 'match', label, done: 0, total: list.length, quiet: true });
     const ids = new Map(list.map(f => [f.key, f.tmdb_id]));
     await matchFilms(list, async ({ done, total, films: part }) => {

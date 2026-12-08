@@ -7,7 +7,7 @@
  * Several picks mean any of them, or all at once for those in `together`. A single value does for
  * a list of one; a missing or empty one (or year 'all') doesn't filter.
  */
-import { isFirstDay, isTheatre, peopleOn } from './diary.js';
+import { isFirstDay, isNewIn, isTheatre, peopleOn } from './diary.js';
 import { MONTHS_LONG, WEEKDAYS_LONG, chartWeek, dayLabel, languageLabel, parseDay, starsLabel, weekLabel } from './format.js';
 import { countryLabel } from './region.js';
 
@@ -38,7 +38,7 @@ export const FILTERS = [
 
 // `beside`: the filter it sits next to.
 export const TOGGLES = [
-  { key: 'newRelease', beside: 'year', label: 'New releases', hint: 'Films you watched the year they came out', is: (e, film) => (film?.release_year || Number(e.year)) === Number(e.date.slice(0, 4)),
+  { key: 'newRelease', beside: 'year', label: 'New releases', hint: 'Films you watched the year they came out, in theatres or online', is: (e, film, { country }) => isNewIn(Number(e.date.slice(0, 4)), e, film, country),
     text: filter => (picksOf(filter, 'year').length === 1 ? `${picksOf(filter, 'year')[0]} releases` : 'New releases') },
   { key: 'theatre', label: 'Theatre', is: e => isTheatre(e) },
   { key: 'firstDay', group: 'watch', label: 'Release day', is: (e, film, { country }) => isFirstDay(e, film, country) },

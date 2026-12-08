@@ -100,7 +100,7 @@ export function unmatchedFilms(entries, films) {
 export const titleMatched = (entries, films) => filmsNamed(entries)
   .filter(want => !want.tmdb_id && want.key in films && !films[want.key]?.manual);
 
-/** Films looked up before the server kept as much about them (the cast, the music, release days), to
+/** Films looked up before the server kept as much about them (the cast, the music, release dates), to
  *  ask about once more: by their ids, so what they were matched to never changes. */
 export const outdatedFilms = (entries, films, facts) => filmsNamed(entries)
   .filter(({ key }) => films[key]?.tmdb_id && !isSeries(films[key]) && (films[key].facts || 1) < facts)
@@ -148,10 +148,23 @@ export function daysLate(entry, film, country) {
   return /^\d{4}-\d{2}-\d{2}$/.test(out || '') ? Math.round((parseDay(entry.date) - parseDay(out)) / 86400000) : null;
 }
 
-/** Seen the day it came out, or at a preview in a theatre the night before. */
+/** Seen the day it came out, at a preview in a theatre the night before, or the day of a premiere
+ *  before that, where the visitor is or in the film's own country. */
 export function isFirstDay(entry, film, country) {
   const late = daysLate(entry, film, country);
-  return late === 0 || (late === -1 && isTheatre(entry));
+  if (late === 0 || (late === -1 && isTheatre(entry))) return true;
+  return !(late > 0) && [country, film?.countries?.[0]].some(place => film?.premieres?.[place]?.includes(entry.date));
+}
+
+/** Whether a watch is of one of that year's films: out that year, or out the year before and online
+ *  that year (where the visitor is, or else in its own country, or else anywhere). Seeing one again
+ *  doesn't make it new: it was the year before's. */
+export function isNewIn(year, entry, film, country) {
+  const out = film?.release_year || Number(entry.year);
+  if (out === year) return true;
+  if (out !== year - 1 || entry.rewatch || !film?.online) return false;
+  const { online } = film;
+  return (online[country] || online[film.countries?.[0]] || Object.values(online).sort()[0] || '').startsWith(`${year}-`);
 }
 
 /** Series aren't films: kept, but left out of everything counted. */

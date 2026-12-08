@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { parseCsv } from './csv.js';
 import { readExport, isTheatreTag, usernameOf, ExportError } from './letterboxdExport.js';
-import { mergeWatches, filmKeyOf, unmatchedFilms, isTheatre, titleMatched, isSeries, outdatedFilms, oneFilmEach } from './diary.js';
+import { filmKeyOf, isFirstDay, isNewIn, isSeries, isTheatre, mergeWatches, oneFilmEach, outdatedFilms, titleMatched, unmatchedFilms } from './diary.js';
 import { flipPlan } from './flipbook.js';
 import { computeStats } from './stats.js';
 import { FILTERS, RATINGS, SORTS, applyFilter, choicesFor, contextOf, datesText, listsFilms, textOf, withDates } from './filters.js';
@@ -256,6 +256,30 @@ test('story: the book has every film in order, and stops at the favourites', () 
     assert.ok(length < 18000, `${n} films take ${length} ms`);
     if (process.env.SHOW) console.log(n, leaves.length, 'leaves', Math.round(length), 'ms, sharp', flipPlan(reel).slow.size);
   }
+});
+
+test('new releases: out this year, or last year and online this year; first day: a premiere too', () => {
+  const on = (date, more = {}) => ({ filmKey: 'f', year: '2025', date, tags: [], ...more });
+  const film = (more) => ({ release_year: 2025, countries: ['US'], ...more });
+  const isNew = (f, more) => isNewIn(2026, on('2026-02-10', more), f, 'IN');
+  assert.ok(isNew(film({ release_year: 2026 }), { rewatch: true }));
+  assert.ok(isNew(film({ online: { IN: '2026-01-30', US: '2025-12-20' } })));          // where you are comes first
+  assert.ok(!isNew(film({ online: { IN: '2025-12-31', US: '2026-01-30' } })));
+  assert.ok(!isNew(film({ online: { US: '2025-11-30', FR: '2026-01-30' } })));         // then its own country
+  assert.ok(isNew(film({ online: { FR: '2026-03-30', DE: '2026-01-02' } })));          // then whichever was first
+  assert.ok(!isNew(film({ online: { IN: '2026-01-30' } }), { rewatch: true }));        // already seen: last year's
+  assert.ok(!isNew(film({ release_year: 2024, online: { IN: '2026-01-30' } })));
+  assert.ok(!isNew(film({})) && !isNew(null) && isNewIn(2025, on('2025-03-01'), null, 'IN'));
+
+  const films = { f: film({ online: { IN: '2026-01-30' } }) }, entries = [{ ...on('2026-02-10', { rating: 5 }), id: 'f', title: 'F' }];
+  const s = computeStats(entries, films, '2026', new Date(2026, 11, 8), 'IN');
+  assert.deepEqual([s.highest_rated_current.length, s.highest_rated_older.length, s.wrapped.top_released.films.length, s.wrapped.top_older.films.length], [1, 0, 1, 0]);
+  assert.equal(applyFilter(entries, films, { newRelease: true }, contextOf(entries, 'IN')).length, 1);
+
+  const out = film({ releases: { IN: '2026-01-15' }, premieres: { IN: ['2025-12-12'], US: ['2026-01-08', '2026-01-16'], FR: ['2026-01-05'] } });
+  const first = (date) => isFirstDay(on(date), out, 'IN');
+  assert.deepEqual(['2026-01-15', '2025-12-12', '2026-01-08'].map(first), [true, true, true]);
+  assert.deepEqual(['2026-01-16', '2026-01-05', '2026-01-09'].map(first), [false, false, false]);      // after it was out, elsewhere, no premiere
 });
 
 test('more stats: people, release days, last year, milestones, places and decades', () => {

@@ -29,7 +29,7 @@ OBSCURE = 50             # a film with fewer TMDB votes might share its name wit
 MATCHER = 3
 # What's kept about a film. Raise it when details() gains something: the cache starts over, and the
 # website (store.jsx, FACTS) asks again about the films it has from before, by their ids.
-FACTS = 2
+FACTS = 3
 CAST = 10                # the billing that counts as being in a film: not the cameos
 # Who a film's music is by: the first of these jobs anyone is credited with.
 MUSIC_JOBS = ("Original Music Composer", "Music Director", "Music", "Composer", "Songs")
@@ -148,6 +148,13 @@ def _released(results):
     return days
 
 
+def _days(results, kind):
+    """{country: [days]}, earliest first, for one kind of release: 1 is a premiere, 4 is online."""
+    days = {c.get("iso_3166_1"): sorted({(d.get("release_date") or "")[:10] for d in c.get("release_dates") or []
+                                         if d.get("type") == kind and d.get("release_date")}) for c in results}
+    return {country: found for country, found in days.items() if found}
+
+
 def details(tmdb_id):
     """A film's facts by TMDB id, or None when TMDB has no such film."""
     d = _get(f"/movie/{int(tmdb_id)}", append_to_response="credits,release_dates", language="en-US")
@@ -160,6 +167,7 @@ def details(tmdb_id):
     for c in credits.get("crew") or []:
         by_job.setdefault(c.get("job"), []).append(c)
     directors = _people(by_job.get("Director", []), 6)
+    released = (d.get("release_dates") or {}).get("results") or []
     return {
         "facts": FACTS,
         "tmdb_id": d["id"],
@@ -175,7 +183,9 @@ def details(tmdb_id):
         "cast": _cast(credits.get("cast") or []),
         "composers": _people(next((by_job[j] for j in MUSIC_JOBS if j in by_job), []), 4),
         "countries": d.get("origin_country") or [c["iso_3166_1"] for c in d.get("production_countries") or [] if c.get("iso_3166_1")],
-        "releases": _released((d.get("release_dates") or {}).get("results") or []),
+        "releases": _released(released),
+        "online": {country: days[0] for country, days in _days(released, 4).items()},
+        "premieres": _days(released, 1),
         "genres": [g["name"] for g in d.get("genres") or [] if g.get("name")],
     }
 

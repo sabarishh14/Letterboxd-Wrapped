@@ -180,6 +180,8 @@ class MatchTest(unittest.TestCase):
         self.assertEqual([p["name"] for p in facts["cast"]][:3], ["Lead", "Second", "Extra 0"])
         self.assertEqual(len(facts["cast"]), tmdb.CAST)
         self.assertEqual((facts["countries"], facts["releases"]), (["IN"], {"IN": "2023-10-19", "BR": "2023-11-24"}))
+        self.assertEqual(facts["online"], {"IN": "2023-11-24", "BR": "2023-11-24"})
+        self.assertEqual(facts["premieres"], {"IN": ["2023-10-01"], "FR": ["2023-10-01"]})
 
     def test_series_by_id_or_by_a_name_no_film_has(self):
         with mock.patch.object(tmdb, "_get", side_effect=fake_tmdb):

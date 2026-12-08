@@ -220,7 +220,7 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
                 <span className="stats-section-title">🎟️ First Day, First Show <span style={{ opacity: 0.6, fontSize: '0.85rem' }}>({d.first_day.length})</span></span>
                 {country && <span className="stats-section-hint">By release dates in {countryLabel(country)}</span>}
               </div>
-              <p className="stats-section-note">{d.first_day.length === 1 ? 'The film you watched the day it came out' : 'Films you watched the day they came out'}{d.first_days > 0 && `, and ${plural(d.first_days, 'more', 'more')} within three days`}.</p>
+              <p className="stats-section-note">{d.first_day.length === 1 ? 'The film you watched the day it came out or premiered' : 'Films you watched the day they came out or premiered'}{d.first_days > 0 && `, and ${plural(d.first_days, 'more', 'more')} within three days`}.</p>
               <PosterGrid items={d.first_day} onOpen={onOpen} />
             </Reveal>
           )}
