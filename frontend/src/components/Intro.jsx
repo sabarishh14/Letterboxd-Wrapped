@@ -17,29 +17,58 @@ const FLY = 750;            // up to the top of the page (and a moment more: the
 const WAIT = 1100;          // at most, for the posters on screen first (small ones, and often in the cache already)
 const SPEEDS = [1, 0.84, 1.1, 0.92, 1.04, 0.88, 1.12, 0.95, 1];   // each column its own pace
 
-// For a first visit, before there's a diary (and to fill out a short one).
-const FAMOUS = [
-  ['The Godfather', 1972, '/3bhkrj58Vtu7enYsRolD1fZdja1.jpg'], ['Parasite', 2019, '/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg'], ['Spirited Away', 2001, '/jUo8cNmU400WtZiJss45HNXlQ2e.jpg'],
-  ['Nayakan', 1987, '/hnCKKPG5VkUiGQV0DTniyMTEZsT.jpg'], ['Pulp Fiction', 1994, '/vQWk5YBFWF4bZaofAbv0tShwBvQ.jpg'], ['In the Mood for Love', 2000, '/8BgGbbWiLNhPtkMkN0gGTnbtvBv.jpg'],
-  ['RRR', 2022, '/wE0I6efAW4cDDmZQWtwZMOW44EJ.jpg'], ['Interstellar', 2014, '/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg'], ['Anbe Sivam', 2003, '/nT556HbikCCLABe8xQ4zQ2QIb0O.jpg'],
-  ['Memories of Murder', 2003, '/jcgUjx1QcupGzjntTVlnQ15lHqy.jpg'], ['Pather Panchali', 1955, '/frZj5djlU9hFEjMcL21RJZVuG5O.jpg'], ['The Dark Knight', 2008, '/qJ2tW6WMUDux911r6m7haRef0WH.jpg'],
-  ['Kumbalangi Nights', 2019, '/lJ3RvIirE2C7gdBKvPRaoQ3iCo2.jpg'], ['Seven Samurai', 1954, '/lOMGc8bnSwQhS4XyE1S99uH8NXf.jpg'], ['Sholay', 1975, '/ya9bwgqA4eNl5bQ9QqS0jcmRoBS.jpg'],
-  ['Whiplash', 2014, '/7fn624j5lj3xTme2SgiLCeuedmO.jpg'], ['Super Deluxe', 2019, '/rTsYDdFWyw87CTk4YgJO6nYmVcJ.jpg'], ['Oldboy', 2003, '/pWDtjs568ZfOTMbURQBYuT4Qxka.jpg'],
-  ['La La Land', 2016, '/uDO8zWDhfWwoFdKS4fzkUJt0Rf0.jpg'], ['Premam', 2015, '/wfMgsfDrtouYOM6MbrkHtU96Xij.jpg'], ['2001: A Space Odyssey', 1968, '/ve72VxNqjGM69Uky4WTo2bK6rfq.jpg'],
-  ['Vikram', 2022, '/774UV1aCURb4s4JfEFg3IEMu5Zj.jpg'], ['Chungking Express', 1994, '/43I9DcNoCzpyzK8JCkJYpHqHqGG.jpg'], ['Mad Max: Fury Road', 2015, '/ulcAi4dKpAjHwYGS08vNyx9H6I9.jpg'],
-  ['Lagaan', 2001, '/yNX9lFRAFeNLNRIXdqZK9gYrYKa.jpg'], ['Taxi Driver', 1976, '/ekstpH614fwDX8DUln1a2Opz0N8.jpg'], ['Drishyam', 2013, '/gPBldHTnqpgsrnDnSrAlFwE6Q1t.jpg'],
-  ['Everything Everywhere All at Once', 2022, '/u68AjlvlutfEIcpmbYpKcdi09ut.jpg'], ['Tokyo Story', 1953, '/g2YbTYKpY7N2yDSk7BfXZ18I5QV.jpg'], ['Kaithi', 2019, '/hOF9CgPsy9aLr5GJEBESC8MEXFy.jpg'],
-  ['Moonlight', 2016, '/qLnfEmPrDjJfPyyddLJPkXmshkp.jpg'], ['Baahubali 2', 2017, '/21sC2assImQIYCEDA84Qh9d1RsK.jpg'], ['Past Lives', 2023, '/k3waqVXSnvCZWfJYNtdamTgTtTA.jpg'],
-  ['Goodfellas', 1990, '/9OkCLM73MIU2CrKZbqiT8Ln1wY2.jpg'], ['Asuran', 2019, '/Elnp3XrAlMM30dil8rbL7D9XeP.jpg'], ['Portrait of a Lady on Fire', 2019, '/2LquGwEhbg3soxSCs9VNyh5VJd9.jpg'],
-  ['3 Idiots', 2009, '/66A9MqXOyVFCssoloscw79z8Tew.jpg'], ['Aftersun', 2022, '/evKz85EKouVbIr51zy5fOtpNRPg.jpg'], ['Blade Runner', 1982, '/63N9uy8nd9j7Eog2axPQ8lbr3Wj.jpg'],
-  ['Jai Bhim', 2021, '/ehybiOtBUtrMkmtB39zQEtq1Jie.jpg'],
+// For a first visit, before there's a diary (and to fill out a short one): the wall of the one who
+// made this. Four favourites, five-star films and rewatches, in the order they get the best places.
+const MAKERS = [
+  ['Interstellar', 2014, '/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg'], ['Vada Chennai', 2018, '/tl3WcNY41um1OOsjr3z6eqK31yN.jpg'],
+  ['Velaiyilla Pattathari', 2014, '/fQ8JzXRf68xlzyquLn7TEe3S2Nh.jpg'], ['Ante... Sundaraniki!', 2022, '/yzMsEhiW8ip3hweLCnu48t4RdWD.jpg'],
+  ['Avengers: Endgame', 2019, '/jtDv3lCnST0fZRvdYFwR5CVwK2x.jpg'], ['Ala Vaikunthapurramuloo', 2020, '/2rzORJaegE2bbKNVkQXbZCeV0BP.jpg'],
+  ['C/o Kancharapalem', 2018, '/fDsN0xMM7OUJohZbCxjMB3JXu8h.jpg'], ['Dasavatharam', 2008, '/6JVJEJmFb0cL7r7p00BvNDeC70Y.jpg'],
+  ['Spider-Man: Across the Spider-Verse', 2023, '/8Vt6mWEReuy4Of61Lnj5Xj704m8.jpg'],
+  ['Spider-Man: Into the Spider-Verse', 2018, '/iiZZdoQBEYBv6id8su7ImL0oCbD.jpg'], ['Master', 2021, '/wjbOlovDadOdPKkSAMohLCjbIsc.jpg'],
+  ['Spider-Man: No Way Home', 2021, '/1g0dhYtq4irTY1GPXvft6k4YLjm.jpg'], ['Inception', 2010, '/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg'],
+  ['Dragon', 2025, '/vKNJPuejtE6Xrp6RK6LKsQcbL8L.jpg'], ['Mukundan Unni Associates™', 2022, '/7aEuV7eLbc0KXVBbtRZr1avWjSL.jpg'],
+  ['Varisu', 2023, '/iMUIsV6u0pPqfv1j8tGxbJw40sw.jpg'], ['Avengers: Infinity War', 2018, '/7WsyChQLEftFiDOVTGkv3hFpyyt.jpg'],
+  ['Modern Love Chennai', 2023, '/AuKtpbcL1OS2S7kIFRkHXvjcBr7.jpg'], ['Marty Supreme', 2025, '/lYWEXbQgRTR4ZQleSXAgRbxAjvq.jpg'],
+  ['Vasool Raja MBBS', 2004, '/fJwUMkSMHGhvJmGnbXhxL1goz9u.jpg'], ['Jailer', 2023, '/pTmMxAHqX4vsIDE6HPPxOR0Q6TN.jpg'],
+  ['Mankatha', 2011, '/tZnDKJyUYfZKKPfBgVheU9vKlUo.jpg'], ['Avatar', 2009, '/gKY6q7SjCkAU6FqvqWybDYgUKIF.jpg'],
+  ['Sivaji: The Boss', 2007, '/t5oPb8q91gdClkyJG2hxyebEglv.jpg'], ['F1', 2025, '/9PXZIUsSDh4alB80jheWX4fhZmy.jpg'],
+  ['Lubber Pandhu', 2024, '/jNyLZjIgaYVkBli2JihHwABlAPY.jpg'], ['About Time', 2013, '/ls6zswrOZVhCXQBh96DlbnLBajM.jpg'],
+  ['Prince', 2022, '/clQbK0qqazhySSHYmekPL3gDieu.jpg'], ['Spider-Man 2', 2004, '/aGuvNAaaZuWXYQQ6N2v7DeuP6mB.jpg'],
+  ['Bāhubali: The Epic', 2025, '/z9YIo2qscyaXYgRqIdRJtND3bw8.jpg'], ['Cha Cha Real Smooth', 2022, '/iUvoVhvwTlP8DofoqeIu7QAGLAe.jpg'],
+  ['Madras Matinee', 2025, '/gydwfpaMZtTdR5zOgLSPRWDoEJg.jpg'], ['Top Gun: Maverick', 2022, '/n0YuM4f5lvGAP6MAW2kBIzugXnc.jpg'],
+  ['Rush', 2013, '/yqR7mzBKCv1ih6F2cXa0I8vFh3v.jpg'], ['Sarpatta Parambarai', 2021, '/3f2KrEoOTmQxfDWgeqqLQ1rCYWP.jpg'],
+  ['Ko', 2011, '/oe91RGQkLROh0rTNoStnse1p0qw.jpg'], ['Ayan', 2009, '/49UwEe5U1GuRC6W7difviwCgde2.jpg'],
+  ['Viduthalai: Part I', 2023, '/oTxPji8PY3PL0SK9e4mkt2laJKg.jpg'], ['K. D.', 2019, '/7xwBhwz89UtTgp8KiCbwz7QP2Xs.jpg'],
+  ['35 - Chinna Katha Kaadu', 2024, '/8Wssy3WJYeF3QFu6E5c1iW74YjQ.jpg'], ['Children of Men', 2006, '/k9IAS4TehZFcKi4HVByxZNPfqex.jpg'],
+  ['Jersey', 2019, '/bU9q9yVtxeBiC0Do27CekHXNE6D.jpg'], ['Naduvula Konjam Pakkatha Kaanom', 2012, '/gxctFZomHuWDhmCpi57g87eooeK.jpg'],
+  ['Kaththi', 2014, '/y8hvai0Y96Fz1yqyvtAG0hnATuZ.jpg'], ['Uncut Gems', 2019, '/6XN1vxHc7kUSqNWtaQKN45J5x2v.jpg'],
+  ['Rise of the Planet of the Apes', 2011, '/oqA45qMyyo1TtrnVEBKxqmTPhbN.jpg'], ['Rab Ne Bana Di Jodi', 2008, '/m8x6I2qf3R98HtF4DmJXcdxCU64.jpg'],
+  ['Ghilli', 2004, '/aUvUohnBgX5sbuMKNyKDAPAoVNc.jpg'], ['Tumbbad', 2018, '/z1xOCxw780WFJC5uCTMfCkQ4Agi.jpg'],
+  ['Jan-e-Man', 2021, '/l7F5fx3wJBCOCfBjti5Ftq14kwe.jpg'], ['Three of Us', 2022, '/5KQTxjyfhbSrsjkgG1oKFWIIaKN.jpg'],
+  ['12th Fail', 2023, '/eebUPRI4Z5e1Z7Hev4JZAwMIFkX.jpg'], ['Paruthiveeran', 2007, '/otDs2Cfi2MPZ5DmsH7QaN8clEpR.jpg'],
+  ['Onaayum Aattukkuttiyum', 2013, '/iiA4VggMIsgeZORP0BXdGUQPFIp.jpg'], ['Chithha', 2023, '/5JdoPaXlLt4fYu2V8Ug12QRiQ89.jpg'],
+  ['Yaaradi Nee Mohini', 2008, '/emIDouqFJotrL5u995YLvhZKTKE.jpg'], ['Dumb Money', 2023, '/e9u7luSxFKOZgPTB9XHFnPArGdP.jpg'],
+  ['Jigarthanda', 2014, '/oDcQE70RYc78iBYgHRknl64QKTu.jpg'], ['Guardians of the Galaxy Vol. 3', 2023, '/r2J02Z2OpNTctfOSN1Ydgii51I3.jpg'],
+  ['Missing', 2023, '/wEOUYSU5Uf8J7152PT6jdb5233Y.jpg'], ['Sillu Karuppatti', 2019, '/zMrLXaRbbdSmRiQZo2byeVMmvzU.jpg'],
+  ['Thuppakki', 2012, '/uTQNCqMnSDbZghFYNmzDvTVD413.jpg'], ['Kattradhu Thamizh', 2007, '/gFbTox7xmHrBM7LvM1ALmUvcbpk.jpg'],
+  ['Iravin Nizhal', 2022, '/6wuyQ6rmDoHdorGO2wrmxPclqgW.jpg'], ['Game Over', 2019, '/sqXxW8iHcPbqL1k51mygNC0xqcv.jpg'],
+  ['12 Angry Men', 1957, '/zhG3vKWyDRaZYoaww1UVAi29T9h.jpg'], ['Searching', 2018, '/yuAPCsCGJGSxA7YOW4elF5JNrzK.jpg'],
+  ['Whiplash', 2014, '/7fn624j5lj3xTme2SgiLCeuedmO.jpg'], ['Vikram', 2022, '/774UV1aCURb4s4JfEFg3IEMu5Zj.jpg'],
+  ['Ford v Ferrari', 2019, '/dR1Ju50iudrOh3YgfwkAU1g2HZe.jpg'], ['Kadaisi Vivasayi', 2021, '/8TNnEojAEc8Kt6HMWgQNRPcL9J3.jpg'],
+  ['CODA', 2021, '/BzVjmm8l23rPsijLiNLUzuQtyd.jpg'], ['Harry Potter 20th Anniversary: Return to Hogwarts', 2022, '/jntLBq0MLR3hrwKaTQswxACRPMs.jpg'],
+  ['Ustad Hotel', 2012, '/88QYspKRArRutF3t0Bzj0JYFlcI.jpg'], ['1917', 2019, '/iZf0KyrE25z1sage4SYFLCCrMi9.jpg'],
+  ['Oldboy', 2003, '/pWDtjs568ZfOTMbURQBYuT4Qxka.jpg'], ['Hridayam', 2022, '/rMNzpbruCuBmYPWhaNLrKOlNKcu.jpg'],
+  ['The Truman Show', 1998, '/vuza0WqY239yBXOadKlGwJsZJFE.jpg'], ['#Home', 2021, '/pNG5VujToJkZNm6ZR9i6pJx5tsY.jpg'],
+  ['tick, tick... BOOM!', 2021, '/DPmfcuR8fh8ROYXgdjrAjSGA0o.jpg'], ["Hachi: A Dog's Tale", 2009, '/lsy3aEsEfYIHdLRk4dontZ4s85h.jpg'],
+  ['Zindagi Na Milegi Dobara', 2011, '/hKO9O715wYxjkQSEv47giCYcyO8.jpg'], ['The Social Network', 2010, '/n0ybibhJtQ5icDqTp8eRytcIHJx.jpg'],
 ];
 
 /**
  * The wall's films, each once, in the order they get the best places: the four favourites on your
  * profile, every film you gave five stars, and the ones you've watched most. Only those: a wall of
  * what you love. When that's not many yet, the ones you gave a heart or four and a half stars, then
- * the newest; famous ones fill out a short diary. Posters are the small size: they fly past, and
+ * the newest; the maker's fill out a short diary, and are the whole wall before there's one. Posters are the small size: they fly past, and
  * it's the size the rest of the app shows.
  */
 function tilesOf(entries, films, favourites, most) {
@@ -67,8 +96,9 @@ function tilesOf(entries, films, favourites, most) {
     return { title: e.title, year: film?.release_year || e.year, poster: poster(film?.poster_path, 'w185') };
   });
   const mine = new Set(tiles.map(t => `${t.title}|${t.year}`.toLowerCase()));
-  for (const [title, year, path] of FAMOUS) {
-    if (tiles.length >= 24) break;
+  const fill = tiles.length ? 24 : most;
+  for (const [title, year, path] of MAKERS) {
+    if (tiles.length >= fill) break;
     if (!mine.has(`${title}|${year}`.toLowerCase())) tiles.push({ title, year, poster: poster(path, 'w185') });
   }
   return tiles.map((t, i) => ({ ...t, angle: (i * 47) % 360 }));
