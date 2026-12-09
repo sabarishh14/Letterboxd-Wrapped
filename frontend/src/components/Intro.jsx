@@ -170,7 +170,7 @@ const Tile = ({ tile, height }) => (
  *   onDone()         it's over: the page's own big name takes over
  */
 export default function Intro({ entries, films, favourites = [], onDone }) {
-  const [{ geo, columns }] = useState(() => wallOf(entries, films, favourites));
+  const [{ geo, columns }] = useState(() => wallOf(entries, films, Array.isArray(favourites) ? favourites : []));
   const count = useMemo(() => new Set(entries.map(e => e.filmKey)).size, [entries]);
   const [phase, setPhase] = useState('load');           // load, roll, squeeze, word, out
   const [fly, setFly] = useState(null);                 // where the name goes: {x, y, scale}

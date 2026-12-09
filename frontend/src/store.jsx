@@ -8,6 +8,7 @@ import { fetchFeed, matchFilms, ping } from './lib/api.js';
 import { clearAll, load, persistent, save } from './lib/db.js';
 import { isTheatre, mergeWatches, outdatedFilms, titleMatched, unmatchedFilms } from './lib/diary.js';
 import { ExportError, readExport, usernameOf } from './lib/letterboxdExport.js';
+import { untangle } from './lib/settings.js';
 import { themeOf } from './lib/themes.js';
 
 const Store = createContext(null);
@@ -43,7 +44,7 @@ export function StoreProvider({ children }) {
       const [e, f, w, s] = await Promise.all([load('entries', []), load('films', {}), load('watched', []), load('settings', {})]);
       state.current = { entries: e, films: f };
       setEntries(e); setFilms(f); setWatched(w);
-      setSettings({ ...DEFAULT_SETTINGS, ...s, theme: themeOf(s.theme) });
+      setSettings({ ...DEFAULT_SETTINGS, ...untangle(s), theme: themeOf(s.theme) });
       setReady(true);
     })();
     server.current = ping();
@@ -121,7 +122,7 @@ export function StoreProvider({ children }) {
       }
       const { entries: history } = mergeWatches(state.current.entries, exported.watches, 'export');
       const { entries: next } = mergeWatches(history, feed, 'rss');
-      updateSettings({ username: name, lastSync: feedProblem || !name ? null : Date.now(), ...(exported.favourites?.length && { favourites: exported.favourites }) });
+      updateSettings({ username: name, lastSync: feedProblem || !name ? null : Date.now(), ...(exported.favourites?.length && { topFour: exported.favourites }) });
       setWatched(exported.watched);
       await save('watched', exported.watched);
       await keepEntries(next);
@@ -143,7 +144,7 @@ export function StoreProvider({ children }) {
     try {
       const { watches, watched: onlyWatched, favourites } = await readExport(await file.arrayBuffer(), file.name);
       const first = !state.current.entries.length;
-      if (favourites.length) updateSettings({ favourites });
+      if (favourites.length) updateSettings({ topFour: favourites });
       const { entries: next, added, updated } = mergeWatches(state.current.entries, watches, 'export');
       await keepEntries(next);
       setWatched(onlyWatched);

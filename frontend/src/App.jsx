@@ -110,7 +110,7 @@ export default function App() {
           onSave={(picked, shown) => { setAsking(null); answerTheatre(picked, shown); }} onClose={() => setAsking(null)} />}
       </AnimatePresence>
       <AnimatePresence>{settingsOpen && <Settings key="settings" onClose={() => setSettingsOpen(false)} />}</AnimatePresence>
-      {intro && <Intro entries={entries} films={films} favourites={settings.favourites} onDone={endIntro} />}
+      {intro && <Intro entries={entries} films={films} favourites={settings.topFour} onDone={endIntro} />}
       <AnimatePresence>
         {playing && <Wrapped key="wrapped" stats={stats} year={shownYear} theme={settings.theme} username={settings.username}
           favourites={settings.favourites} onPick={keys => updateSettings({ favourites: { ...settings.favourites, [shownYear]: keys } })} onClose={() => setPlaying(false)} />}

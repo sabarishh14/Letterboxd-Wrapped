@@ -608,23 +608,96 @@ body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body
 .slide .lists { display: flex; flex-direction: column; gap: 0.6rem; }
 .slide .lists .rank + .kicker { margin-top: 1.1rem; }
 .slide .bucket { display: block; width: auto; height: min(200px, 26vh); aspect-ratio: 493 / 677; margin: 0.5rem auto; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.3)); }
-.share-card { position: relative; border-radius: 22px; padding: 1.25rem; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.2); overflow: hidden; }
-.share-card .collage { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); opacity: 0.22; }
-.share-card .collage img { width: 100%; height: 100%; object-fit: cover; }
-.share-card > *:not(.collage) { position: relative; }
-.share-card .stat { display: flex; flex-direction: column; justify-content: space-between; padding: 0.7rem 0.8rem; }
-.card-head { display: flex; align-items: center; gap: 8px; margin: 5px 0 0.9rem; }
-.card-head > :first-child { flex: 1; min-width: 0; }
-.card-count { font-family: var(--font-display); font-weight: 800; font-size: 3.4rem; line-height: 1; }
-.card-pick { flex: 0 0 auto; width: 70px; text-align: center; }
-.card-pick img, .card-pick i { display: block; width: 100%; aspect-ratio: 2 / 3; border: 2px solid #f7d56b; border-radius: 9px; object-fit: cover; background: rgba(255, 255, 255, 0.16); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
-.card-pick i { padding: 5px; overflow: hidden; font-size: 0.62rem; font-style: normal; font-weight: 700; line-height: 1.2; text-align: left; }
-.card-pick span { display: block; margin: 4px -4px 0; color: #f7d56b; font-size: 0.64rem; font-weight: 800; white-space: nowrap; }
-.card-films { margin-top: 0.9rem; }
-.card-films > span { display: block; margin-bottom: 0.45rem; font-size: 0.82rem; font-weight: 700; }
-.card-films > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
-.card-films img, .card-films i { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 7px; object-fit: cover; background: rgba(255, 255, 255, 0.16); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
-.card-films i { padding: 5px; overflow: hidden; font-size: 0.6rem; font-style: normal; font-weight: 700; line-height: 1.2; }
+/* The year to share (ShareCards.jsx): drawn at 1080 pixels wide, shown smaller. Edge to edge: the
+   rounding is on the frame that shows it, not in the picture. */
+.sc { position: relative; display: flex; flex-direction: column; overflow: hidden; color: #fff; background: #0f1317; font-family: 'Inter', system-ui, sans-serif; text-align: left; -webkit-font-smoothing: antialiased; }
+.sc-post { width: 1080px; height: 1350px; padding: 64px 72px 54px; gap: 34px; }
+.sc-story { width: 1080px; height: 1920px; padding: 180px 72px 200px; gap: 26px; }
+.sc > * { position: relative; }
+.sc > .sc-glow { position: absolute; left: -15%; top: -15%; width: 130%; height: 75%; object-fit: cover; filter: blur(80px) saturate(1.4); opacity: 0.65; }
+.sc > .sc-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15, 19, 23, 0.3), rgba(15, 19, 23, 0.78) 42%, #0f1317 72%); }
+.sc-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.sc-brand { display: flex; flex-direction: column; align-items: flex-start; }
+.sc-brand .wordmark { font-size: 78px; font-weight: 800; line-height: 0.9; letter-spacing: -0.03em; }
+.sc-brand > span:last-child { margin-top: 12px; padding-left: 4px; color: rgba(255, 255, 255, 0.72); font-size: 19px; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; white-space: nowrap; }
+.sc-who { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; text-align: right; }
+.sc-who b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 34px; font-weight: 800; }
+.sc-who span { color: rgba(255, 255, 255, 0.75); font-size: 26px; font-weight: 600; }
+.sc-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 24px; }
+.sc-kicker { color: var(--accent); font-size: 24px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; }
+.sc-pic { display: block; object-fit: cover; border-radius: 14px; background: rgba(255, 255, 255, 0.12); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); }
+.sc-none { display: flex; align-items: flex-end; padding: 12px; overflow: hidden; color: rgba(255, 255, 255, 0.85); font-size: 20px; font-weight: 700; line-height: 1.2; }
+.sc .fit { display: block; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; }
+.sc-stars { color: #fde68a; font-size: 26px; letter-spacing: 0.04em; white-space: nowrap; }
+.sc-badge { align-self: flex-start; padding: 8px 16px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); font-size: 22px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.sc-badge.gold { background: #f7d56b; color: #1a1405; }
+.sc-top { display: flex; gap: 32px; }
+.sc-one { position: relative; flex: 0 0 auto; }
+.sc-one .sc-pic { width: 400px; height: 600px; border-radius: 20px; }
+.sc-one .sc-badge { position: absolute; left: 16px; top: 16px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); }
+.sc-rest { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.sc-row { display: flex; align-items: center; gap: 18px; height: 138px; }
+.sc-row .sc-pic { flex: 0 0 auto; width: 92px; height: 138px; border-radius: 10px; }
+.sc-n { flex: 0 0 auto; width: 36px; color: rgba(255, 255, 255, 0.55); font-size: 40px; font-weight: 800; text-align: center; }
+.sc-row > div { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.sc-row b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 30px; font-weight: 700; line-height: 1.18; }
+.sc-name { display: flex; align-items: center; gap: 20px; }
+.sc-name .fit { flex: 0 1 auto; min-width: 0; }
+.sc-name .sc-stars { font-size: 34px; }
+.sc-also { color: rgba(255, 255, 255, 0.8); font-size: 24px; font-weight: 600; line-height: 1.35; }
+.sc-also .sc-stars { font-size: 22px; }
+.sc-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.sc-nums > div { display: flex; flex-direction: column; gap: 8px; padding: 22px 22px 20px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; background: rgba(255, 255, 255, 0.08); }
+.sc-nums b { font-size: 56px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; }
+.sc-nums span { color: rgba(255, 255, 255, 0.75); font-size: 20px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.sc-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; color: rgba(255, 255, 255, 0.7); font-size: 24px; font-weight: 600; }
+.sc-foot b { color: #fff; font-weight: 800; }
+.sc-hero { display: flex; align-items: flex-end; gap: 36px; }
+.sc-hero .sc-pic { flex: 0 0 auto; width: 270px; height: 405px; border-radius: 20px; }
+.sc-hero > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; padding-bottom: 6px; }
+.sc-hero .sc-stars { font-size: 40px; }
+.sc-story .sc-body { gap: 20px; }
+.sc-four { display: grid; grid-template-columns: repeat(4, 186px); justify-content: space-between; }
+.sc-four > div { position: relative; min-width: 0; }
+.sc-four .sc-pic { width: 100%; height: auto; aspect-ratio: 2 / 3; }
+.sc-rank { position: absolute; left: 10px; top: 10px; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: rgba(0, 0, 0, 0.65); font-size: 26px; font-weight: 800; }
+.sc-four b { display: block; margin-top: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 24px; font-weight: 700; }
+.sc-extras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.sc-extra { min-width: 0; display: flex; align-items: center; gap: 18px; padding: 12px 16px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; background: rgba(255, 255, 255, 0.08); }
+.sc-extra > div:last-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.sc-extra span { color: rgba(255, 255, 255, 0.7); font-size: 18px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
+.sc-extra small { color: rgba(255, 255, 255, 0.82); font-size: 22px; font-weight: 600; }
+.sc-extra .sc-pic { flex: 0 0 auto; width: 56px; height: 84px; border-radius: 8px; }
+.sc-extra .face { width: 84px; height: 84px; border: 3px solid rgba(255, 255, 255, 0.8); background: rgba(255, 255, 255, 0.16); color: #fff; font-size: 30px; }
+.sc-bars { flex: 0 0 auto; display: flex; align-items: flex-end; gap: 3px; width: 84px; height: 84px; }
+.sc-bars i { flex: 1; border-radius: 3px 3px 1px 1px; background: rgba(255, 255, 255, 0.3); }
+.sc-bars i.on { background: var(--accent); }
+.sc-wall { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.sc-wall .sc-pic { width: 100%; height: auto; aspect-ratio: 2 / 3; }
+/* On the last slide: a look at it, and what to do with it. */
+.sc-tabs { align-self: center; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.28); }
+.sc-tabs button { padding: 0.4rem 1rem; border-radius: 999px; color: rgba(255, 255, 255, 0.8); font-size: 0.85rem; font-weight: 700; }
+.sc-tabs button[aria-pressed="true"] { background: #fff; color: #111; }
+.sc-box { position: relative; flex: 1; min-height: 0; }
+.sc-frame { position: absolute; top: 0; left: 0; overflow: hidden; border-radius: 30px; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14), 0 40px 90px rgba(0, 0, 0, 0.55); transform-origin: 0 0; transition: opacity 0.25s; }
+.sc-frame.away { opacity: 0; pointer-events: none; }
+.sc-note { min-height: 1.3em; margin: -0.3rem 0; font-size: 0.85rem !important; text-align: center; }
+.story-actions .btn.icon { padding: 0.75rem; }
+/* A slide as a story picture: drawn off the screen at the story's size, 2.4 times over (1080 × 1920). */
+.share-frame { position: fixed; left: -10000px; top: 0; width: 450px; height: 800px; overflow: hidden; color: #fff; }
+.share-frame .slide { padding: 112px 28px 136px; }
+.share-head, .share-foot { position: absolute; left: 28px; right: 28px; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.share-head { top: 74px; font-size: 13px; font-weight: 700; opacity: 0.85; }
+.share-foot { bottom: 92px; font-size: 12px; font-weight: 700; }
+.share-brand { display: flex; align-items: baseline; gap: 7px; color: rgba(255, 255, 255, 0.85); letter-spacing: 0.2em; text-transform: uppercase; font-size: 10px; }
+.share-brand .wordmark { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+.share-foot b { opacity: 0.85; }
+.share-sheet { max-height: 92%; }
+.share-look { flex: 1; min-height: 0; display: grid; place-items: center; padding: 0 1.25rem; }
+.share-look img { display: block; max-width: 100%; max-height: min(52vh, 430px); aspect-ratio: 9 / 16; border-radius: 12px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
+.share-look span { display: grid; place-items: center; width: min(100%, 242px); aspect-ratio: 9 / 16; border-radius: 12px; background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.75); font-size: 0.9rem; text-align: center; padding: 1rem; }
+.share-sheet .sc-note { margin: 0.5rem 1rem 0; opacity: 0.85; }
+.share-sheet .story-actions { padding: 0.5rem 1rem calc(1.1rem + env(safe-area-inset-bottom)); }
 .story-actions { display: flex; gap: 0.5rem; justify-content: center; }
 .story-actions .btn { background: #fff; color: #111; box-shadow: none; }
 .story-actions .btn.ghost { background: rgba(255, 255, 255, 0.16); color: #fff; }

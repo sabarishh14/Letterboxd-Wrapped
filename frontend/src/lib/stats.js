@@ -129,6 +129,8 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
     by_day[(d.getDay() + 6) % 7]++;
     by_month[d.getMonth()]++;
   }
+  // Films, each once, by the month: a month of one film watched three times had one.
+  const month_films = by_month.map((_, i) => new Set(logs.filter(e => Number(e.date.slice(5, 7)) === i + 1).map(e => e.filmKey)).size);
 
   const perYear = {};
   for (const e of logs) (perYear[yearOf(e.date)] ||= new Set()).add(e.filmKey);
@@ -296,7 +298,7 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
     total_entries, total_reviews, total_likes, total_minutes, total_hours, films_logged,
     avg_per_month, avg_per_week,
     highest_rated, highest_rated_by,
-    by_week, by_month, month_best, month_visits, by_day, rating_distribution, theatre_stats,
+    by_week, by_month, month_films, month_best, month_visits, by_day, rating_distribution, theatre_stats,
     extremes: { longest, shortest, oldest, newest },
     films_by_year, films_by_language, all_languages, films_by_country, films_by_decade, most_rewatched, longest_streak,
     people, first_day, first_days, compare, milestones, next_milestone, by_date, theatre_days,

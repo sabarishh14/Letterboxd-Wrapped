@@ -11,6 +11,7 @@ import { drawOf, pairIn, placesOf } from './knockout.js';
 import { computeStats } from './stats.js';
 import { FILTERS, RATINGS, SORTS, applyFilter, choicesFor, contextOf, datesText, listsFilms, textOf, withDates } from './filters.js';
 import { themeOf } from './themes.js';
+import { untangle } from './settings.js';
 import { countryLabel, homeCountry } from './region.js';
 import { chartWeek, isoWeek, parseDay, weekLabel } from './format.js';
 
@@ -450,4 +451,14 @@ test('films page: filters add up, and each choice counts what it would show', ()
   const sorted = (value) => [...entries].sort((a, b) => SORTS.find(s => s.value === value).cmp(a, b, films)).map(e => e.filmKey);
   assert.deepEqual(sorted('shortest'), ['heat', 'vikram', 'vikram', 'unknown']);
   assert.equal(sorted('lowest').at(-1), 'vikram');
+});
+
+test('settings: the profile favourites and the films of the year, kept apart', () => {
+  const four = [{ title: 'Alien', year: '1979' }, { title: 'Heat', year: '1995' }];
+  assert.deepEqual(untangle({ favourites: four }), { favourites: {}, topFour: four });
+  // A film of the year chosen after an import spread the list among the years.
+  assert.deepEqual(untangle({ favourites: { ...four, 2026: ['heat-1995'] } }), { favourites: { 2026: ['heat-1995'] }, topFour: four });
+  const fine = { favourites: { 2025: ['alien-1979'], all: ['heat-1995'] }, topFour: four };
+  assert.equal(untangle(fine), fine);
+  assert.deepEqual(untangle({ theme: 'lb' }), { theme: 'lb' });
 });

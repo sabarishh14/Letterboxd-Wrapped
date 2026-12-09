@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { motion } from 'framer-motion';
 import { poster as posterUrl } from '../lib/format.js';
 import logoForDark from '../assets/letterboxd-logo-h-neg-rgb.svg';
@@ -6,13 +6,17 @@ import logoForLight from '../assets/letterboxd-logo-h-pos-rgb.svg';
 
 export const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+/** Inside it, a picture is being taken: whatever would move shows as it ends. */
+export const Still = createContext(false);
+
 /** A number that counts up when it first shows, and eases to a new value (another year). From DailyTrack. */
 export function CountUp({ value, decimals = 0, duration = 900 }) {
-  const [shown, setShown] = useState(() => (reducedMotion() ? value : 0));
+  const still = useContext(Still);
+  const [shown, setShown] = useState(() => (still || reducedMotion() ? value : 0));
   const shownRef = useRef(shown);
   useEffect(() => {
     if (typeof value !== 'number' || Number.isNaN(value)) return undefined;
-    if (reducedMotion()) { shownRef.current = value; setShown(value); return undefined; }
+    if (still || reducedMotion()) { shownRef.current = value; setShown(value); return undefined; }
     const from = shownRef.current || 0;
     const startedAt = performance.now();
     let frame;
@@ -25,7 +29,7 @@ export function CountUp({ value, decimals = 0, duration = 900 }) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [value, duration]);
+  }, [value, duration, still]);
   if (typeof value !== 'number' || Number.isNaN(value)) return <>{value ?? '—'}</>;
   return <>{decimals > 0 ? shown.toFixed(decimals) : Math.round(shown).toLocaleString('en-IN')}</>;
 }
@@ -51,6 +55,28 @@ export function Stars({ rating, className = 'stars' }) {
   if (!rating) return null;
   const full = Math.floor(rating);
   return <span className={className} aria-label={`${rating} stars`}>{'★'.repeat(full)}{rating % 1 ? '½' : ''}</span>;
+}
+
+/** Text as big as its box allows: a long name gets smaller instead of being cut off. */
+export function Fit({ children, max = 27, lines = 1 }) {
+  const box = useRef(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = box.current;
+      if (!el) return;
+      let size = max;
+      const tooBig = () => {
+        el.style.fontSize = `${size}px`;
+        return el.scrollWidth > el.clientWidth || el.scrollHeight > lines * size * 1.1 + 2;
+      };
+      while (tooBig() && size > 11) size -= 1;
+    };
+    fit();
+    document.fonts?.ready.then(fit);
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [children, max, lines]);
+  return <b ref={box} className="fit">{children}</b>;
 }
 
 /** A film's poster, or its name on a plain card while there's none. */
