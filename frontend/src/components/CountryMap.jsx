@@ -9,6 +9,28 @@ const TINY = 4.5;        // px: a country smaller than this on the screen gets a
 const NEAR = 26;         // px a finger can miss a country by
 const FEW = 12;          // countries listed on a phone before "Show more"
 
+// The map, read once and kept: a slide drawn again for a picture has it at once.
+let world = null, coming = null;
+export const loadWorld = () => (coming ||= import('../lib/world.json').then(m => { world = m.default; return world; }));
+
+/** The world, small, for the story: the countries your films are from, the stronger the more films. */
+export function MiniWorld({ countries }) {
+  const [map, setMap] = useState(world);
+  useEffect(() => { if (!map) loadWorld().then(setMap, () => {}); }, [map]);
+  if (!map) return <div className="mini-world" style={{ aspectRatio: `${WIDE} / 2552` }} />;
+  const shapes = map.c, seen = countries.filter(c => shapes[c.code]);
+  const most = seen[0]?.count || 1, codes = new Set(seen.map(c => c.code));
+  const shade = (count) => (most > 1 ? 0.45 + 0.55 * (Math.log(count) / Math.log(most)) : 1);
+  const rest = Object.keys(shapes).filter(code => !codes.has(code)).map(code => shapes[code][0]).join('');
+  return (
+    <svg className="mini-world" viewBox={`0 0 ${WIDE} ${map.h}`} aria-hidden="true">
+      <path className="unseen" d={rest} />
+      {seen.map(c => <path key={c.code} d={shapes[c.code][0]} style={{ fillOpacity: shade(c.count) }} />)}
+      {seen.filter(c => shapes[c.code][3] < 60).map(c => <circle key={c.code} cx={shapes[c.code][1]} cy={shapes[c.code][2]} r="38" style={{ fillOpacity: shade(c.count) }} />)}
+    </svg>
+  );
+}
+
 /** The world, with a country the stronger the more films you've seen from it, and all of them listed beside it.
  *  A mouse points and clicks. A finger first gets the country's name, and that opens it. */
 export function Countries({ countries, onOpen }) {

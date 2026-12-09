@@ -26,30 +26,36 @@ const dataUrl = (url) => {
  * The page's fonts, written into the picture: only the ones it uses, and only for Latin letters (a few
  * files, not every alphabet Google has; anything else is drawn in the device's own font). Read once.
  */
-let fonts = null;
+const fonts = new Map();
+/** Whether a unicode-range has the letter A in it. Browsers write ranges their own way: U+0-FF, U+0000-00FF. */
+const hasLatin = (range) => !range || range.split(',').some((part) => {
+  const [from, to = from] = part.trim().replace(/^U\+/i, '').split('-');
+  return parseInt(from.replace(/\?/g, '0'), 16) <= 0x41 && 0x41 <= parseInt(to.replace(/\?/g, 'F'), 16);
+});
 function fontCss() {
-  fonts ||= (async () => {
-    const root = getComputedStyle(document.documentElement);
-    const families = new Set(['Inter', familyOf(root.getPropertyValue('--font-display')), familyOf(root.getPropertyValue('--font-body'))]);
-    const rules = [];
-    for (const sheet of document.styleSheets) {
-      let list;
-      try { list = sheet.cssRules; } catch { continue; }
-      for (const rule of list) {
-        if (rule.type !== CSSRule.FONT_FACE_RULE || !families.has(familyOf(rule.style.getPropertyValue('font-family')))) continue;
-        const range = rule.style.getPropertyValue('unicode-range');
-        if (range && !/U\+0000-00FF/i.test(range)) continue;
-        rules.push(rule);
+  const root = getComputedStyle(document.documentElement);
+  const families = new Set(['Inter', familyOf(root.getPropertyValue('--font-display')), familyOf(root.getPropertyValue('--font-body'))]);
+  const key = [...families].join();
+  if (!fonts.has(key)) {
+    fonts.set(key, (async () => {
+      const rules = [];
+      for (const sheet of document.styleSheets) {
+        let list;
+        try { list = sheet.cssRules; } catch { continue; }
+        for (const rule of list) {
+          if (rule.type !== CSSRule.FONT_FACE_RULE || !families.has(familyOf(rule.style.getPropertyValue('font-family')))) continue;
+          if (hasLatin(rule.style.getPropertyValue('unicode-range'))) rules.push(rule);
+        }
       }
-    }
-    const css = await Promise.all(rules.map(async (rule) => {
-      const url = /url\(["']?([^"')]+)["']?\)/.exec(rule.style.getPropertyValue('src'))?.[1];
-      const data = url && await dataUrl(new URL(url, rule.parentStyleSheet?.href || location.href).href);
-      return data ? rule.cssText.replace(/src:[^;]+;/, `src: url(${data}) format("woff2");`) : '';
-    }));
-    return css.join('\n');
-  })().catch(() => '');
-  return fonts;
+      const css = await Promise.all(rules.map(async (rule) => {
+        const url = /url\(["']?([^"')]+)["']?\)/.exec(rule.style.getPropertyValue('src'))?.[1];
+        const data = url && await dataUrl(new URL(url, rule.parentStyleSheet?.href || location.href).href);
+        return data ? rule.cssText.replace(/src:[^;]+;/, `src: url(${data}) format("woff2");`) : '';
+      }));
+      return css.join('\n');
+    })().catch(() => ''));
+  }
+  return fonts.get(key);
 }
 
 /**

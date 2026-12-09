@@ -7,6 +7,15 @@
 const BOARD = 0.028, OVER = 1.02, TALL = 0.768;        // the covers: how thick, how far past the pages
 const FAR = 5;                                          // from the reader to the book
 const REST = [0.11, -0.09];                             // a page lying open bulges a little, up from the spine
+// By the spine the block of pages curves down into the binding: the higher it is, the further out that
+// starts (a thick block that stopped short of the spine stood there like a wall: at the end, a gap).
+const gutter = (top) => 0.08 + 0.8 * top;
+// How fast a page on it comes up from the spine: by where the block starts, it's above the block.
+const dipOf = (top) => Math.max(12, Math.log(top / 0.0015) / gutter(top));
+// The block itself: a little under the page on it, more for a thick one, and stopping short of where the
+// page comes down (its edge showed through as a line).
+const blockOf = (top) => Math.max(0.001, top - 0.005 - 0.12 * top);
+const edgeOf = (top) => gutter(top) + 0.1;
 
 const move = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
 const size = (x, y, z) => new Float32Array([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]);
@@ -30,13 +39,13 @@ const LIGHT = `
 
 // A leaf: an arc from the spine whose angle goes evenly from uBend.x to uBend.y, so it keeps its length.
 const LEAF = [`#version 300 es
-  in vec2 a; uniform mat4 uView, uModel; uniform vec3 uBend; uniform float uBase;
+  in vec2 a; uniform mat4 uView, uModel; uniform vec3 uBend; uniform float uBase, uDip;
   out vec2 v; out vec3 n;
   void main() {
     float edge = uBend.y + uBend.z * (a.y - 0.5), bend = edge - uBend.x, angle = uBend.x + bend * a.x;
     vec2 p = abs(bend) < 0.001 ? a.x * vec2(cos(angle), sin(angle)) : vec2(sin(angle) - sin(uBend.x), cos(uBend.x) - cos(angle)) / bend;
     v = a; n = mat3(uModel) * vec3(-sin(angle), uBend.z * a.x * 0.5, cos(angle));
-    gl_Position = uView * uModel * vec4(p.x, 0.75 - 1.5 * a.y, p.y + uBase * (1.0 - exp(-a.x * 45.0)), 1.0);
+    gl_Position = uView * uModel * vec4(p.x, 0.75 - 1.5 * a.y, p.y + uBase * (1.0 - exp(-a.x * uDip)), 1.0);
   }`, `#version 300 es
   precision highp float;
   in vec2 v; in vec3 n; uniform sampler2D uPage; uniform float uBack, uDim, uLoose, uShine; uniform vec2 uShade; out vec4 o;
@@ -228,12 +237,13 @@ export function createBook(canvas) {
         solid(front, [0, -TALL, BOARD + 0.002 - 1, OVER, 2 * TALL, 1], 1, cloth, 6);
       }
       const full = thick - 0.035, rightTop = 0.004 + full * (1 - turned), leftTop = 0.004 + full * turned;
-      solid(book, [0.08, -0.75, 0, 0.92, 1.5, Math.max(0.001, rightTop - 0.005)], 2, paper);
-      if (leftTop > 0.012) solid(book, [-1, -0.75, 0, 0.92, 1.5, leftTop - 0.005], 2, paper);
+      solid(book, [edgeOf(rightTop), -0.75, 0, 1 - edgeOf(rightTop), 1.5, blockOf(rightTop)], 2, paper);
+      if (leftTop > 0.012) solid(book, [-1, -0.75, 0, 1 - edgeOf(leftTop), 1.5, blockOf(leftTop)], 2, paper);
 
       const page = (model, [from, to, twist], base, [over, under], shade, loose) => {
         gl.uniformMatrix4fv(leafAt.at.uModel, false, model);
-        gl.uniform3f(leafAt.at.uBend, from, to, twist); gl.uniform1f(leafAt.at.uBase, base); gl.uniform1f(leafAt.at.uLoose, loose ? 1 : 0);
+        gl.uniform3f(leafAt.at.uBend, from, to, twist); gl.uniform1f(leafAt.at.uBase, base); gl.uniform1f(leafAt.at.uDip, dipOf(base));
+        gl.uniform1f(leafAt.at.uLoose, loose ? 1 : 0);
         for (const [texture, back, hide] of [[over, 0, gl.BACK], [under, 1, gl.FRONT]]) {
           if (!texture) continue;
           gl.cullFace(hide);

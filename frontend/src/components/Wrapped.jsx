@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Copy, Download, Pause, Play, RotateCcw, Share2, X } from 'lucide-react';
+import { MiniWorld, loadWorld } from './CountryMap.jsx';
 import FaceOff from './FaceOff.jsx';
 import { PostCard, SIZES, StoryCard, factsOf, withPicks } from './ShareCards.jsx';
 import { onPhone } from './Start.jsx';
@@ -10,6 +11,7 @@ import StoryBook from './StoryBook.jsx';
 import { CountUp, Fit, Stars, Still, reducedMotion } from './ui.jsx';
 import popcorn from '../assets/popcorn.png';
 import { MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, dayLabel, languageLabel, peakIndex, plural, poster, releaseLabel } from '../lib/format.js';
+import { countryLabel } from '../lib/region.js';
 import { canCopy, copy, download, drawn, share, xPost } from '../lib/share.js';
 
 // The story: the year's stats as full-screen slides (the app was Letterboxd Wrapped once). Each slide is
@@ -266,20 +268,30 @@ function buildSlides(d, year, book) {
     ) });
   }
 
+  // The languages, and on a map, the countries the films are from.
   const langs = d.films_by_language.filter(l => l.code && l.code !== 'unknown');
+  const countries = d.films_by_country.filter(c => c.code);
   if (langs.length >= 2) {
+    const mapped = countries.length >= 2;
+    if (mapped) loadWorld();                     // ready by the time it's on
     slides.push({ id: 'languages', render: () => (
       <>
         <motion.div className="kicker" {...rise(0.1)}>Around the world</motion.div>
         <motion.div className="huge" {...pop(0.3)}>{langs.length}{d.films_by_language.some(l => !l.code) ? '+' : ''}</motion.div>
         <motion.h2 {...rise(0.6)}>languages</motion.h2>
         <div className="row" style={{ gap: '0.5rem' }}>
-          {langs.slice(0, 8).map((l, i) => (
+          {langs.slice(0, mapped ? 6 : 8).map((l, i) => (
             <motion.span key={l.code} className="rank" style={{ padding: '0.45rem 0.8rem' }} {...pop(0.9 + i * 0.1)}>
               {languageLabel(l.code)} <b style={{ marginLeft: 6 }}>{l.count}</b>
             </motion.span>
           ))}
         </div>
+        {mapped && (
+          <motion.div className="globe" {...rise(1.5)}>
+            <MiniWorld countries={countries} />
+            <p>From <b>{plural(countries.length, 'country', 'countries')}</b>, {countryLabel(countries[0].code)} the most.</p>
+          </motion.div>
+        )}
       </>
     ) });
   }
@@ -288,7 +300,7 @@ function buildSlides(d, year, book) {
   const topTags = Object.entries(d.theatre_stats.supplementary_tags).sort((a, b) => b[1] - a[1]).slice(0, 4);
   slides.push({ id: 'theatre', still: trips > 0, render: () => (trips > 0 ? (
     <>
-      <motion.div className="kicker" {...rise(0.1)}>On the big screen</motion.div>
+      <motion.div className="kicker" style={{ textAlign: 'center' }} {...rise(0.1)}>On the big screen</motion.div>
       <Bucket />
       <motion.div className="huge" style={{ textAlign: 'center' }} {...pop(1.6)}><CountUp value={trips} duration={1200} /></motion.div>
       <motion.h2 style={{ textAlign: 'center' }} {...rise(1.9)}>theatre {trips === 1 ? 'trip' : 'trips'}</motion.h2>
@@ -300,10 +312,10 @@ function buildSlides(d, year, book) {
     </>
   ) : (
     <>
-      <motion.div className="kicker" {...rise(0.1)}>Theatre trips</motion.div>
+      <motion.div className="kicker" style={{ textAlign: 'center' }} {...rise(0.1)}>Theatre trips</motion.div>
       <Bucket />
-      <motion.h2 {...rise(1.2)}>None tagged {year === 'all' ? 'yet' : `in ${year}`}.</motion.h2>
-      <motion.p {...rise(1.5)}>Add the tag <b>"theatre"</b> or <b>"cinema"</b> when you log a film on Letterboxd and import your export, or mark it 🍿 here, and your trips show up next time.</motion.p>
+      <motion.h2 style={{ textAlign: 'center' }} {...rise(1.2)}>None tagged {year === 'all' ? 'yet' : `in ${year}`}.</motion.h2>
+      <motion.p style={{ textAlign: 'center' }} {...rise(1.5)}>Add the tag <b>"theatre"</b> or <b>"cinema"</b> when you log a film on Letterboxd and import your export, or mark it 🍿 here, and your trips show up next time.</motion.p>
     </>
   )) });
 
@@ -320,14 +332,17 @@ function buildSlides(d, year, book) {
     ) });
   }
 
-  const busiestDay = peakIndex(d.by_day);
+  // Each with something to see: a sticker on its corner, or a line of its own.
+  const busiestDay = peakIndex(d.by_day), average = w.average_rating;
   const habits = [
-    busiestDay >= 0 && [`${WEEKDAYS_LONG[busiestDay]}s`, 'your favourite day to watch'],
-    d.longest_streak.length > 1 && [`${d.longest_streak.length} days`, 'your longest streak'],
-    w.five_stars > 0 && [w.five_stars, `five-star ${w.five_stars === 1 ? 'film' : 'films'}`],
-    w.rewatches > 0 && [w.rewatches, w.rewatches === 1 ? 'rewatch' : 'rewatches'],
-    w.average_rating && [`★ ${w.average_rating.toFixed(1)}`, 'your average rating'],
-    d.total_likes > 0 && [d.total_likes, d.total_likes === 1 ? 'film loved' : 'films loved'],
+    busiestDay >= 0 && { v: `${WEEKDAYS_LONG[busiestDay]}s`, t: 'your favourite day to watch',
+      art: <span className="week">{WEEKDAYS_LONG.map((day, i) => <i key={day} className={i === busiestDay ? 'on' : ''}>{day[0]}</i>)}</span> },
+    d.longest_streak.length > 1 && { v: `${d.longest_streak.length} days`, t: 'your longest streak', icon: '🔥' },
+    w.five_stars > 0 && { v: w.five_stars, t: `five-star ${w.five_stars === 1 ? 'film' : 'films'}`, art: <span className="gold-stars">★★★★★</span> },
+    w.rewatches > 0 && { v: w.rewatches, t: w.rewatches === 1 ? 'rewatch' : 'rewatches', icon: '🔁' },
+    average && { v: Math.round(average * 10) / 10, decimals: 1, t: 'your average rating', gold: true,
+      art: <span className="star-meter" style={{ '--fill': `${(average / 5) * 100}%` }}>★★★★★</span> },
+    d.total_likes > 0 && { v: d.total_likes, t: d.total_likes === 1 ? 'film loved' : 'films loved', icon: '🧡' },
   ].filter(Boolean).slice(0, 6);
   if (habits.length >= 2) {
     slides.push({ id: 'habits', render: () => (
@@ -335,8 +350,13 @@ function buildSlides(d, year, book) {
         <motion.div className="kicker" {...rise(0.1)}>How you watch</motion.div>
         <motion.h2 {...rise(0.25)}>Your habits, in numbers</motion.h2>
         <div className="grid2">
-          {habits.map(([v, t], i) => (
-            <motion.div key={t} className="stat" {...pop(0.5 + i * 0.15)}>{typeof v === 'number' ? <b><CountUp value={v} /></b> : <Fit>{v}</Fit>}<span>{t}</span></motion.div>
+          {habits.map((h, i) => (
+            <motion.div key={h.t} className={`stat${h.gold ? ' gold' : ''}`} {...pop(0.5 + i * 0.15)}>
+              {h.icon && <span className="sticker" aria-hidden="true">{h.icon}</span>}
+              {typeof h.v === 'number' ? <b><CountUp value={h.v} decimals={h.decimals} /></b> : <Fit>{h.v}</Fit>}
+              {h.art}
+              <span>{h.t}</span>
+            </motion.div>
           ))}
         </div>
       </>

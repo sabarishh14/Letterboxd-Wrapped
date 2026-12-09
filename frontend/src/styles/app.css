@@ -601,12 +601,25 @@ body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body
 .slide .bar-labels { display: flex; gap: 6px; font-size: 0.7rem; font-weight: 700; opacity: 0.75; }
 .slide .bar-labels span { flex: 1; text-align: center; }
 .slide .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
-.slide .stat { padding: 0.9rem; border-radius: 16px; background: rgba(255, 255, 255, 0.12); }
+.slide .stat { position: relative; padding: 0.9rem; border-radius: 16px; background: rgba(255, 255, 255, 0.12); }
+.slide .stat .sticker { position: absolute; top: -7px; right: -5px; font-size: 1.75rem; line-height: 1; opacity: 1; transform: rotate(12deg); filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35)); }
+.slide .stat.gold b { color: #fde68a; }
+.slide .stat .gold-stars, .slide .stat .star-meter { display: block; width: max-content; margin: 3px 0 2px; font-size: 1.05rem; letter-spacing: 0.06em; line-height: 1.1; opacity: 1; }
+.slide .stat .gold-stars { color: #fde68a; }
+.slide .stat .star-meter { background: linear-gradient(90deg, #fde68a var(--fill), rgba(255, 255, 255, 0.28) var(--fill)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.slide .stat .week { display: flex; gap: 3px; margin: 5px 0 3px; opacity: 1; }
+.slide .stat .week i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); font-size: 0.62rem; font-style: normal; font-weight: 800; }
+.slide .stat .week i.on { background: #fde68a; color: #1a1405; }
 .slide .stat b { display: block; font-family: var(--font-display); font-size: 1.8rem; line-height: 1.05; }
 .slide .stat span { font-size: 0.82rem; opacity: 0.85; }
 .slide .stat .fit { line-height: 1.1; }
 .slide .lists { display: flex; flex-direction: column; gap: 0.6rem; }
 .slide .lists .rank + .kicker { margin-top: 1.1rem; }
+.slide .globe { display: flex; flex-direction: column; gap: 0.5rem; }
+.mini-world { display: block; width: 100%; max-height: min(190px, 24dvh); }
+.mini-world .unseen { fill: rgba(255, 255, 255, 0.16); }
+.mini-world path:not(.unseen), .mini-world circle { fill: #fff; }
+.slide .globe p { font-size: 0.95rem; }
 .slide .bucket { display: block; width: auto; height: min(200px, 26vh); aspect-ratio: 493 / 677; margin: 0.5rem auto; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.3)); }
 /* The year to share (ShareCards.jsx): drawn at 1080 pixels wide, shown smaller. Edge to edge: the
    rounding is on the frame that shows it, not in the picture. */
@@ -647,9 +660,12 @@ body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body
 .sc-also { overflow: hidden; color: rgba(255, 255, 255, 0.8); font-size: 24px; font-weight: 600; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .sc-also .sc-stars { font-size: 22px; }
 .sc-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.sc-nums > div { display: flex; flex-direction: column; gap: 8px; padding: 22px 22px 20px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; background: rgba(255, 255, 255, 0.08); }
+.sc-nums > div { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 22px 22px 20px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; background: rgba(255, 255, 255, 0.08); }
 .sc-nums b { font-size: 56px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; }
 .sc-nums span { color: rgba(255, 255, 255, 0.75); font-size: 20px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.sc-nums .gold b { color: #fde68a; }
+.sc-nums .sc-sticker { position: absolute; color: #fff; top: -22px; right: -8px; font-size: 52px; line-height: 1; letter-spacing: 0; transform: rotate(12deg); filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45)); }
+.sc-nums .sc-sticker.pic { top: -30px; right: -6px; width: auto; height: 76px; }
 .sc-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; color: rgba(255, 255, 255, 0.7); font-size: 24px; font-weight: 600; }
 .sc-foot b { color: #fff; font-weight: 800; }
 .sc-hero { display: flex; align-items: flex-end; gap: 36px; }
@@ -689,7 +705,7 @@ body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body
 .share-head, .share-foot { position: absolute; left: 28px; right: 28px; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .share-head { top: 74px; font-size: 13px; font-weight: 700; opacity: 0.85; }
 .share-foot { bottom: 92px; font-size: 12px; font-weight: 700; }
-.share-brand { display: flex; align-items: baseline; gap: 7px; color: rgba(255, 255, 255, 0.85); letter-spacing: 0.2em; text-transform: uppercase; font-size: 10px; }
+.share-brand { display: flex; align-items: baseline; gap: 3px; color: rgba(255, 255, 255, 0.85); letter-spacing: 0.2em; text-transform: uppercase; font-size: 10px; }
 .share-brand .wordmark { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
 .share-foot b { opacity: 0.85; }
 .share-sheet { max-height: 92%; }
