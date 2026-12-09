@@ -149,7 +149,7 @@ function buildSlides(d, year, book) {
   if (book) slides.push({ id: 'book', manual: true, render: (api) => <StoryBook reel={reel} own={own} year={year} soFar={year === d.today.slice(0, 4)} {...api} /> });
   else slides.push({ id: 'intro', render: () => (
     <>
-      <motion.div className="kicker" {...rise(0.1)}>Letterboxd Wrapped</motion.div>
+      <motion.div className="kicker" {...rise(0.1)}>TLDW for Letterboxd</motion.div>
       <motion.div className="huge" initial={{ opacity: 0, scale: 0.4, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }}
         transition={{ delay: 0.25, type: 'spring', stiffness: 160, damping: 14 }}>{year === 'all' ? '∞' : year}</motion.div>
       <motion.h2 {...rise(0.7)}>{year === 'all' ? 'Your life in film, so far.' : 'Your year in film.'}</motion.h2>
@@ -392,7 +392,7 @@ function Summary({ d, year, label, favourites: chosen, onReplay, background }) {
     setSaving(true);
     try {
       const url = await toPng(card.current, { pixelRatio: 2, cacheBust: true });
-      Object.assign(document.createElement('a'), { href: url, download: `letterboxd-wrapped-${year}.png` }).click();
+      Object.assign(document.createElement('a'), { href: url, download: `tldw-${year}.png` }).click();
     } catch {
       alert('Couldn\'t make the image in this browser. A screenshot works too!');
     }
@@ -402,7 +402,7 @@ function Summary({ d, year, label, favourites: chosen, onReplay, background }) {
     <>
       <motion.div ref={card} className="share-card" {...pop(0.1)} style={{ background: `linear-gradient(rgba(0,0,0,.42), rgba(0,0,0,.42)), ${background}` }}>
         <div className="collage">{posters.map(m => <img key={m.movie_id} src={poster(m.poster_path, 'w185')} alt="" />)}</div>
-        <div className="kicker" style={{ fontSize: '0.75rem', fontWeight: 800, letterSpacing: '.14em', textTransform: 'uppercase', opacity: 0.85 }}>Letterboxd Wrapped · {label}</div>
+        <div className="kicker" style={{ fontSize: '0.75rem', fontWeight: 800, letterSpacing: '.14em', textTransform: 'uppercase', opacity: 0.85 }}>TLDW for Letterboxd · {label}</div>
         <div className="card-head">
           <div>
             <div className="card-count">{d.films_logged}</div>

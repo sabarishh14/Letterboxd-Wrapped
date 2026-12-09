@@ -23,7 +23,7 @@ export default function Settings({ onClose }) {
 
   const download = () => {
     const blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), entries, films, watched }, null, 1)], { type: 'application/json' });
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'letterboxd-wrapped-data.json' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'tldw-data.json' });
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -110,7 +110,7 @@ export default function Settings({ onClose }) {
         <section>
           <h3>About</h3>
           <p className="muted small">
-            Letterboxd Wrapped is an independent project, not affiliated with or endorsed by Letterboxd.
+            TLDW for Letterboxd is an independent project, not affiliated with or endorsed by Letterboxd.
             Film data and posters from <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">TMDB</a>: this product uses the TMDB API but is not endorsed or certified by TMDB.
           </p>
         </section>

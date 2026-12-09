@@ -72,7 +72,7 @@ export function LetterboxdLogo() {
   );
 }
 
-/** The mark: a strip of film, wrapped like a present. */
+/** The mark: a long list, squeezed flat. On hover it lets go a little. (index.html's icon is the same.) */
 export function Logo({ size = 32 }) {
   return (
     <svg className="brand-mark" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
@@ -82,12 +82,20 @@ export function Logo({ size = 32 }) {
           <stop offset="1" stopColor="var(--accent2)" />
         </linearGradient>
       </defs>
-      <rect x="4" y="8" width="40" height="32" rx="9" fill="url(#lw-g)" />
-      {[0, 1, 2, 3].map(i => <rect key={`t${i}`} x={9 + i * 9} y="11" width="5" height="4" rx="1.2" fill="var(--bg)" opacity="0.85" />)}
-      {[0, 1, 2, 3].map(i => <rect key={`b${i}`} x={9 + i * 9} y="33" width="5" height="4" rx="1.2" fill="var(--bg)" opacity="0.85" />)}
-      <rect x="21" y="8" width="6" height="32" fill="var(--bg)" opacity="0.28" />
-      <path d="M24 18c-3-5-9-4-8 0 1 3 8 3 8 3s7 0 8-3c1-4-5-5-8 0Z" fill="#fff" />
-      <circle cx="24" cy="20.5" r="2.2" fill="#fff" />
+      <rect x="4" y="4" width="40" height="40" rx="12" fill="url(#lw-g)" />
+      <g fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
+        <path className="mark-in top" d="M17 10.5 24 15.5 31 10.5" />
+        <path className="mark-in bottom" d="M17 37.5 24 32.5 31 37.5" />
+      </g>
+      <g className="mark-list" fill="#fff">
+        <rect x="12" y="19.6" width="24" height="2.6" rx="1.3" />
+        <rect x="12" y="22.7" width="17" height="2.6" rx="1.3" opacity="0.8" />
+        <rect x="12" y="25.8" width="21" height="2.6" rx="1.3" opacity="0.6" />
+      </g>
     </svg>
   );
 }
+
+/** The name: four letters, coloured as one word. The opening (Intro.jsx) draws it the same way, and
+ *  lands on this one. */
+export const Wordmark = () => <b className="brand-word wordmark">{['T', 'L', 'D', 'W'].map((c, i) => <span key={c} style={{ '--i': i }}>{c}</span>)}</b>;

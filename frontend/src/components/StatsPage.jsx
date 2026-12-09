@@ -158,7 +158,7 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
         <div className="stats-subtitle">{year === 'all' ? 'Your all-time journey in film' : `Your ${year} year in film`}</div>
         {d.films_logged > 0 && (
           <motion.button className="btn btn-primary play-btn" onClick={onPlay} whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }}>
-            <Play size={18} fill="currentColor" /> Play your Wrapped
+            <Play size={18} fill="currentColor" /> Play your {year === 'all' ? 'all-time' : year} TLDW
           </motion.button>
         )}
         {syncing && <div className="stats-note" style={{ marginTop: '0.75rem' }}><RefreshCw size={13} className="spin" /> {syncing.label}{syncing.total ? ` · ${syncing.done.toLocaleString('en-IN')} of ${syncing.total.toLocaleString('en-IN')}` : ''}…</div>}

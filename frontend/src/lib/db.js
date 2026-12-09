@@ -4,7 +4,7 @@
  * Where IndexedDB is blocked (some private windows), it lives in memory for
  * the visit, and `persistent` says so.
  */
-const NAME = 'letterboxd-wrapped';
+const NAME = 'letterboxd-wrapped';          // the app's first name: kept, so saved diaries stay
 const STORE = 'kv';
 const memory = new Map();
 let dbPromise = null;

@@ -207,7 +207,7 @@ function SetUp() {
   );
 }
 
-const words = ['Your', 'film', 'life,', 'wrapped.'];
+const words = ['Too', 'long.', 'Did', 'watch.'];
 
 export default function Start() {
   return (
@@ -215,15 +215,15 @@ export default function Start() {
       <div className="hero">
         <motion.div className="hero-fans" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}><span aria-hidden="true">🧡💚💙</span> A passion project by Letterboxd fans</motion.div>
         <motion.div className="hero-for" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }}>From your <LetterboxdLogo /> diary</motion.div>
-        <h1 className="hero-title">
+        <h1 className="hero-title" aria-label={words.join(' ')}>
           {words.map((w, i) => (
-            <motion.span key={w} className={`word ${i === 3 ? 'grad' : ''}`}
+            <motion.span key={w} className={`word ${i >= 2 ? 'grad' : ''}`}
               initial={{ opacity: 0, y: 40, rotateX: -60 }} animate={{ opacity: 1, y: 0, rotateX: 0 }}
               transition={{ delay: 0.1 + i * 0.12, type: 'spring', stiffness: 200, damping: 20 }}>{w}</motion.span>
           ))}
         </h1>
         <motion.p className="hero-sub" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.65 }}>
-          Every stat about how you watch: your best-rated films, busiest weeks, theatre trips, streaks and the extremes. Then play it back as your Wrapped.
+          Every stat about how you watch: your best-rated films, busiest weeks, theatre trips, streaks and the extremes. Then play your year back as a story.
         </motion.p>
         <div className="reel-row" aria-hidden="true">
           {[0, 1, 2, 3, 4, 5, 6].map(i => (

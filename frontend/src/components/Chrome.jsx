@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Moon, RefreshCw, Settings as Gear, Sun, X } from 'lucide-react';
-import { LetterboxdLogo, Logo } from './ui.jsx';
+import { LetterboxdLogo, Logo, Wordmark } from './ui.jsx';
 import { useStore } from '../store.jsx';
 
 const GITHUB_USER = 'sabarishh14';
@@ -14,15 +14,15 @@ const ago = (ms) => {
   return h < 24 ? `synced ${h}h ago` : `synced ${Math.round(h / 24)}d ago`;
 };
 
-export function TopBar({ page, setPage, hasData, onSettings }) {
+export function TopBar({ page, setPage, hasData, onSettings, onBrand }) {
   const { settings, sync, busy, updateSettings } = useStore();
   const syncing = busy?.kind === 'sync' || (busy?.quiet && busy?.kind === 'match');
   const isLight = settings.theme === 'matinee';
   return (
     <header className="topbar">
-      <button className="brand" onClick={() => setPage('stats')} aria-label="Letterboxd Wrapped">
+      <button className="brand" onClick={onBrand} aria-label="TLDW for Letterboxd">
         <Logo />
-        <span className="brand-name">Letterboxd <b>Wrapped</b></span>
+        <span className="brand-name"><Wordmark /><small>for Letterboxd</small></span>
       </button>
       {hasData && (
         <nav className="nav">

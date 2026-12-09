@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useStore } from './store.jsx';
 import { computeStats } from './lib/stats.js';
@@ -10,6 +10,7 @@ import StatsPage from './components/StatsPage.jsx';
 import FilmsPage from './components/FilmsPage.jsx';
 import FilmModal from './components/FilmModal.jsx';
 import Settings from './components/Settings.jsx';
+import Intro from './components/Intro.jsx';
 import TheatreAsk from './components/TheatreAsk.jsx';
 import Wrapped from './components/Wrapped.jsx';
 import { Logo } from './components/ui.jsx';
@@ -32,6 +33,16 @@ export default function App() {
   const [openFilm, setOpenFilm] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
+  // The opening: once a visit (a reload doesn't count), not for those who'd rather nothing moved.
+  const [intro, setIntro] = useState(() => {
+    try { return !sessionStorage.getItem('tldw-intro') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+  });
+  const endIntro = useCallback(() => {
+    try { sessionStorage.setItem('tldw-intro', '1'); } catch { /* private mode: it plays again, that's all */ }
+    setIntro(false);
+  }, []);
+  // Before paint, so the header's word shows the moment the flying one goes.
+  useLayoutEffect(() => { document.body.classList.toggle('intro-on', intro && ready); }, [intro, ready]);
 
   const years = useMemo(() => [...new Set(entries.map(e => Number(e.date.slice(0, 4))))].sort((a, b) => b - a), [entries]);
   const shownYear = year && (year === 'all' || years.includes(Number(year))) ? year : years.length ? String(years[0]) : 'all';
@@ -46,11 +57,11 @@ export default function App() {
   const unknown = useMemo(() => theatreUnknown(entries), [entries]);
   const [asking, setAsking] = useState(null);       // {list, mark}
   useEffect(() => {
-    if (!fresh.length || asking || openFilm || settingsOpen || playing) return;
+    if (!fresh.length || intro || asking || openFilm || settingsOpen || playing) return;
     const ids = new Set(fresh), list = unknown.filter(e => ids.has(e.id));
     seenFresh();
     if (list.length) setAsking({ list });
-  }, [fresh, asking, openFilm, settingsOpen, playing, unknown, seenFresh]);
+  }, [fresh, intro, asking, openFilm, settingsOpen, playing, unknown, seenFresh]);
   const inYear = (e) => shownYear === 'all' || e.date.startsWith(shownYear);
   const markVisits = () => setAsking(shownYear === 'all' ? { list: entries.slice(-60), mark: 'Your latest watches' }
     : { list: entries.filter(inYear), mark: `Your ${shownYear} watches` });
@@ -70,7 +81,8 @@ export default function App() {
   return (
     <>
       <div className="backdrop" aria-hidden="true"><span /><span /><span /></div>
-      <TopBar page={page} setPage={setPage} hasData={hasData} onSettings={() => setSettingsOpen(true)} />
+      <TopBar page={page} setPage={setPage} hasData={hasData} onSettings={() => setSettingsOpen(true)}
+        onBrand={() => { if (page === 'stats') setIntro(true); setPage('stats'); }} />
       <main className="page">
         <AnimatePresence mode="wait">
           {!hasData ? (
@@ -98,6 +110,7 @@ export default function App() {
           onSave={(picked, shown) => { setAsking(null); answerTheatre(picked, shown); }} onClose={() => setAsking(null)} />}
       </AnimatePresence>
       <AnimatePresence>{settingsOpen && <Settings key="settings" onClose={() => setSettingsOpen(false)} />}</AnimatePresence>
+      {intro && <Intro entries={entries} onDone={endIntro} />}
       <AnimatePresence>
         {playing && <Wrapped key="wrapped" stats={stats} year={shownYear} theme={settings.theme} username={settings.username}
           favourites={settings.favourites} onPick={keys => updateSettings({ favourites: { ...settings.favourites, [shownYear]: keys } })} onClose={() => setPlaying(false)} />}
