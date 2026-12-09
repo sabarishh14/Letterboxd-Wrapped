@@ -122,86 +122,70 @@ export function ConnectForm({ initial = '' }) {
 }
 
 /**
- * Both things a diary needs, in either order: the username (new watches, from the feed) and the
- * export (the whole history, with tags). Nothing is kept until both are here, so neither is
- * forgotten. An export says whose it is, so adding it first fills in the username.
+ * The export is all it takes: the whole history, tags included, and whose it is (its profile.csv),
+ * so their feed brings the new watches from then on. Only a diary.csv on its own doesn't say whose
+ * it is: then the username is asked for, and it can wait for later.
  */
 function SetUp() {
   const { setUp, busy } = useStore();
-  const [name, setName] = useState('');
-  const [nameProblem, setNameProblem] = useState('');
   const [exported, setExported] = useState(null);
   const [fileProblem, setFileProblem] = useState('');
-  const typed = usernameOf(name);
+  const [name, setName] = useState('');
+  const [nameProblem, setNameProblem] = useState('');
   const owner = exported?.username;
-  // A typo can be another member's name, and their watches would be mixed in: the two must agree.
-  const someoneElses = typed && owner && typed.toLowerCase() !== owner.toLowerCase();
-  const ready = typed && exported && !someoneElses && !busy;
+  const ready = exported && !busy;
 
-  const rename = (value) => { setName(value); setNameProblem(''); };
   const take = async (file) => {
     setFileProblem('');
+    setNameProblem('');
     try {
       const read = await readExport(await file.arrayBuffer(), file.name);
       if (!read.watches.length) throw new Error('That export has no diary entries. Pick the ZIP, or its diary.csv.');
       setExported(read);
-      if (!typed && read.username) rename(read.username);
     } catch (e) {
       setExported(null);
-      setFileProblem(e.message || 'That file couldn\'t be read.');
+      setFileProblem(e.message || 'That file couldn’t be read.');
     }
   };
   const submit = async (e) => {
     e.preventDefault();
-    if (ready) setNameProblem(await setUp(typed, exported) || '');
+    if (ready) setNameProblem(await setUp(owner || usernameOf(name), exported) || '');
   };
 
   const picked = exported && {
     title: `${exported.watches.length.toLocaleString('en-IN')} ${exported.watches.length === 1 ? 'watch' : 'watches'} found`,
     note: onPhone ? 'Tap to choose another' : 'Click to choose another',
   };
-  const missing = !typed && !exported ? 'Add your username and your export to start.'
-    : !typed ? 'Now add your username.' : !exported ? 'Now add your export.' : someoneElses ? 'The export is from another account.' : 'All set.';
 
   return (
     <form className="setup" onSubmit={submit}>
-      <div className="start-grid">
-        <motion.div className="start-card" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}>
-          <div className="start-head">
-            <span className={`start-icon ${typed && !nameProblem && !someoneElses ? 'done' : ''}`}>{typed && !nameProblem && !someoneElses ? <Check size={22} /> : 1}</span>
-            <div><h2>Your username</h2><div className="tag-line">Brings in your new watches automatically</div></div>
-          </div>
-          <label className="field">
-            <AtSign size={16} style={{ color: 'var(--text2)' }} />
-            <input value={name} onChange={e => rename(e.target.value)} placeholder="username" aria-label="Your Letterboxd username" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-          </label>
-          {nameProblem && <p className="small problem" role="alert">{nameProblem}. Check the spelling.</p>}
-          {someoneElses && (
-            <p className="small problem" role="alert">This export is @{owner}'s. <button type="button" className="text-btn" onClick={() => rename(owner)}>Use @{owner}</button></p>
-          )}
-          <div className="steps">
-            <span>Each time you open this, your <b>latest ~50 diary entries</b> are checked for anything new.</span>
-            <span>It's the name in your profile's address: letterboxd.com/<b>username</b></span>
-          </div>
-        </motion.div>
-
-        <motion.div className="start-card" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
-          <div className="start-head">
-            <span className={`start-icon ${exported ? 'done' : ''}`}>{exported ? <Check size={22} /> : 2}</span>
-            <div><h2>Your export</h2><div className="tag-line">Everything you've ever logged, tags included</div></div>
-          </div>
-          <div className="steps">
-            <span>1. <ExportLink /></span>
-            <span>2. {onPhone ? 'Choose the ZIP it downloads, below' : 'Drop the ZIP it downloads here'}</span>
-          </div>
-          <ImportDrop onFile={take} picked={picked} />
-          {fileProblem && <p className="small problem" role="alert">{fileProblem}</p>}
-        </motion.div>
-      </div>
+      <motion.div className="start-card start-one" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}>
+        <div className="start-head">
+          <span className={`start-icon ${exported ? 'done' : ''}`}>{exported ? <Check size={22} /> : <Upload size={20} />}</span>
+          <div><h2>Your Letterboxd export</h2><div className="tag-line">Everything you've ever logged, tags included</div></div>
+        </div>
+        <div className="steps">
+          <span>1. <ExportLink /></span>
+          <span>2. {onPhone ? 'Choose the ZIP it downloads, below' : 'Drop the ZIP it downloads here'}</span>
+        </div>
+        <ImportDrop onFile={take} picked={picked} />
+        {fileProblem && <p className="small problem" role="alert">{fileProblem}</p>}
+        {owner && <p className="small muted">From <b>@{owner}</b>. Anything new in that diary comes in each time you open this.</p>}
+        {exported && !owner && (
+          <>
+            <label className="field">
+              <AtSign size={16} style={{ color: 'var(--text2)' }} />
+              <input value={name} onChange={e => { setName(e.target.value); setNameProblem(''); }} placeholder="username (or add it later)" aria-label="Your Letterboxd username" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+            </label>
+            <p className="small muted">A diary.csv doesn't say whose it is. Your username brings in your new watches; it's the name in letterboxd.com/<b>username</b>.</p>
+          </>
+        )}
+        {nameProblem && <p className="small problem" role="alert">{nameProblem}. Check the spelling.</p>}
+      </motion.div>
 
       <div className="setup-go">
         <button className="btn btn-primary" disabled={!ready}>Show my stats <ArrowRight size={18} /></button>
-        <span className="muted small" role="status">{missing}</span>
+        <span className="muted small" role="status">{exported ? 'All set.' : 'Add your export to start.'}</span>
       </div>
     </form>
   );
@@ -231,7 +215,7 @@ export default function Start() {
         {[
           ['🍿', 'Count your theatre trips', <>When you log a film on Letterboxd, add the tag <q>theatre</q> or <q>cinema</q>. Each one counts as a theatre trip.</>],
           ['🏷️', 'New theatre trips', 'New watches come in without their tags. Import a fresh export now and then, or mark them 🍿 here.'],
-          ['🔒', 'Stays in your browser', 'Your diary never leaves this device. Only your username and film titles go to the server, to fetch the feed and posters.'],
+          ['🔒', 'Stays in your browser', 'Your diary never leaves this device. Only your username, film titles and your country go to the server, to fetch the feed and the right posters.'],
         ].map(([emoji, title, text], i) => (
           <motion.div key={title} className="info-item" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 + i * 0.08 }}>
             <span className="emoji">{emoji}</span>

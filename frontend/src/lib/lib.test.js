@@ -65,6 +65,16 @@ test('export: diary, reviews, likes and watched; deleted/ left out', async () =>
   assert.deepEqual(watched, [{ title: 'Alien', year: '1979' }]);
 });
 
+test('export: the favourites on the profile, named from watched.csv and the likes', async () => {
+  const profile = `Date Joined,Username,Given Name,Favorite Films
+2021-11-09,someone,Some,"https://boxd.it/y, https://boxd.it/gone, https://boxd.it/x"
+`;
+  const { favourites, username } = await readExport(await exportZip({ extra: { 'profile.csv': profile } }));
+  assert.equal(username, 'someone');
+  assert.deepEqual(favourites, [{ title: 'Alien', year: '1979' }, { title: 'Heat', year: '1995' }]);
+  assert.deepEqual((await readExport(await exportZip())).favourites, []);
+});
+
 test('export: a ZIP without a folder, and diary.csv alone', async () => {
   assert.equal((await readExport(await exportZip({ folder: '' }))).watches.length, 4);
   const lone = await readExport(new TextEncoder().encode(DIARY), 'diary.csv');

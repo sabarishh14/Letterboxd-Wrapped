@@ -3,7 +3,7 @@
  * browser: the ZIP, or its diary.csv on its own. Its diary is every logged
  * watch; reviews.csv adds the review written for a watch, likes/films.csv the
  * ♥, and watched.csv the films marked watched without a diary entry. From
- * profile.csv only the username is read.
+ * profile.csv, the username and the four favourite films.
  *
  * The export also has deleted/ and orphaned/ copies of the diary and reviews:
  * those are gone from the account and are left out. Nothing leaves the browser.
@@ -54,6 +54,18 @@ const rating = (value) => {
 const film = (row) => [String(row.Name || '').trim(), String(row.Year || '').trim()];
 const filmId = (title, year) => `${title}\u0000${year}`;
 
+/** The four films on the profile. profile.csv has only their links: watched.csv and the likes name them. */
+function favouritesOf(files) {
+  const links = String(parseCsv(files['profile.csv'])[0]?.['Favorite Films'] || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (!links.length) return [];
+  const named = new Map();
+  for (const row of [...parseCsv(files['watched.csv']), ...parseCsv(files['likes/films.csv'])]) {
+    const [title, year] = film(row);
+    if (title) named.set(String(row['Letterboxd URI'] || '').trim(), { title, year });
+  }
+  return links.map(link => named.get(link)).filter(Boolean);
+}
+
 async function zipFiles(data) {
   let zip;
   try {
@@ -76,6 +88,7 @@ async function zipFiles(data) {
 /**
  * {watches: [{title, year, date, rating, rewatch, liked, review, tags, link}] oldest first,
  *  watched: [{title, year}] marked watched with no diary entry,
+ *  favourites: [{title, year}] the four on the profile,
  *  username: whose it is, or null when it doesn't say}.
  * `data` is an ArrayBuffer or Uint8Array; `name` the file's name.
  */
@@ -138,5 +151,5 @@ export async function readExport(data, name = '') {
     if (title && !seen.has(id)) { seen.add(id); watched.push({ title, year }); }
   }
   if (!watches.length && !watched.length) throw new ExportError('No films in that export');
-  return { watches, watched, username: exportUsername(files['profile.csv'], name) };
+  return { watches, watched, favourites: favouritesOf(files), username: exportUsername(files['profile.csv'], name) };
 }

@@ -150,6 +150,16 @@ class MatchTest(unittest.TestCase):
             self.assertIsNone(ask())                                     # remembered as missing
             self.assertEqual(ask(fresh=True)["title"], "Heat")
 
+    def test_home_is_sent_and_kept_apart_in_the_cache(self):
+        seen = []
+        def identify(title, year, home=None):
+            seen.append(home)
+            return ("movie", 949)
+        with mock.patch.object(tmdb, "identify", side_effect=identify), mock.patch.object(tmdb, "_get", side_effect=fake_tmdb):
+            for home in ("in", "IN", None, "ZZ"):
+                self.client.post("/v1/match", json={"films": [{"key": "h", "title": "Heat", "year": "1995"}], "home": home})
+        self.assertEqual(seen, ["IN", None])     # India once, then anywhere without a list of its own
+
     def test_an_id_tmdb_dropped_is_looked_up_by_title(self):
         with mock.patch.object(tmdb, "_get", side_effect=fake_tmdb):
             films = self.client.post("/v1/match", json={"films": [{"key": "h", "title": "Heat", "year": "1995", "tmdb_id": 5}]}).json()["films"]
@@ -228,7 +238,7 @@ class IdentifyTest(unittest.TestCase):
         tmdb._db().execute("DELETE FROM films")
         tmdb._db().commit()
 
-    def found(self, title, year, films=(), shows=(), released=None):
+    def found(self, title, year, films=(), shows=(), released=None, home=None):
         """identify(), with TMDB holding these. `released`: {film id: other years it came out in}."""
         def fake(path, **params):
             kind = "movie" if "movie" in path else "tv"
@@ -238,7 +248,16 @@ class IdentifyTest(unittest.TestCase):
             want = params.get("year" if kind == "movie" else "first_air_date_year")
             return {"results": [x for x in held if not want or x[date][:4] == want or want in (released or {}).get(x["id"], ())]}
         with mock.patch.object(tmdb, "_get", side_effect=fake):
-            return tmdb.identify(title, year)
+            return tmdb.identify(title, year, home)
+
+    def test_of_two_with_one_name_the_one_from_home(self):
+        films = [film(1075794, "Leo", "2023-11-17", 900, original_language="en"), film(949229, "Leo", "2023-10-19", 400, original_language="ta"),
+                 film(3, "Leo", "2023-05-01", 4, original_language="hi")]
+        self.assertEqual(self.found("Leo", "2023", films, home="IN"), ("movie", 949229))
+        self.assertEqual(self.found("Leo", "2023", films, home="US"), ("movie", 1075794))
+        self.assertEqual(self.found("Leo", "2023", films), ("movie", 1075794))
+        # Not a short hardly anyone's logged, though: the well-known one still.
+        self.assertEqual(self.found("Leo", "2023", [films[0], films[2]], home="IN"), ("movie", 1075794))
 
     def test_the_feature_not_the_short_of_the_same_name(self):
         films = [film(1436161, "Obsession", "2025-03-28", 1), film(1724944, "The Obsession", "2025-01-03"), film(1339713, "Obsession", "2026-05-13", 6894)]

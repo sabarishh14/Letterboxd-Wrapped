@@ -1,8 +1,10 @@
 /**
  * The backend (a Hugging Face Space, backend/): the two things a browser can't
- * do. Only a username, or film titles and years, are ever sent.
+ * do. Only a username, or film titles and years, are ever sent, and the country
+ * the time zone says (Leo, 2023, is a different film in India).
  */
 import { askedBy } from './diary.js';
+import { homeCountry } from './region.js';
 
 export const API_BASE = (import.meta.env?.VITE_API_URL || 'http://localhost:7860').replace(/\/$/, '');
 const BATCH = 40;
@@ -40,7 +42,7 @@ export async function matchFilms(films, onBatch, { fresh = false } = {}) {
   const found = {};
   for (let i = 0; i < films.length; i += BATCH) {
     const batch = films.slice(i, i + BATCH);
-    const ask = () => call('/v1/match', { method: 'POST', body: JSON.stringify({ films: batch, fresh }) });
+    const ask = () => call('/v1/match', { method: 'POST', body: JSON.stringify({ films: batch, fresh, home: homeCountry() || undefined }) });
     let answers;
     try {
       ({ films: answers } = await ask());

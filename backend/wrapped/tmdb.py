@@ -26,7 +26,20 @@ WORKERS = 6
 OBSCURE = 50             # a film with fewer TMDB votes might share its name with a better-known series
 # How titles are matched. Raise it when that changes: the cache starts over, and the website
 # (store.jsx, MATCH_VERSION) checks the films it already has once this server says so.
-MATCHER = 3
+MATCHER = 4
+# The languages of a country's own films. Of two well-known films with the same name and year, the
+# one in these is the one someone there means: Leo (2023) in India is Vijay's, not the lizard.
+HOME_LANGUAGES = {
+    "IN": ("hi", "ta", "te", "ml", "kn", "bn", "mr", "pa", "gu", "or", "as"),
+    "LK": ("si", "ta"), "BD": ("bn",), "PK": ("ur", "pa"), "NP": ("ne",),
+    "KR": ("ko",), "JP": ("ja",), "CN": ("zh",), "HK": ("cn", "zh"), "TW": ("zh",),
+    "TH": ("th",), "ID": ("id",), "PH": ("tl",), "VN": ("vi",), "MY": ("ms",),
+    "TR": ("tr",), "IR": ("fa",), "EG": ("ar",), "SA": ("ar",), "AE": ("ar",),
+    "FR": ("fr",), "DE": ("de",), "AT": ("de",), "IT": ("it",), "ES": ("es",), "PT": ("pt",), "BR": ("pt",),
+    "MX": ("es",), "AR": ("es",), "CL": ("es",), "CO": ("es",), "RU": ("ru",), "UA": ("uk",), "PL": ("pl",),
+    "NL": ("nl",), "SE": ("sv",), "NO": ("no",), "DK": ("da",), "FI": ("fi",), "GR": ("el",), "HU": ("hu",),
+    "CZ": ("cs",), "RO": ("ro",), "IL": ("he",),
+}
 # What's kept about a film. Raise it when details() gains something: the cache starts over, and the
 # website (store.jsx, FACTS) asks again about the films it has from before, by their ids.
 FACTS = 4
@@ -238,16 +251,19 @@ def _near(kind, result, year, spread=1):
     return not year or (day[:4].isdigit() and abs(int(day[:4]) - int(year)) <= spread)
 
 
-def _likeliest(kind, results, title, year=None):
+def _likeliest(kind, results, title, year=None, home=None):
     """Of those found, the one meant: exactly this name (or its original name), within a year of
     `year` when given, and of those the one most people have logged (a feature over a short or a
-    student film of the same name)."""
+    student film of the same name). Except that a well-known one in the languages of `home` (the
+    country the visitor's in) comes first: Leo (2023) in India."""
     want, name = _norm(title), FIELDS[kind][0]
     same = [r for r in results if want and want in (_norm(r.get(name)), _norm(r.get(f"original_{name}"))) and _near(kind, r, year)]
-    return max(same, key=lambda r: (math.log1p(r.get("vote_count") or 0), r.get("popularity") or 0), default=None)
+    langs = HOME_LANGUAGES.get(home or "", ())
+    local = [r for r in same if r.get("original_language") in langs and (r.get("vote_count") or 0) >= OBSCURE]
+    return max(local or same, key=lambda r: (math.log1p(r.get("vote_count") or 0), r.get("popularity") or 0), default=None)
 
 
-def _search(kind, title, year):
+def _search(kind, title, year, home=None):
     """(the one of exactly this name and about that year, or None; that year's results; the rest).
 
     Letterboxd dates a film by its first showing (often a festival), TMDB by its main release:
@@ -255,13 +271,13 @@ def _search(kind, title, year):
     an older film re-released that year isn't (Suspiria, 1977, for 2018's)."""
     if not year:
         results = _find(kind, title)
-        return _likeliest(kind, results, title), [], results
+        return _likeliest(kind, results, title, home=home), [], results
     results = _find(kind, title, **{FIELDS[kind][2]: year})
-    exact = _likeliest(kind, results, title, year)
+    exact = _likeliest(kind, results, title, year, home)
     if exact:
         return exact, results, []
     rest = _find(kind, title)
-    return _likeliest(kind, rest, title, year), results, rest
+    return _likeliest(kind, rest, title, year, home), results, rest
 
 
 def _also_called(kind, results, title, year):
@@ -303,16 +319,17 @@ def _is_the_series(film, series, year):
     return bool((_facts("tv", series["id"]) or {}).get("limited"))
 
 
-def identify(title, year):
+def identify(title, year, home=None):
     """(kind, TMDB id) of what Letterboxd calls `title`, or None. Letterboxd takes its names from
     TMDB, so an exact name nearly always exists. Most are films, but it lists miniseries too, and
     the export doesn't say which is which. No guessing past that: a wrong film puts a wrong
-    poster, runtime and director in someone's stats, where a missing one can be picked by hand."""
+    poster, runtime and director in someone's stats, where a missing one can be picked by hand.
+    `home`: the country the visitor's in, for two films of one name (_likeliest)."""
     year = str(year or "").strip()
     year = year if year.isdigit() else ""
-    film, films, more_films = _search("movie", title, year)
+    film, films, more_films = _search("movie", title, year, home)
     if not film and year:
-        film = _likeliest("movie", films, title)            # first out long before, but released that year too
+        film = _likeliest("movie", films, title, home=home)  # first out long before, but released that year too
     if film and (film.get("vote_count") or 0) >= OBSCURE:
         return "movie", film["id"]
     # A series only with a year to go by.
@@ -366,26 +383,28 @@ def _facts(kind, tmdb_id):
     return value
 
 
-def match_one(film, fresh=False):
+def match_one(film, fresh=False, home=None):
     """{key, film} for {title, year, tmdb_id?, media?}: film is the facts, or None. By its id when
-    there is one, else (or when TMDB has dropped that id) by its title and year. `fresh` asks
-    again about a title that wasn't found, rather than going by the cache."""
+    there is one, else (or when TMDB has dropped that id) by its title and year, as meant in `home`
+    (a country code). `fresh` asks again about a title that wasn't found, rather than going by the
+    cache."""
     title = (film.get("title") or "").strip()
     year = str(film.get("year") or "").strip()
     value = _facts(film.get("media") or "movie", film["tmdb_id"]) if film.get("tmdb_id") else None
     if value or not title:
         return {"key": film.get("key"), "film": value}
-    key = f"t{MATCHER}.{FACTS}:{title.lower()}|{year}"
+    home = home if home in HOME_LANGUAGES else None
+    key = f"t{MATCHER}.{FACTS}{'.' + home if home else ''}:{title.lower()}|{year}"
     hit, value = _cached(key)
     if not hit or (fresh and not value):
-        found = identify(title, year)
+        found = identify(title, year, home)
         value = _facts(*found) if found else None
         _store(key, value)
     return {"key": film.get("key"), "film": value}
 
 
-def match(films, fresh=False):
+def match(films, fresh=False, home=None):
     """match_one for each film, several at a time, in the order given."""
     _key()
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        return list(pool.map(lambda f: match_one(f, fresh), films))
+        return list(pool.map(lambda f: match_one(f, fresh, home), films))

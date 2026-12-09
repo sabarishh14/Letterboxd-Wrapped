@@ -3,7 +3,8 @@ browser can't do by itself.
 
   GET  /v1/health              is it up, and which way it matches titles (tmdb.MATCHER)
   GET  /v1/rss/<username>      a member's latest diary entries, from their public Letterboxd feed
-  POST /v1/match               films ({title, year} or {tmdb_id}) to TMDB's facts about them
+  POST /v1/match               films ({title, year} or {tmdb_id}) to TMDB's facts about them; home,
+                               the visitor's country code, picks between films of one name
   GET  /v1/search?q=&year=     films TMDB finds for a name, to pick the right one by hand
 
 Everything else (reading the export, the diary, every stat, Wrapped) happens in the visitor's
@@ -114,7 +115,8 @@ def match(request: Request, body: dict = Body(...)):
     if not within_limit(request, "match", len(clean)):
         return fail(429, "That's a lot at once. Try again in a few minutes.")
     try:
-        return {"films": tmdb.match(clean, fresh=body.get("fresh") is True)}
+        home = str(body.get("home") or "")[:2].upper() or None
+        return {"films": tmdb.match(clean, fresh=body.get("fresh") is True, home=home)}
     except tmdb.Unavailable as e:
         return fail(503, str(e))
 

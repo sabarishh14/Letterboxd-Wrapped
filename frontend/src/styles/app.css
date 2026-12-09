@@ -89,7 +89,7 @@
 .hero-sub { max-width: 560px; margin: 0 auto; color: var(--text3); font-size: 1.08rem; }
 .reel-row { display: flex; justify-content: center; gap: 0.6rem; margin-top: 1.75rem; }
 .reel-row span { width: 44px; height: 64px; border-radius: 8px; background: linear-gradient(160deg, rgba(var(--accent-rgb), 0.55), rgba(var(--accent2-rgb), 0.25)); border: 1px solid var(--border2); box-shadow: var(--shadow); }
-.start-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+.start-one { width: 100%; max-width: 560px; margin: 0 auto; }
 .start-card { position: relative; display: flex; flex-direction: column; gap: 1rem; padding: 1.6rem; border-radius: 22px; background: var(--card); border: 1px solid var(--border); overflow: hidden; }
 .start-card::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; background: linear-gradient(140deg, rgba(var(--accent-rgb), 0.55), transparent 40%, rgba(var(--accent2-rgb), 0.45)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
 .start-head { display: flex; align-items: center; gap: 0.75rem; }
@@ -505,11 +505,13 @@ body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body
 .intro.squeeze .intro-roll, .intro.word .intro-roll, .intro.out .intro-roll { animation: intro-squeeze 450ms cubic-bezier(0.7, 0, 0.84, 0) forwards; }
 @keyframes intro-squeeze { 75% { opacity: 1; } 100% { transform: scale(1.35, 0.004); opacity: 0; } }
 /* The wall: tilted back, each column rolling up at its own pace (Intro.jsx moves them). */
-.intro-wall { position: absolute; top: -6vh; left: 50%; display: flex; align-items: flex-start; transform: perspective(1400px) rotateX(18deg) rotateZ(-7deg); transform-origin: 50% 25%; transition: opacity 0.35s; }
+.intro-wall { position: absolute; left: 50%; display: flex; align-items: flex-start; transform: perspective(1400px) rotateX(18deg) rotateZ(-7deg); transition: opacity 0.35s; }   /* top, size and pivot: Intro.jsx */
 .intro.load .intro-wall { opacity: 0; }
 .intro-col { display: flex; flex: 0 0 auto; flex-direction: column; will-change: transform; }
 .intro-tile { position: relative; display: block; overflow: hidden; border-radius: 10px; background: linear-gradient(var(--a), rgba(var(--accent-rgb), 0.4), rgba(var(--accent2-rgb), 0.22) 55%, rgba(var(--accent3-rgb), 0.32)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
-.intro-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.intro-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.3s; }
+.intro-tile img.on { opacity: 1; }
+.intro-tile.pic .intro-tile-name { visibility: hidden; }
 /* A film with no poster: its name in full, in the plain font whatever the theme. */
 .intro-tile-name { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 0.2rem; padding: 0.6rem; color: var(--text); font-family: var(--font-body); text-align: left; }
 .intro-tile-name b { font-size: 0.78rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
@@ -524,8 +526,8 @@ body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body
 .intro-lockup .lockup-word { animation: intro-split 0.7s ease-out both; }
 .intro-lockup .lockup-word > span { transform-origin: 50% 50%; animation: intro-letter 0.6s cubic-bezier(0.22, 1.2, 0.36, 1) both; animation-delay: calc(var(--i) * 50ms); }
 .intro-lockup .lockup-full { animation: intro-rise 0.5s 0.3s both; }
-.intro-lockup .lockup-full s { animation: intro-mute 0.3s 1.15s both; }
-.intro-lockup .lockup-full s::after { animation: intro-strike 0.35s cubic-bezier(0.6, 0, 0.3, 1) 1.05s both; }
+.intro-lockup .lockup-full s { animation: intro-mute 0.3s 2s both; }
+.intro-lockup .lockup-full s::after { animation: intro-strike 0.35s cubic-bezier(0.6, 0, 0.3, 1) 1.9s both; }   /* read it first, then the cut */
 .intro-lockup .lockup-for { animation: intro-rise 0.5s 0.55s both; }
 @keyframes intro-strike { from { transform: scaleX(0); } }
 @keyframes intro-mute { from { color: var(--text); } }
@@ -738,7 +740,7 @@ body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body
 
 /* ── Small screens ─────────────────────────────────────────────────────── */
 @media (max-width: 860px) {
-  .start-grid, .info-strip { grid-template-columns: 1fr; }
+  .info-strip { grid-template-columns: 1fr; }
   .brand-name small { display: none; }
   .sync-chip .when { display: none; }
   .footer { flex-direction: column; align-items: flex-start; }

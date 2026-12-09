@@ -16,10 +16,11 @@ const AUTO_SYNC_MINUTES = 30;
 // How films are matched by title. Raised when matching gets better, so films matched the old way
 // are looked up once more. 2: an exact name over the first result, Letterboxd's festival years,
 // series (Obsession was a short of the same name; Adolescence a film). 3: no more guesses (Chernobyl
-// was Mother of Chernobyl), and series told apart from films of the same name. The server does the
+// was Mother of Chernobyl), and series told apart from films of the same name. 4: of two films of one
+// name and year, the one from the visitor's country (Leo, 2023, in India is the Tamil one). The server does the
 // matching (tmdb.py, MATCHER) and can be behind the website, so a diary counts as checked only by a
 // server that's caught up. Not in DEFAULT_SETTINGS: a diary from before has none, and is checked again.
-const MATCH_VERSION = 3;
+const MATCH_VERSION = 4;
 // What's known about each film (tmdb.py, FACTS). 2: the cast, the music, countries and release days.
 // 3: when it came online, and its premieres. 4: its main release, after paid previews.
 const FACTS = 4;
@@ -101,15 +102,15 @@ export function StoreProvider({ children }) {
     }
   }, [matchMissing]);
 
-  /** The first visit: a username and their export (as readExport gives it) together. Returns what's
-   *  wrong with the username, or null once the diary is in. */
+  /** The first visit: their export (as readExport gives it), and whose it is when known. Returns
+   *  what's wrong with the username, or null once the diary is in. */
   const setUp = useCallback(async (username, exported) => {
     const name = usernameOf(username);
     setNotice(null);
-    setBusy({ kind: 'sync', label: `Finding @${name}` });
+    setBusy({ kind: 'sync', label: name ? `Finding @${name}` : 'Reading your diary' });
     try {
       let feed = [], feedProblem = null;
-      try {
+      if (name) try {
         ({ entries: feed } = await fetchFeed(name));
       } catch (e) {
         // No such member is a typo, unless the export has the same name (their feed is just hidden).
@@ -119,7 +120,7 @@ export function StoreProvider({ children }) {
       }
       const { entries: history } = mergeWatches(state.current.entries, exported.watches, 'export');
       const { entries: next } = mergeWatches(history, feed, 'rss');
-      updateSettings({ username: name, lastSync: feedProblem ? null : Date.now() });
+      updateSettings({ username: name, lastSync: feedProblem || !name ? null : Date.now(), ...(exported.favourites?.length && { favourites: exported.favourites }) });
       setWatched(exported.watched);
       await save('watched', exported.watched);
       await keepEntries(next);
@@ -128,7 +129,7 @@ export function StoreProvider({ children }) {
       const said = `${next.length.toLocaleString('en-IN')} ${next.length === 1 ? 'watch' : 'watches'} in`;
       if (problem) setNotice({ tone: 'bad', text: `${said}, but posters didn't load. ${problem}` });
       else if (feedProblem) setNotice({ tone: 'bad', text: `${said} from your export, but your Letterboxd feed couldn't be read. It's tried again next time you open this.` });
-      else setNotice({ tone: 'good', text: `${said}. New ones come in from @${name} automatically.` });
+      else setNotice({ tone: 'good', text: name ? `${said}. New ones come in from @${name} automatically.` : `${said}.` });
       return null;
     } finally {
       setBusy(null);
@@ -139,8 +140,9 @@ export function StoreProvider({ children }) {
     setNotice(null);
     setBusy({ kind: 'read', label: 'Reading your export' });
     try {
-      const { watches, watched: onlyWatched } = await readExport(await file.arrayBuffer(), file.name);
+      const { watches, watched: onlyWatched, favourites } = await readExport(await file.arrayBuffer(), file.name);
       const first = !state.current.entries.length;
+      if (favourites.length) updateSettings({ favourites });
       const { entries: next, added, updated } = mergeWatches(state.current.entries, watches, 'export');
       await keepEntries(next);
       setWatched(onlyWatched);
@@ -159,7 +161,7 @@ export function StoreProvider({ children }) {
     } finally {
       setBusy(null);
     }
-  }, [keepEntries, lookUp, noteMatched]);
+  }, [keepEntries, lookUp, noteMatched, updateSettings]);
 
   const sync = useCallback(async (username, { quiet = false } = {}) => {
     const name = usernameOf(username ?? settings.username);
