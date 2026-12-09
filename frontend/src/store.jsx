@@ -17,10 +17,11 @@ const AUTO_SYNC_MINUTES = 30;
 // are looked up once more. 2: an exact name over the first result, Letterboxd's festival years,
 // series (Obsession was a short of the same name; Adolescence a film). 3: no more guesses (Chernobyl
 // was Mother of Chernobyl), and series told apart from films of the same name. 4: of two films of one
-// name and year, the one from the visitor's country (Leo, 2023, in India is the Tamil one). The server does the
+// name and year, the one from the visitor's country (Leo, 2023, in India is the Tamil one). 5: a name
+// spelled just so, symbols and all (#Home is the Malayalam film, not Home). The server does the
 // matching (tmdb.py, MATCHER) and can be behind the website, so a diary counts as checked only by a
 // server that's caught up. Not in DEFAULT_SETTINGS: a diary from before has none, and is checked again.
-const MATCH_VERSION = 4;
+const MATCH_VERSION = 5;
 // What's known about each film (tmdb.py, FACTS). 2: the cast, the music, countries and release days.
 // 3: when it came online, and its premieres. 4: its main release, after paid previews.
 const FACTS = 4;

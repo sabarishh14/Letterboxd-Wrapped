@@ -10,7 +10,7 @@ import { Lockup } from './ui.jsx';
 // Everything that moves is a transform or opacity, run by the browser's compositor (CSS, or the Web
 // Animations API for the wall's columns), so it stays smooth in every browser while the page loads.
 
-const ROLL = 1500;          // the wall, ms
+const ROLL = 2600;          // the wall, ms: a slow drift for a while, then faster and faster
 const SQUEEZE = 450;        // flattened into a line
 const HOLD = 2700;          // the name and what it stands for: time to read it, the "n't" struck at 1.9s, then it goes
 const FLY = 750;            // up to the top of the page (and a moment more: the page redraws once it's over)
@@ -196,7 +196,7 @@ export default function Intro({ entries, films, favourites = [], onDone }) {
     if (!rolling) return undefined;
     [...wall.current.children].forEach((col, c) => col.animate(
       [{ transform: `translateY(${startAt(c)}px)` }, { transform: `translateY(${startAt(c) - geo.travel * SPEEDS[c % SPEEDS.length]}px)` }],
-      { duration: ROLL + SQUEEZE, easing: 'cubic-bezier(0.45, 0, 0.9, 0.35)', fill: 'forwards' }));
+      { duration: ROLL + SQUEEZE, easing: 'cubic-bezier(0.25, 0.1, 0.9, 0.3)', fill: 'forwards' }));
     const order = ['roll', 'squeeze', 'word', 'out'];
     const at = (ms, next) => setTimeout(() => setPhase(p => (order.indexOf(p) < order.indexOf(next) ? next : p)), ms);
     const timers = [at(ROLL, 'squeeze'), at(ROLL + SQUEEZE - 80, 'word'), at(ROLL + SQUEEZE + HOLD, 'out')];
@@ -244,7 +244,7 @@ export default function Intro({ entries, films, favourites = [], onDone }) {
         <div ref={name} className="intro-lockup" style={fly ? { transform: `translate(${fly.x}px, ${fly.y}px) scale(${fly.scale})` } : undefined}>
           {shown && <Lockup />}
         </div>
-        {shown && <p className="intro-count">{count > 1 ? `${count.toLocaleString('en-IN')} films. 4 letters.` : 'Too long. Did watch.'}</p>}
+        {shown && count > 1 && <p className="intro-count">{count.toLocaleString('en-IN')} films. 4 letters.</p>}
       </div>
       <div className="intro-skip">Tap to skip</div>
     </div>

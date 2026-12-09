@@ -314,6 +314,12 @@ class IdentifyTest(unittest.TestCase):
             self.assertEqual(tmdb._likeliest("movie", results, title)["id"], tmdb_id)
         self.assertIsNone(tmdb._likeliest("movie", results, ""))
 
+    def test_a_name_spelled_just_so_over_the_same_name_without_its_symbols(self):
+        results = [film(669666, "Home", "2021-03-01", 300, original_language="en"), film(859987, "#Home", "2021-08-19", 20, original_language="ml")]
+        self.assertEqual(tmdb._likeliest("movie", results, "#Home", "2021")["id"], 859987)
+        self.assertEqual(tmdb._likeliest("movie", results, "Home", "2021")["id"], 669666)
+        self.assertEqual(tmdb._likeliest("movie", results, "home", "2021")["id"], 669666)
+
 
 class SearchTest(unittest.TestCase):
     def setUp(self):

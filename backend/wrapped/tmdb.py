@@ -26,7 +26,7 @@ WORKERS = 6
 OBSCURE = 50             # a film with fewer TMDB votes might share its name with a better-known series
 # How titles are matched. Raise it when that changes: the cache starts over, and the website
 # (store.jsx, MATCH_VERSION) checks the films it already has once this server says so.
-MATCHER = 4
+MATCHER = 5
 # The languages of a country's own films. Of two well-known films with the same name and year, the
 # one in these is the one someone there means: Leo (2023) in India is Vijay's, not the lizard.
 HOME_LANGUAGES = {
@@ -251,13 +251,21 @@ def _near(kind, result, year, spread=1):
     return not year or (day[:4].isdigit() and abs(int(day[:4]) - int(year)) <= spread)
 
 
+def _spelled(a, b):
+    """The very same name, symbols and all: only case and spacing aside."""
+    return " ".join((a or "").casefold().split()) == " ".join((b or "").casefold().split())
+
+
 def _likeliest(kind, results, title, year=None, home=None):
     """Of those found, the one meant: exactly this name (or its original name), within a year of
     `year` when given, and of those the one most people have logged (a feature over a short or a
-    student film of the same name). Except that a well-known one in the languages of `home` (the
-    country the visitor's in) comes first: Leo (2023) in India."""
+    student film of the same name). But one spelled just so, symbols and all, is the one meant
+    over one that's only the same name with them aside (#Home is the Malayalam film, not Home); and
+    a well-known one in the languages of `home` (the country the visitor's in) comes first: Leo
+    (2023) in India."""
     want, name = _norm(title), FIELDS[kind][0]
     same = [r for r in results if want and want in (_norm(r.get(name)), _norm(r.get(f"original_{name}"))) and _near(kind, r, year)]
+    same = [r for r in same if _spelled(title, r.get(name)) or _spelled(title, r.get(f"original_{name}"))] or same
     langs = HOME_LANGUAGES.get(home or "", ())
     local = [r for r in same if r.get("original_language") in langs and (r.get("vote_count") or 0) >= OBSCURE]
     return max(local or same, key=lambda r: (math.log1p(r.get("vote_count") or 0), r.get("popularity") or 0), default=None)

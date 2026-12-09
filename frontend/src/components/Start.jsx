@@ -195,7 +195,7 @@ export default function Start() {
   return (
     <div className="welcome">
       <div className="hero">
-        <motion.div className="hero-fans" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}><span aria-hidden="true">🧡💚💙</span> A passion project by Letterboxd fans</motion.div>
+        <motion.div className="hero-fans" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}><span aria-hidden="true">🧡💚💙</span> A passion project by a Letterboxd fan</motion.div>
         <Masthead />
         <motion.p className="hero-sub" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.65 }}>
           Every stat about how you watch: your best-rated films, busiest weeks, theatre trips, streaks and the extremes. Then play your year back as a story.
