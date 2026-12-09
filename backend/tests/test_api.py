@@ -170,7 +170,8 @@ class MatchTest(unittest.TestCase):
                 "release_dates": {"results": [
                     {"iso_3166_1": "IN", "release_dates": [{"type": 1, "release_date": "2023-10-01T00:00:00.000Z"},
                                                            {"type": 4, "release_date": "2023-11-24T00:00:00.000Z"},
-                                                           {"type": 3, "release_date": "2023-10-19T00:00:00.000Z"}]},
+                                                           {"type": 3, "release_date": "2023-10-19T00:00:00.000Z"},
+                                                           {"type": 2, "release_date": "2023-10-18T00:00:00.000Z", "note": "Paid preview shows"}]},
                     {"iso_3166_1": "BR", "release_dates": [{"type": 4, "release_date": "2023-11-24T00:00:00.000Z"}]},
                     {"iso_3166_1": "FR", "release_dates": [{"type": 1, "release_date": "2023-10-01T00:00:00.000Z"}]}]}}
         with mock.patch.object(tmdb, "_get", return_value=film):
@@ -179,7 +180,8 @@ class MatchTest(unittest.TestCase):
         self.assertEqual(facts["composers"], [{"name": "Anirudh", "photo": "/Anirudh.jpg"}])
         self.assertEqual([p["name"] for p in facts["cast"]][:3], ["Lead", "Second", "Extra 0"])
         self.assertEqual(len(facts["cast"]), tmdb.CAST)
-        self.assertEqual((facts["countries"], facts["releases"]), (["IN"], {"IN": "2023-10-19", "BR": "2023-11-24"}))
+        self.assertEqual((facts["countries"], facts["releases"]), (["IN"], {"IN": "2023-10-18", "BR": "2023-11-24"}))
+        self.assertEqual(facts["theatrical"], {"IN": ["2023-10-19"]})
         self.assertEqual(facts["online"], {"IN": "2023-11-24", "BR": "2023-11-24"})
         self.assertEqual(facts["premieres"], {"IN": ["2023-10-01"], "FR": ["2023-10-01"]})
 

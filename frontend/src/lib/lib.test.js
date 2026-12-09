@@ -304,6 +304,10 @@ test('new releases: out this year, or last year and online this year; first day:
   const first = (date) => isFirstDay(on(date), out, 'IN');
   assert.deepEqual(['2026-01-15', '2025-12-12', '2026-01-08'].map(first), [true, true, true]);
   assert.deepEqual(['2026-01-16', '2026-01-05', '2026-01-09'].map(first), [false, false, false]);      // after it was out, elsewhere, no premiere
+  // The Paradise: paid previews on the 23rd (TMDB's limited release), out everywhere on the 24th.
+  const paradise = film({ countries: ['IN'], releases: { IN: '2026-09-23' }, theatrical: { IN: ['2026-09-24'] } });
+  assert.deepEqual(['2026-09-22', '2026-09-23', '2026-09-24', '2026-09-25'].map(day => isFirstDay(on(day), paradise, 'IN')), [true, true, true, false]);
+  assert.equal(isFirstDay(on('2026-09-25'), { ...paradise, theatrical: { IN: ['2026-09-25'] } }, 'US'), true);    // the film's own country
 });
 
 test('theatre visits to ask about: from the feed, not answered, and the likely ones', () => {

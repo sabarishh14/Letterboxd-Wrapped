@@ -29,7 +29,7 @@ OBSCURE = 50             # a film with fewer TMDB votes might share its name wit
 MATCHER = 3
 # What's kept about a film. Raise it when details() gains something: the cache starts over, and the
 # website (store.jsx, FACTS) asks again about the films it has from before, by their ids.
-FACTS = 3
+FACTS = 4
 CAST = 10                # the billing that counts as being in a film: not the cameos
 # Who a film's music is by: the first of these jobs anyone is credited with.
 MUSIC_JOBS = ("Original Music Composer", "Music Director", "Music", "Composer", "Songs")
@@ -186,6 +186,9 @@ def details(tmdb_id):
         "releases": _released(released),
         "online": {country: days[0] for country, days in _days(released, 4).items()},
         "premieres": _days(released, 1),
+        # Its main release, when paid previews (or a few cinemas) had it first: those are the
+        # earliest day in `releases`, and a watch on this one's opening day is a first day too.
+        "theatrical": _days(released, 3),
         "genres": [g["name"] for g in d.get("genres") or [] if g.get("name")],
     }
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Play, RefreshCw, Tag } from 'lucide-react';
+import { Play, RefreshCw } from 'lucide-react';
 import { BarChart, DayChart, RatingChart, TheatreYears, WeekChart } from './Charts.jsx';
 import { Calendar, Compare, FilmDays, Milestones, People } from './StatsMore.jsx';
 import { Countries } from './CountryMap.jsx';
@@ -50,8 +50,13 @@ function PosterGrid({ items, onOpen, badge, rating = true, theatre = false }) {
   );
 }
 
-/** Opens the cards to tap, for the watches that came without tags. */
-const MarkVisits = ({ count, onClick }) => <button className="btn btn-ghost btn-sm mark-visits" onClick={onClick}>🍿 Mark visits <span>{count}</span></button>;
+/** Opens the year's watches as cards, to tap the ones seen in a theatre. The count: new ones from
+ *  Letterboxd's feed (it has no tags) not answered yet. */
+const MarkVisits = ({ count, onClick }) => (
+  <button className="btn btn-ghost btn-sm mark-visits" onClick={onClick} title="Tap the films you saw in a theatre">
+    🍿 Mark visits{count > 0 && <span aria-label={`${count} new`}>{count}</span>}
+  </button>
+);
 
 function Theatre({ d, onOpen, toMark, onMark }) {
   const [tag, setTag] = useState('all');
@@ -69,7 +74,7 @@ function Theatre({ d, onOpen, toMark, onMark }) {
     <>
       <div className="stats-section-header" style={{ marginBottom: '0.75rem' }}>
         <span className="stats-section-title">🍿 Theatre Experiences <span style={{ opacity: 0.6, fontSize: '0.85rem' }}>({d.theatre_stats.total_visits})</span></span>
-        {toMark > 0 ? <MarkVisits count={toMark} onClick={onMark} /> : <span className="stats-section-hint"><Tag size={12} style={{ verticalAlign: '-1px' }} /> From your Letterboxd tags</span>}
+        <MarkVisits count={toMark} onClick={onMark} />
       </div>
       {tags.length > 0 && (
         <div className="stats-theatre-filters">
@@ -98,7 +103,7 @@ function TheatreHint({ toMark, onMark }) {
           <b>Track your theatre trips.</b> Add the tag <b>"theatre"</b> or <b>"cinema"</b> when you log a film on Letterboxd and import your export,
           or mark it 🍿 here on any film.
         </span>
-        {toMark > 0 && <MarkVisits count={toMark} onClick={onMark} />}
+        <MarkVisits count={toMark} onClick={onMark} />
       </div>
     </Reveal>
   );

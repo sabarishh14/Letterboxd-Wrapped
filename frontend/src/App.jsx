@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useStore } from './store.jsx';
 import { computeStats } from './lib/stats.js';
@@ -15,7 +15,6 @@ import Wrapped from './components/Wrapped.jsx';
 import { Logo } from './components/ui.jsx';
 
 const COUNTRY = homeCountry();
-const ASK_EVERY = 7 * 86400000;      // about theatre visits: at most once a week
 
 const pageMotion = {
   initial: { opacity: 0, y: 18 },
@@ -24,7 +23,7 @@ const pageMotion = {
 };
 
 export default function App() {
-  const { ready, entries: all, films, settings, busy, caughtUp, setTheatre, answerTheatre, retryUnmatched, updateSettings } = useStore();
+  const { ready, entries: all, films, settings, busy, fresh, seenFresh, setTheatre, answerTheatre, retryUnmatched } = useStore();
   // Series (Letterboxd lists some miniseries) are kept, but nothing counts or shows them.
   const entries = useMemo(() => oneFilmEach(all.filter(e => !isSeries(films[e.filmKey])), films), [all, films]);
   const [page, setPage] = useState('stats');
@@ -42,16 +41,19 @@ export default function App() {
   const unmatched = useMemo(() => [...new Map(entries.filter(e => !films[e.filmKey]).map(e => [e.filmKey, e])).values()], [entries, films]);
   const hasFeedOnly = all.length > 0 && !all.some(e => e.source === 'export');
   const hasData = all.length > 0;
-  // On opening, if it's been a week: which of the new watches were in a theatre? It waits for the
-  // newest ones, and until nothing else is open.
+  // When a sync brings in new watches: which of them were in a theatre? (Letterboxd's feed has no
+  // tags.) It waits until nothing else is open. Mark visits shows the year's watches any time.
   const unknown = useMemo(() => theatreUnknown(entries), [entries]);
-  const [asking, setAsking] = useState(false);
-  const thought = useRef(false);                    // once a visit, and not right after setting up
+  const [asking, setAsking] = useState(null);       // {list, mark}
   useEffect(() => {
-    if (!caughtUp || thought.current || openFilm || settingsOpen || playing) return;
-    thought.current = true;
-    if (unknown.length && Date.now() - (settings.theatreAsked || 0) > ASK_EVERY) setAsking(true);
-  }, [caughtUp, openFilm, settingsOpen, playing, unknown, settings.theatreAsked]);
+    if (!fresh.length || asking || openFilm || settingsOpen || playing) return;
+    const ids = new Set(fresh), list = unknown.filter(e => ids.has(e.id));
+    seenFresh();
+    if (list.length) setAsking({ list });
+  }, [fresh, asking, openFilm, settingsOpen, playing, unknown, seenFresh]);
+  const inYear = (e) => shownYear === 'all' || e.date.startsWith(shownYear);
+  const markVisits = () => setAsking(shownYear === 'all' ? { list: entries.slice(-60), mark: 'Your latest watches' }
+    : { list: entries.filter(inYear), mark: `Your ${shownYear} watches` });
   // The start page's button is at its foot; the stats open from the top.
   useEffect(() => { window.scrollTo(0, 0); }, [hasData]);
 
@@ -81,7 +83,7 @@ export default function App() {
             <motion.div key="stats" {...pageMotion}>
               <StatsPage stats={stats} year={shownYear} country={COUNTRY} years={years} setYear={setYear} onPlay={() => setPlaying(true)}
                 onOpen={setOpenFilm} onFilter={showFilms} unmatched={busy ? [] : unmatched} onRetry={retryUnmatched} hasFeedOnly={hasFeedOnly} noUsername={!settings.username}
-                syncing={busy?.quiet ? busy : null} toMark={unknown.length} onMark={() => setAsking(true)} />
+                syncing={busy?.quiet ? busy : null} toMark={unknown.filter(inYear).length} onMark={markVisits} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -92,8 +94,8 @@ export default function App() {
         {openFilm && <FilmModal key="film" filmKey={openFilm} entries={entries} films={films} onClose={() => setOpenFilm(null)} onTheatre={setTheatre} />}
       </AnimatePresence>
       <AnimatePresence>
-        {asking && unknown.length > 0 && <TheatreAsk key="theatre" entries={unknown} films={films} country={COUNTRY}
-          onSave={(picked, asked) => { setAsking(false); answerTheatre(picked, asked); }} onLater={() => { setAsking(false); updateSettings({ theatreAsked: Date.now() }); }} />}
+        {asking && <TheatreAsk key="theatre" entries={asking.list} mark={asking.mark} films={films} country={COUNTRY}
+          onSave={(picked, shown) => { setAsking(null); answerTheatre(picked, shown); }} onClose={() => setAsking(null)} />}
       </AnimatePresence>
       <AnimatePresence>{settingsOpen && <Settings key="settings" onClose={() => setSettingsOpen(false)} />}</AnimatePresence>
       <AnimatePresence>

@@ -6,7 +6,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchFeed, matchFilms, ping } from './lib/api.js';
 import { clearAll, load, persistent, save } from './lib/db.js';
-import { mergeWatches, outdatedFilms, titleMatched, unmatchedFilms } from './lib/diary.js';
+import { isTheatre, mergeWatches, outdatedFilms, titleMatched, unmatchedFilms } from './lib/diary.js';
 import { ExportError, readExport, usernameOf } from './lib/letterboxdExport.js';
 import { themeOf } from './lib/themes.js';
 
@@ -21,8 +21,8 @@ const AUTO_SYNC_MINUTES = 30;
 // server that's caught up. Not in DEFAULT_SETTINGS: a diary from before has none, and is checked again.
 const MATCH_VERSION = 3;
 // What's known about each film (tmdb.py, FACTS). 2: the cast, the music, countries and release days.
-// 3: when it came online, and its premieres.
-const FACTS = 3;
+// 3: when it came online, and its premieres. 4: its main release, after paid previews.
+const FACTS = 4;
 
 export function StoreProvider({ children }) {
   const [ready, setReady] = useState(false);
@@ -32,7 +32,7 @@ export function StoreProvider({ children }) {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [busy, setBusy] = useState(null);         // {kind, label, done, total, last}
   const [notice, setNotice] = useState(null);     // {tone, text}
-  const [caughtUp, setCaughtUp] = useState(false);  // the newest watches are in (or couldn't be had)
+  const [fresh, setFresh] = useState([]);           // ids of the watches the last sync brought in
   const state = useRef({ entries: [], films: {} });
   const server = useRef(null);                    // what the server said when the page opened (a promise)
 
@@ -168,12 +168,14 @@ export function StoreProvider({ children }) {
     if (!quiet) setNotice(null);
     try {
       const { entries: feed } = await fetchFeed(name);
-      const first = !state.current.entries.length;
+      const first = !state.current.entries.length, before = new Set(state.current.entries.map(e => e.id));
       const { entries: next, added, updated } = mergeWatches(state.current.entries, feed, 'rss');
       await keepEntries(next);
       updateSettings({ username: name, lastSync: Date.now() });
       const problem = await lookUp(quiet ? 'Finding new films' : 'Finding your films', quiet);
       if (first) await noteMatched();
+      // Something new since the last sync: the app asks which of them were in a theatre.
+      else if (added) setFresh(next.filter(e => !before.has(e.id)).map(e => e.id));
       const said = added ? `${added} new ${added === 1 ? 'watch' : 'watches'} from Letterboxd`
         : updated ? `Up to date (${updated} filled in)` : 'Up to date';
       if (problem && !quiet) setNotice({ tone: 'bad', text: `${said}, but posters didn't load. ${problem}` });
@@ -241,7 +243,6 @@ export function StoreProvider({ children }) {
     (async () => {
       if (due) await sync(undefined, { quiet: true });
       else if (unmatchedFilms(state.current.entries, state.current.films).length) await lookUp('Loading your films', true);
-      setCaughtUp(true);
       if (stale) await relook().catch(() => {});                     // tried again next time
       await fillIn().catch(() => {});
       setBusy(b => (b?.quiet ? null : b));
@@ -300,14 +301,24 @@ export function StoreProvider({ children }) {
     await keepEntries(state.current.entries.map(e => (e.id === entryId ? { ...e, theatre: value } : e)));
   }, [keepEntries]);
 
-  /** The visitor's answer about watches from the feed: the ones in a theatre, of those asked about.
-   *  The others aren't set to "no": a later export may have a tag for one. */
-  const answerTheatre = useCallback(async (picked, asked) => {
-    const yes = new Set(picked), settled = new Set(asked);
-    updateSettings({ theatreAsked: Date.now() });
-    await keepEntries(state.current.entries.map(e => (settled.has(e.id) ? { ...e, theatreAsked: true, theatre: yes.has(e.id) ? true : e.theatre } : e)));
-    if (yes.size) setNotice({ tone: 'good', text: `${yes.size} theatre ${yes.size === 1 ? 'visit' : 'visits'} added.` });
-  }, [keepEntries, updateSettings]);
+  /** The visitor's say on the watches shown as cards: the picked ones were in a theatre. One that
+   *  counted as a visit and isn't picked now is set to "no"; the rest are left unsaid, as a later
+   *  export may have a tag for one. */
+  const answerTheatre = useCallback(async (picked, shown) => {
+    const yes = new Set(picked), seen = new Set(shown);
+    let added = 0, dropped = 0;
+    await keepEntries(state.current.entries.map(e => {
+      if (!seen.has(e.id)) return e;
+      const was = isTheatre(e), now = yes.has(e.id);
+      if (now && !was) added++;
+      if (was && !now) dropped++;
+      return { ...e, theatreAsked: true, theatre: now ? true : was ? false : e.theatre };
+    }));
+    const visits = (n) => `${n} theatre ${n === 1 ? 'visit' : 'visits'}`;
+    const said = added && dropped ? `${visits(added)} added, ${dropped} taken off` : added ? `${visits(added)} added` : dropped ? `${visits(dropped)} taken off` : '';
+    if (said) setNotice({ tone: 'good', text: `${said}.` });
+  }, [keepEntries]);
+  const seenFresh = useCallback(() => setFresh([]), []);
 
   const forgetUsername = useCallback(() => updateSettings({ username: '', lastSync: null }), [updateSettings]);
 
@@ -321,10 +332,10 @@ export function StoreProvider({ children }) {
   }, [settings.theme]);
 
   const value = useMemo(() => ({
-    ready, caughtUp, entries, films, watched, settings, busy, notice, persistent,
+    ready, fresh, seenFresh, entries, films, watched, settings, busy, notice, persistent,
     setUp, importFile, sync, retryUnmatched, rematch, leaveOut, putBack, setTheatre, answerTheatre, updateSettings, forgetUsername, wipe,
     dismissNotice: () => setNotice(null),
-  }), [ready, caughtUp, entries, films, watched, settings, busy, notice, setUp, importFile, sync, retryUnmatched, rematch, leaveOut, putBack, setTheatre, answerTheatre, updateSettings, forgetUsername, wipe]);
+  }), [ready, fresh, seenFresh, entries, films, watched, settings, busy, notice, setUp, importFile, sync, retryUnmatched, rematch, leaveOut, putBack, setTheatre, answerTheatre, updateSettings, forgetUsername, wipe]);
 
   return <Store.Provider value={value}>{children}</Store.Provider>;
 }
