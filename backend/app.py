@@ -1,4 +1,4 @@
-"""Letterboxd Wrapped's backend: the two things the website can't do in a browser.
+"""TLDW for Letterboxd's backend: the two things the website can't do in a browser.
 
   wrapped/api.py         the JSON API the website calls, under /v1
   wrapped/letterboxd.py  reads a member's public Letterboxd feed (their latest diary entries)

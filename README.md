@@ -15,7 +15,7 @@ No sign-up. Your diary stays in your browser (IndexedDB). Only usernames and fil
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| [frontend/](frontend/) | Vercel | React + Vite. Reads the export, keeps the diary, works out every stat, plays the Wrapped. |
+| [frontend/](frontend/) | Vercel | React + Vite. Reads the export, keeps the diary, works out every stat, plays your year back as a story. |
 | [backend/](backend/) | Hugging Face Space (Gradio, ZeroGPU) | `/v1/rss`, `/v1/match` and `/v1/search`: the Letterboxd feed and TMDB lookups, with a cache. |
 
 ## Run locally

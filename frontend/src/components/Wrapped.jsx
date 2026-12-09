@@ -9,7 +9,7 @@ import { CountUp, Stars, reducedMotion } from './ui.jsx';
 import popcorn from '../assets/popcorn.png';
 import { MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, dayLabel, languageLabel, peakIndex, plural, poster, releaseLabel } from '../lib/format.js';
 
-// Wrapped: the year's stats as a story of full-screen slides. Each slide is
+// The story: the year's stats as full-screen slides (the app was Letterboxd Wrapped once). Each slide is
 // shown only when there's something to say; the last is a card to save.
 // A slide has its own time (ms), or is manual: it shows how far along it is and says when it's done.
 

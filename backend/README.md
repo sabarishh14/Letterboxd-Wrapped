@@ -1,5 +1,5 @@
 ---
-title: Letterboxd Wrapped
+title: TLDW for Letterboxd
 emoji: 🎬
 colorFrom: indigo
 colorTo: green
@@ -8,10 +8,10 @@ sdk_version: 4.44.0
 app_file: app.py
 pinned: false
 header: mini
-short_description: Your Letterboxd diary, wrapped into stats
+short_description: Too long. Did watch. Your Letterboxd diary in stats
 ---
 
-# Letterboxd Wrapped: backend
+# TLDW for Letterboxd: backend
 
 The website (`frontend/`, on Vercel) does everything a browser can: it reads your Letterboxd export, keeps your diary in your own browser and works out every stat. This Space does what a browser can't: read Letterboxd's feed and ask TMDB.
 

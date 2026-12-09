@@ -7,7 +7,7 @@ try:
 except ImportError:
     pass
 
-APP_NAME = "Letterboxd Wrapped"
+APP_NAME = "TLDW for Letterboxd"
 # The website (frontend/, on Vercel). The Space's own address sends people there.
 WEBSITE_URL = os.environ.get("WEBSITE_URL", "").rstrip("/")
 # TMDB API key (v3) or read access token (v4). Secret: never in the code.

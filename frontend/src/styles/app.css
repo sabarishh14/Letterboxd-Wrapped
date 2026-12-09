@@ -11,7 +11,7 @@
 .brand { justify-self: start; display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-display); font-weight: 800; font-size: 1.05rem; letter-spacing: -0.01em; white-space: nowrap; }
 .brand-mark { width: 32px; height: 32px; flex: 0 0 auto; }
 .brand-name { display: flex; flex-direction: column; gap: 0.24rem; }
-.brand-word { font-size: 1.4rem; line-height: 0.9; letter-spacing: -0.03em; }
+.brand-word { align-self: flex-start; font-size: 1.4rem; line-height: 0.9; letter-spacing: -0.03em; }   /* as wide as its letters: the opening's lands on them */
 .brand-name small { color: var(--text2); font-family: var(--font-body); font-size: 0.56rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
 /* Coloured as one word, a quarter of the gradient each (the opening's letters too). */
 .wordmark { display: inline-flex; font-family: 'Inter', system-ui, sans-serif; }        /* the same in every theme: it's the logo */
@@ -492,7 +492,7 @@ body:has(.ask) .toast { visibility: hidden; }
 
 /* ── The opening: the long list, squeezed into four letters (Intro.jsx) ── */
 body.intro-on { overflow: hidden; }
-body.intro-on .masthead .lockup { visibility: hidden; }
+body.intro-on .masthead .lockup, body.intro-on .topbar .brand-word { visibility: hidden; }   /* the opening's lands there */
 body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body.intro-cover > #root > .backdrop { visibility: hidden; }
 .intro { position: fixed; inset: 0; z-index: 300; overflow: hidden; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .intro.out { pointer-events: none; cursor: default; }
@@ -522,13 +522,15 @@ body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body
 /* Four letters out of it. */
 .intro-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
 /* The name, built in the middle: letters, what it stands for (the "n't" struck out), who it's for. */
-.intro-lockup { position: relative; z-index: 1; --lockup: min(26vw, 12rem); transform-origin: 50% 50%; transition: transform 0.75s cubic-bezier(0.65, 0, 0.35, 1); }
+.intro-lockup { position: relative; z-index: 1; --lockup: min(26vw, 12rem); transform-origin: 50% 50%; transition: transform 0.75s cubic-bezier(0.65, 0, 0.35, 1), opacity 0.6s ease; }
 .intro-lockup .lockup-word { animation: intro-split 0.7s ease-out both; }
 .intro-lockup .lockup-word > span { transform-origin: 50% 50%; animation: intro-letter 0.6s cubic-bezier(0.22, 1.2, 0.36, 1) both; animation-delay: calc(var(--i) * 50ms); }
 .intro-lockup .lockup-full { animation: intro-rise 0.5s 0.3s both; }
 .intro-lockup .lockup-full s { animation: intro-mute 0.3s 2s both; }
 .intro-lockup .lockup-full s::after { animation: intro-strike 0.35s cubic-bezier(0.6, 0, 0.3, 1) 1.9s both; }   /* read it first, then the cut */
 .intro-lockup .lockup-for { animation: intro-rise 0.5s 0.55s both; }
+.intro-lockup.to-word .lockup-full, .intro-lockup.to-word .lockup-for { animation: intro-gone 0.3s ease forwards; }   /* only the word goes to the header */
+@keyframes intro-gone { to { opacity: 0; } }
 @keyframes intro-strike { from { transform: scaleX(0); } }
 @keyframes intro-mute { from { color: var(--text); } }
 .intro-count { margin-top: 1.6rem; color: var(--text); font-size: 1rem; font-weight: 600; animation: intro-rise 0.5s 0.85s backwards; transition: opacity 0.2s; }

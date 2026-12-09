@@ -5,7 +5,7 @@ import { BarChart, DayChart, RatingChart, TheatreYears, WeekChart } from './Char
 import { Calendar, Compare, FilmDays, Milestones, People } from './StatsMore.jsx';
 import { Countries } from './CountryMap.jsx';
 import { Decades, Languages, Months } from './StatsTiles.jsx';
-import { Masthead, CountUp, Poster, Reveal, Stars } from './ui.jsx';
+import { CountUp, Poster, Reveal, Stars } from './ui.jsx';
 import { ConnectForm, ExportLink, ImportButton } from './Start.jsx';
 import { plural, poster, releaseLabel } from '../lib/format.js';
 import { countryLabel } from '../lib/region.js';
@@ -138,7 +138,6 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
 
   return (
     <div className="stats-container">
-      <Masthead />
       {/* ─── HERO ─── */}
       <div className="stats-hero">
         <AnimatePresence mode="wait">

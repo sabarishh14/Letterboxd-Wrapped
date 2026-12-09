@@ -7,7 +7,7 @@ browser can't do by itself.
                                the visitor's country code, picks between films of one name
   GET  /v1/search?q=&year=     films TMDB finds for a name, to pick the right one by hand
 
-Everything else (reading the export, the diary, every stat, Wrapped) happens in the visitor's
+Everything else (reading the export, the diary, every stat, the story) happens in the visitor's
 browser, and nothing here keeps anything about who asked: only TMDB's film facts are cached.
 
 Calls come straight from people's browsers, so their own internet address is what the limits see.

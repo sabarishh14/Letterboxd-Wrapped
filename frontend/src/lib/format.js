@@ -1,4 +1,4 @@
-// Labels shared by the stats, the charts, Wrapped and the Films filters
+// Labels shared by the stats, the charts, the story and the Films filters
 // (from DailyTrack's statsFormat.js, so the two read the same).
 
 export const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

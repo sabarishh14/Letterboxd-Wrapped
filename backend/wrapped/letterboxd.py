@@ -13,7 +13,7 @@ USERNAME = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 NS = {"letterboxd": "https://letterboxd.com", "tmdb": "https://themoviedb.org"}
 # A watch logged without a review still has this line as its description.
 _WATCHED_ON = re.compile(r"Watched on \w+,? \w+ \d{1,2},? \d{4}\.?", re.IGNORECASE)
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; LetterboxdWrapped/1.0; +https://github.com/sabarishh14/Letterboxd-Wrapped)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; TLDWforLetterboxd/1.0; +https://github.com/sabarishh14/Letterboxd-Wrapped)"}
 
 
 class NotFound(Exception):

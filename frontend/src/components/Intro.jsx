@@ -5,15 +5,15 @@ import { Lockup } from './ui.jsx';
 
 // The opening. A tilted wall of every poster you've watched rolls up, faster and faster, gets
 // squeezed flat into a line of light, and comes out as four letters: too long, didn't watch.
-// (Except you did: the "n't" gets struck out.) Then the name settles at the top of the page, where
-// the page's own big one is. A tap skips it.
+// (Except you did: the "n't" gets struck out.) Then the name settles: on the start page's own big
+// one, or, once there's a diary, its four letters fly into the header's corner. A tap skips it.
 // Everything that moves is a transform or opacity, run by the browser's compositor (CSS, or the Web
 // Animations API for the wall's columns), so it stays smooth in every browser while the page loads.
 
 const ROLL = 2600;          // the wall, ms: a slow drift for a while, then faster and faster
 const SQUEEZE = 450;        // flattened into a line
 const HOLD = 2700;          // the name and what it stands for: time to read it, the "n't" struck at 1.9s, then it goes
-const FLY = 750;            // up to the top of the page (and a moment more: the page redraws once it's over)
+const FLY = 750;            // to where it settles (and a moment more: the page redraws once it's over)
 const WAIT = 1100;          // at most, for the posters on screen first (small ones, and often in the cache already)
 const SPEEDS = [1, 0.84, 1.1, 0.92, 1.04, 0.88, 1.12, 0.95, 1];   // each column its own pace
 
@@ -211,16 +211,24 @@ export default function Intro({ entries, films, favourites = [], onDone }) {
     return () => document.body.classList.remove('intro-cover');
   }, [phase]);
 
-  // Up to the page's big name: it lands exactly on it, then that one shows.
+  // Where it settles: onto the start page's big name, or (the stats have none) its four letters onto
+  // the header's, the rest fading on the way. It lands exactly, then the page's own one shows.
   useEffect(() => {
     if (phase !== 'out') return undefined;
-    const own = name.current.getBoundingClientRect();
-    const target = document.querySelector('.masthead .lockup')?.getBoundingClientRect();
-    setFly(target?.width ? {
-      x: target.left + target.width / 2 - (own.left + own.width / 2),
-      y: target.top + target.height / 2 - (own.top + own.height / 2),
-      scale: target.width / own.width,
-    } : { x: 0, y: -own.top, scale: 0.2 });
+    const own = name.current.getBoundingClientRect(), cx = own.left + own.width / 2, cy = own.top + own.height / 2;
+    const big = document.querySelector('.masthead .lockup')?.getBoundingClientRect();
+    const word = name.current.querySelector('.lockup-word')?.getBoundingClientRect();
+    const corner = document.querySelector('.topbar .brand-word')?.getBoundingClientRect();
+    if (big?.width) {
+      setFly({ x: big.left + big.width / 2 - cx, y: big.top + big.height / 2 - cy, scale: big.width / own.width });
+    } else if (corner?.width && word?.width) {
+      // It turns about the middle of the whole name, so the word's own middle is moved onto the header's.
+      const scale = corner.width / word.width;
+      setFly({ x: corner.left + corner.width / 2 - cx - scale * (word.left + word.width / 2 - cx),
+        y: corner.top + corner.height / 2 - cy - scale * (word.top + word.height / 2 - cy), scale, word: true });
+    } else {
+      setFly({ x: 0, y: 0, scale: 1.12, gone: true });        // nowhere to go: it fades into the page
+    }
     const t = setTimeout(() => done.current(), FLY + 150);
     return () => clearTimeout(t);
   }, [phase]);
@@ -241,7 +249,7 @@ export default function Intro({ entries, films, favourites = [], onDone }) {
       {phase !== 'roll' && phase !== 'load' && <i className="intro-bar" />}
       <div className="intro-center">
         {shown && <i className="intro-ring" />}
-        <div ref={name} className="intro-lockup" style={fly ? { transform: `translate(${fly.x}px, ${fly.y}px) scale(${fly.scale})` } : undefined}>
+        <div ref={name} className={`intro-lockup${fly?.word ? ' to-word' : ''}`} style={fly ? { transform: `translate(${fly.x}px, ${fly.y}px) scale(${fly.scale})`, opacity: fly.gone ? 0 : undefined } : undefined}>
           {shown && <Lockup />}
         </div>
         {shown && count > 1 && <p className="intro-count">{count.toLocaleString('en-IN')} films. 4 letters.</p>}

@@ -1,6 +1,6 @@
 """The Space's own address: one small page that sends people to the website (config.WEBSITE_URL).
 
-Letterboxd Wrapped's pages all live on the website (frontend/, on Vercel); this Space is only its
+TLDW for Letterboxd's pages all live on the website (frontend/, on Vercel); this Space is only its
 backend. Its address still opens something: this page, which moves the visitor on at once. Inside
 huggingface.co's frame the button opens a new tab instead. It's served in front of the app
 (register), so it comes straight away, without Gradio's page.

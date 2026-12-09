@@ -119,7 +119,7 @@ const setMastheadSeen = (seen) => { if (seen !== mastheadSeen) { mastheadSeen = 
 const watchMasthead = (f) => { watchers.add(f); return () => watchers.delete(f); };
 export const useMastheadSeen = () => useSyncExternalStore(watchMasthead, () => mastheadSeen);
 
-/** The big name at the top of a page. The opening lands on it. */
+/** The big name at the top of the start page. The opening lands on it. */
 export function Masthead() {
   const ref = useRef(null);
   useLayoutEffect(() => {

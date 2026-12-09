@@ -1,7 +1,7 @@
 /**
  * Every stat for a year (or 'all'), worked out in the browser from the diary
  * and the films TMDB matched. The same numbers, and the same shape, as
- * DailyTrack's /api/movies/stats, plus what Wrapped needs (genres, first and
+ * DailyTrack's /api/movies/stats, plus what the story needs (genres, first and
  * last film, five-stars) and more of its own: the people behind the films,
  * release days, last year alongside, milestones, every day, places and decades.
  */
@@ -190,7 +190,7 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
     }
   }
 
-  // For Wrapped.
+  // For the story (Wrapped.jsx).
   const genres = {};
   for (const key of uniqueKeys) {
     const f = films[key];
