@@ -20,17 +20,23 @@ function namesOf(films, room = 58) {
 }
 
 /**
- * What the cards say. places: the face-off's films, winner first. The top five starts with them, then
- * goes by rating; films rated as the fifth that don't fit are named after.
+ * A top five as the face-off left it: its films first, the winner on top, then the rest by rating.
+ * places: the face-off's films, winner first (none if it wasn't played). also: the films rated as the
+ * fifth that don't fit.
  */
+export function withPicks(list, places) {
+  // Where a film is in both, it keeps its place from the face-off and its details from the list.
+  const pool = [...new Map([...places, ...list.films, ...list.also].map(m => [m.film_key, m])).values()];
+  const films = pool.slice(0, 5), fifth = films[films.length - 1]?.rating;
+  return { films, also: films.length === 5 ? pool.slice(5).filter(m => m.rating && m.rating === fifth) : [] };
+}
+
+/** What the cards say. places: as for withPicks. */
 export function factsOf(d, year, places, username) {
   const w = d.wrapped;
   const ofYear = w.top_released.films.length > 0;
-  const list = ofYear ? w.top_released : w.top_all;
-  const pool = [...new Map([...places, ...list.films, ...list.also].map(m => [m.film_key, m])).values()];
-  const top = pool.slice(0, 5);
+  const { films: top, also } = withPicks(ofYear ? w.top_released : w.top_all, places);
   const fifth = top[top.length - 1]?.rating;
-  const also = top.length === 5 ? pool.slice(5).filter(m => m.rating && m.rating === fifth) : [];
   const all = year === 'all';
   const trips = d.theatre_stats.total_visits, fdfs = d.first_day.length;
   const filmDays = Object.keys(d.by_date).length;
@@ -69,7 +75,7 @@ export function factsOf(d, year, places, username) {
 /** A poster, or the film's name on a card when there's none. */
 function Pic({ film, size = 'w185', className = '' }) {
   return film.poster_path
-    ? <img className={`sc-pic ${className}`} src={poster(film.poster_path, size)} alt="" crossOrigin="anonymous" />
+    ? <img className={`sc-pic ${className}`} src={poster(film.poster_path, size)} alt="" />
     : <span className={`sc-pic sc-none ${className}`}>{film.name}</span>;
 }
 
@@ -98,9 +104,9 @@ function Numbers({ f }) {
   );
 }
 
-function Also({ f }) {
+function Also({ f, room }) {
   if (!f.also.length) return null;
-  return <div className="sc-also">Also <Stars rating={f.fifth} className="sc-stars" />: {namesOf(f.also)}</div>;
+  return <div className="sc-also">Also <Stars rating={f.fifth} className="sc-stars" />: {namesOf(f.also, room)}</div>;
 }
 
 const Foot = ({ f }) => <div className="sc-foot"><span>Too long? Did watch.</span><b>{f.host}</b></div>;
@@ -110,7 +116,7 @@ function Glow({ f }) {
   const film = f.top[0] || f.reel[0];
   return (
     <>
-      {film?.poster_path && <img className="sc-glow" src={poster(film.poster_path, 'w185')} alt="" crossOrigin="anonymous" />}
+      {film?.poster_path && <img className="sc-glow" src={poster(film.poster_path, 'w185')} alt="" />}
       <div className="sc-shade" />
     </>
   );
@@ -194,7 +200,7 @@ export const StoryCard = forwardRef(function StoryCard({ f, byMonth, className =
             <Pic film={one} size="w500" />
             <div>
               <span className={`sc-badge${f.picked ? ' gold' : ''}`}>{f.one}</span>
-              <Fit max={66} lines={3}>{one.name}</Fit>
+              <Fit max={60} lines={3}>{one.name}</Fit>
               <Stars rating={one.rating} className="sc-stars" />
             </div>
           </div>
@@ -208,7 +214,7 @@ export const StoryCard = forwardRef(function StoryCard({ f, byMonth, className =
               </div>
             </>
           )}
-          <Also f={f} />
+          <Also f={f} room={40} />
         </div>
       ) : <div className="sc-body"><Wall f={f} rows={3} /></div>}
       <Numbers f={f} />

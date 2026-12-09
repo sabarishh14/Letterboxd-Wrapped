@@ -24,7 +24,7 @@ const pageMotion = {
 };
 
 export default function App() {
-  const { ready, entries: all, films, settings, busy, fresh, seenFresh, setTheatre, answerTheatre, retryUnmatched } = useStore();
+  const { ready, entries: all, films, settings, busy, fresh, seenFresh, setTheatre, answerTheatre, retryUnmatched, updateSettings } = useStore();
   // Series (Letterboxd lists some miniseries) are kept, but nothing counts or shows them.
   const entries = useMemo(() => oneFilmEach(all.filter(e => !isSeries(films[e.filmKey])), films), [all, films]);
   const [page, setPage] = useState('stats');

@@ -2,6 +2,8 @@
 // the phone's share menu, the clipboard or a download.
 import { toBlob } from 'html-to-image';
 
+// A film without a picture on its way: an empty space, not a failed picture.
+const NOTHING = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const SAFARI = typeof navigator !== 'undefined' && /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 
 /** The first family of a CSS font list: "'Syne', sans-serif" is Syne. */
@@ -59,8 +61,10 @@ export async function drawn(node, { width, height, scale = 1 }) {
   images.forEach(img => { img.loading = 'eager'; });     // a lazy one off the screen would never come
   await Promise.all(images.map(img => img.decode().catch(() => {})));
   await document.fonts?.ready;
+  // Each picture is fetched again, new: TMDB sends the header that lets a page read one only when asked
+  // for it, so a poster the page showed before is kept in the browser without it, and can't be read.
   const options = {
-    width, height, pixelRatio: scale, fontEmbedCSS: await fontCss(),
+    width, height, pixelRatio: scale, fontEmbedCSS: await fontCss(), cacheBust: true, imagePlaceholder: NOTHING,
     style: { position: 'relative', inset: 'auto', margin: '0', transform: 'none', opacity: '1', visibility: 'visible' },
   };
   // Safari leaves the pictures out of the first one.

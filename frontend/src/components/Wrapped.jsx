@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Copy, Download, Pause, Play, RotateCcw, Share2, X } from 'lucide-react';
 import FaceOff from './FaceOff.jsx';
-import { PostCard, SIZES, StoryCard, factsOf } from './ShareCards.jsx';
+import { PostCard, SIZES, StoryCard, factsOf, withPicks } from './ShareCards.jsx';
 import { onPhone } from './Start.jsx';
 import { Face } from './StatsMore.jsx';
 import StoryBook from './StoryBook.jsx';
@@ -74,7 +74,7 @@ function MoreSheet({ films, onClose }) {
           <button ref={close} onClick={onClose} aria-label="Close list"><X size={18} /></button>
         </div>
         <div className="more-films">
-          {films.map(m => <div key={m.movie_id}><Img path={m.poster_path} size="w185" /><span>{m.name}</span></div>)}
+          {films.map(m => <div key={m.film_key}><Img path={m.poster_path} size="w185" /><span>{m.name}</span></div>)}
         </div>
       </motion.div>
     </motion.div>
@@ -105,22 +105,28 @@ function comparison({ now, then, before, soFar }) {
   return gap ? <>That's <b>{Math.abs(gap).toLocaleString('en-IN')} {gap > 0 ? 'more' : 'fewer'}</b> than {last}.</> : <>Exactly as many as {last}.</>;
 }
 
-/** Five films, best first, one row each, then any others rated the same as the fifth. */
-function topSlide(id, kicker, title, { films, also }) {
-  return { id, ms: also.length ? LIST_MS : SLIDE_MS, render: ({ onMore }) => (
-    <>
-      <motion.div className="kicker" {...rise(0.1)}>{kicker}</motion.div>
-      <motion.h2 {...rise(0.25)}>{title}</motion.h2>
-      {films.map((m, i) => (
-        <motion.div key={m.movie_id} className="rank" initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.5 + i * 0.18, type: 'spring', stiffness: 200, damping: 20 }}>
-          <span className="n">{i + 1}</span><Img path={m.poster_path} size="w92" />
-          <span className="t two">{m.name}</span><Stars rating={m.rating} className="stars-white" />
-        </motion.div>
-      ))}
-      {also.length > 0 && <motion.div {...rise(1.6)}><Also films={also} onMore={onMore} /></motion.div>}
-    </>
-  ) };
+/**
+ * Five films, best first, one row each, then any others rated the same as the fifth. With picked: in
+ * the order the face-off left them (once it's been played), the winner first.
+ */
+function topSlide(id, kicker, title, list, picked) {
+  return { id, ms: list.also.length ? LIST_MS : SLIDE_MS, render: ({ onMore, favourites }) => {
+    const { films, also } = picked ? withPicks(list, picked(favourites)) : list;
+    return (
+      <>
+        <motion.div className="kicker" {...rise(0.1)}>{kicker}</motion.div>
+        <motion.h2 {...rise(0.25)}>{title}</motion.h2>
+        {films.map((m, i) => (
+          <motion.div key={m.film_key} className="rank" initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.5 + i * 0.18, type: 'spring', stiffness: 200, damping: 20 }}>
+            <span className="n">{i + 1}</span><Img path={m.poster_path} size="w92" />
+            <span className="t two">{m.name}</span><Stars rating={m.rating} className="stars-white" />
+          </motion.div>
+        ))}
+        {also.length > 0 && <motion.div {...rise(1.6)}><Also films={also} onMore={onMore} /></motion.div>}
+      </>
+    );
+  } };
 }
 
 function buildSlides(d, year, book) {
@@ -190,8 +196,10 @@ function buildSlides(d, year, book) {
   // With too few rated for either top five, or for all time, there's one for everything.
   const enough = (list) => list.films.length >= 3;
   const { top_released: released, top_older: older, top_all: top } = w;
-  if (enough(released)) slides.push(topSlide('released', `Top ${released.films.length} of ${year}`, 'Your favourite new releases', released));
-  if (!enough(released) && !enough(older) && enough(top)) slides.push(topSlide('favourites', `Your top ${top.films.length}`, 'The ones you loved most', top));
+  // The face-off's films are among them: once it's been played, its order is theirs.
+  const picked = (favourites) => placesIn(w, favourites, year);
+  if (enough(released)) slides.push(topSlide('released', `Top ${released.films.length} of ${year}`, 'Your favourite new releases', released, picked));
+  if (!enough(released) && !enough(older) && enough(top)) slides.push(topSlide('favourites', `Your top ${top.films.length}`, 'The ones you loved most', top, picked));
   if (w.contenders.length) {
     slides.push({ id: 'faceoff', manual: true, render: ({ favourites, onPick, ...api }) => (
       <FaceOff films={w.contenders} title={year === 'all' ? 'Favourite film' : `Film of ${year}`} pick={placesIn(w, favourites, year)[0]} onPick={places => onPick(places.map(m => m.film_key))} {...api} />
