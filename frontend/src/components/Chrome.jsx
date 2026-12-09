@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Moon, RefreshCw, Settings as Gear, Sun, X } from 'lucide-react';
-import { LetterboxdLogo, Logo, Wordmark } from './ui.jsx';
+import { LetterboxdLogo, Logo, Wordmark, useMastheadSeen } from './ui.jsx';
 import { useStore } from '../store.jsx';
 
 const GITHUB_USER = 'sabarishh14';
@@ -18,8 +18,9 @@ export function TopBar({ page, setPage, hasData, onSettings, onBrand }) {
   const { settings, sync, busy, updateSettings } = useStore();
   const syncing = busy?.kind === 'sync' || (busy?.quiet && busy?.kind === 'match');
   const isLight = settings.theme === 'matinee';
+  const big = useMastheadSeen();                    // the page's own big name is showing: just the mark here
   return (
-    <header className="topbar">
+    <header className={`topbar ${big ? '' : 'with-word'}`}>
       <button className="brand" onClick={onBrand} aria-label="TLDW for Letterboxd">
         <Logo />
         <span className="brand-name"><Wordmark /><small>for Letterboxd</small></span>

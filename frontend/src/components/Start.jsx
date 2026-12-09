@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, AtSign, Check, Copy, Download, Upload } from 'lucide-react';
 import { useStore } from '../store.jsx';
 import { readExport, usernameOf } from '../lib/letterboxdExport.js';
-import { LetterboxdLogo } from './ui.jsx';
+import { Masthead } from './ui.jsx';
 
 /**
  * Letterboxd's export: the ZIP downloads straight away. Signed out, the same page asks you to
@@ -207,21 +207,12 @@ function SetUp() {
   );
 }
 
-const words = ['Too', 'long.', 'Did', 'watch.'];
-
 export default function Start() {
   return (
     <div className="welcome">
       <div className="hero">
         <motion.div className="hero-fans" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}><span aria-hidden="true">🧡💚💙</span> A passion project by Letterboxd fans</motion.div>
-        <motion.div className="hero-for" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }}>From your <LetterboxdLogo /> diary</motion.div>
-        <h1 className="hero-title" aria-label={words.join(' ')}>
-          {words.map((w, i) => (
-            <motion.span key={w} className={`word ${i >= 2 ? 'grad' : ''}`}
-              initial={{ opacity: 0, y: 40, rotateX: -60 }} animate={{ opacity: 1, y: 0, rotateX: 0 }}
-              transition={{ delay: 0.1 + i * 0.12, type: 'spring', stiffness: 200, damping: 20 }}>{w}</motion.span>
-          ))}
-        </h1>
+        <Masthead />
         <motion.p className="hero-sub" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.65 }}>
           Every stat about how you watch: your best-rated films, busiest weeks, theatre trips, streaks and the extremes. Then play your year back as a story.
         </motion.p>

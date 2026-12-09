@@ -82,7 +82,7 @@ export default function App() {
     <>
       <div className="backdrop" aria-hidden="true"><span /><span /><span /></div>
       <TopBar page={page} setPage={setPage} hasData={hasData} onSettings={() => setSettingsOpen(true)}
-        onBrand={() => { if (page === 'stats') setIntro(true); setPage('stats'); }} />
+        onBrand={() => { if (page === 'stats') { window.scrollTo(0, 0); setIntro(true); } setPage('stats'); }} />
       <main className="page">
         <AnimatePresence mode="wait">
           {!hasData ? (
@@ -110,7 +110,7 @@ export default function App() {
           onSave={(picked, shown) => { setAsking(null); answerTheatre(picked, shown); }} onClose={() => setAsking(null)} />}
       </AnimatePresence>
       <AnimatePresence>{settingsOpen && <Settings key="settings" onClose={() => setSettingsOpen(false)} />}</AnimatePresence>
-      {intro && <Intro entries={entries} onDone={endIntro} />}
+      {intro && <Intro entries={entries} films={films} onDone={endIntro} />}
       <AnimatePresence>
         {playing && <Wrapped key="wrapped" stats={stats} year={shownYear} theme={settings.theme} username={settings.username}
           favourites={settings.favourites} onPick={keys => updateSettings({ favourites: { ...settings.favourites, [shownYear]: keys } })} onClose={() => setPlaying(false)} />}

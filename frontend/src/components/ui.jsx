@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { motion } from 'framer-motion';
 import { poster as posterUrl } from '../lib/format.js';
 import logoForDark from '../assets/letterboxd-logo-h-neg-rgb.svg';
@@ -99,3 +99,34 @@ export function Logo({ size = 32 }) {
 /** The name: four letters, coloured as one word. The opening (Intro.jsx) draws it the same way, and
  *  lands on this one. */
 export const Wordmark = () => <b className="brand-word wordmark">{['T', 'L', 'D', 'W'].map((c, i) => <span key={c} style={{ '--i': i }}>{c}</span>)}</b>;
+
+/** The name, big: TLDW, what it stands for (nearly), and who it's for. Sized in em, so the opening's
+ *  bigger one lands on the page's exactly. */
+export function Lockup({ as: Tag = 'div' }) {
+  return (
+    <Tag className="lockup" aria-label="TLDW for Letterboxd">
+      <span className="lockup-word wordmark" aria-hidden="true">{['T', 'L', 'D', 'W'].map((c, i) => <span key={c} style={{ '--i': i }}>{c}</span>)}</span>
+      <span className="lockup-full" aria-hidden="true">Too long, did<s>n’t</s> watch</span>
+      <span className="lockup-for" aria-hidden="true">for Letterboxd</span>
+    </Tag>
+  );
+}
+
+// Whether a page's big name is on screen: the header shows its own word only once it's scrolled away.
+let mastheadSeen = false;
+const watchers = new Set();
+const setMastheadSeen = (seen) => { if (seen !== mastheadSeen) { mastheadSeen = seen; watchers.forEach(f => f()); } };
+const watchMasthead = (f) => { watchers.add(f); return () => watchers.delete(f); };
+export const useMastheadSeen = () => useSyncExternalStore(watchMasthead, () => mastheadSeen);
+
+/** The big name at the top of a page. The opening lands on it. */
+export function Masthead() {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    setMastheadSeen(true);
+    const io = new IntersectionObserver(([e]) => setMastheadSeen(e.isIntersecting), { rootMargin: '-64px 0px 0px 0px' });
+    io.observe(ref.current);
+    return () => { io.disconnect(); setMastheadSeen(false); };
+  }, []);
+  return <div ref={ref} className="masthead"><Lockup as="h1" /></div>;
+}
