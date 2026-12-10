@@ -102,13 +102,20 @@ function Head({ f }) {
 function Numbers({ f }) {
   return (
     <div className="sc-nums">
-      {f.numbers.map(([value, label, Icon, tint]) => (
-        <div key={label} className={tint}>
-          <b>{typeof value === 'number' ? value.toLocaleString('en-IN') : value}</b>
-          <Icon aria-hidden="true" fill={tint === 'gold' || Icon === Flame ? 'currentColor' : 'none'} />
-          <span>{label}</span>
-        </div>
-      ))}
+      {f.numbers.map(([value, label, Icon, tint]) => {
+        const shown = typeof value === 'number' ? value.toLocaleString('en-IN') : String(value);
+        // A long number a size down, so it never runs into the icon beside it.
+        const size = shown.length >= 6 ? 'longer' : shown.length === 5 ? 'long' : '';
+        return (
+          <div key={label} className={tint}>
+            <div className="sc-num">
+              <b className={size}>{shown}</b>
+              <Icon aria-hidden="true" fill={tint === 'gold' || Icon === Flame ? 'currentColor' : 'none'} />
+            </div>
+            <span>{label}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
