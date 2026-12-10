@@ -12,6 +12,7 @@ import { CountUp, Fit, Logo, Stars, Still, reducedMotion } from './ui.jsx';
 import popcorn from '../assets/popcorn.png';
 import { MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, dayLabel, languageLabel, peakIndex, plural, poster, releaseLabel } from '../lib/format.js';
 import { countryLabel } from '../lib/region.js';
+import { lockScroll } from '../lib/scrollLock.js';
 import { canCopy, copy, download, drawn, share, xPost } from '../lib/share.js';
 
 // The story: the year's stats as full-screen slides (the app was Letterboxd Wrapped once). Each slide is
@@ -654,10 +655,10 @@ export default function Wrapped({ stats, year, theme, username, favourites, onPi
       else if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', key);
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', key); document.body.style.overflow = ''; };
+    return () => window.removeEventListener('keydown', key);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [go, onClose, more, sharing]);
+  useEffect(() => lockScroll(), []);
 
   return (
     <motion.div className="wrapped" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>

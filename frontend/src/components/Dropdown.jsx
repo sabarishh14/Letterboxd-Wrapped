@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search } from 'lucide-react';
+import { lockScroll } from '../lib/scrollLock.js';
 
 const MOST = 100;        // rows drawn at once: a diary has thousands of actors, so search finds the rest
 const LONG = 12;         // a list longer than this gets a search
@@ -31,10 +32,7 @@ export default function Dropdown({ label, icon, picked = [], shown, choices, onC
     // The search if there is one (not on a phone, where the keyboard would cover the list), else what's ticked.
     const row = pop.current.querySelector('[aria-selected="true"]') || pop.current.querySelector('[role="option"]');
     ((!open.sheet && pop.current.querySelector('input')) || row)?.focus();
-    if (open.sheet) {
-      document.body.style.overflow = 'hidden';
-      return () => { document.body.style.overflow = ''; };
-    }
+    if (open.sheet) return lockScroll();
     const away = (e) => { if (!box.current?.contains(e.target)) close(false); };
     document.addEventListener('pointerdown', away);
     return () => document.removeEventListener('pointerdown', away);

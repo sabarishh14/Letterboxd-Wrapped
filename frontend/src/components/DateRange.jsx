@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, dayLabel, parseDay } from '../lib/format.js';
+import { lockScroll } from '../lib/scrollLock.js';
 
 const LABELS = { from: 'From', to: 'To' };
 const two = (n) => String(n).padStart(2, '0');
@@ -77,10 +78,7 @@ export default function DateRange({ from, to, watched, first, last, year, onChan
 
   useEffect(() => {
     if (!open) return undefined;
-    if (open.sheet) {
-      document.body.style.overflow = 'hidden';
-      return () => { document.body.style.overflow = ''; };
-    }
+    if (open.sheet) return lockScroll();
     const away = (e) => { if (!box.current?.contains(e.target)) setOpen(null); };
     document.addEventListener('pointerdown', away);
     return () => document.removeEventListener('pointerdown', away);

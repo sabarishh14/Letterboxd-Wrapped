@@ -563,7 +563,6 @@ body:has(.ask) .toast { visibility: hidden; }
 }
 
 /* ── The opening: the long list, squeezed into four letters (Intro.jsx) ── */
-body.intro-on { overflow: hidden; }
 body.intro-on .masthead .lockup, body.intro-on .topbar .brand-word { visibility: hidden; }   /* the opening's lands there */
 body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body.intro-cover > #root > .backdrop { visibility: hidden; }
 .intro { position: fixed; inset: 0; z-index: 300; overflow: hidden; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -740,7 +739,11 @@ body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body
 .sc-nums > div { display: flex; flex-direction: column; gap: 8px; padding: 22px 22px 20px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; background: rgba(255, 255, 255, 0.08); }
 .sc-nums b { font-size: 56px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; }
 .sc-nums span { color: rgba(255, 255, 255, 0.75); font-size: 20px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.sc-nums .gold b { color: #fde68a; }
+.sc-nums svg { flex: none; width: 28px; height: 28px; margin: 4px 0 -2px; stroke-width: 2.3; }
+.sc-nums .green svg { color: #00e054; }
+.sc-nums .blue svg { color: #40bcf4; }
+.sc-nums .orange svg { color: #ff8000; }
+.sc-nums .gold svg, .sc-nums .gold b { color: #fde68a; }
 .sc-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; color: rgba(255, 255, 255, 0.7); font-size: 24px; font-weight: 600; }
 .sc-foot b { color: #fff; font-weight: 800; }
 .sc-hero { display: flex; align-items: flex-end; gap: 36px; }

@@ -4,6 +4,7 @@ import { Search, X } from 'lucide-react';
 import { Poster } from './ui.jsx';
 import { isTheatre, theatreUnknown, wasShowing } from '../lib/diary.js';
 import { dayLabel, plural } from '../lib/format.js';
+import { lockScroll } from '../lib/scrollLock.js';
 
 /** A title as typed: no case, no accents. */
 const plain = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -66,8 +67,8 @@ export default function TheatreAsk({ entries, films, country, mark, onSave, onCl
     dialog.current.focus({ preventScroll: true });
     const key = (e) => { if (e.key === 'Escape') close.current(); };
     window.addEventListener('keydown', key);
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', key); document.body.style.overflow = ''; };
+    const unlock = lockScroll();
+    return () => { window.removeEventListener('keydown', key); unlock(); };
   }, []);
 
   const toggle = (id) => setPicked(old => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; });

@@ -4,6 +4,7 @@ import { useStore } from './store.jsx';
 import { computeStats } from './lib/stats.js';
 import { isSeries, oneFilmEach, theatreUnknown } from './lib/diary.js';
 import { homeCountry } from './lib/region.js';
+import { lockScroll } from './lib/scrollLock.js';
 import { Busy, Footer, Toast, TopBar } from './components/Chrome.jsx';
 import Start from './components/Start.jsx';
 import StatsPage from './components/StatsPage.jsx';
@@ -44,7 +45,10 @@ export default function App() {
     setIntro(false);
   }, []);
   // Before paint, so the header's word shows the moment the flying one goes.
-  useLayoutEffect(() => { document.body.classList.toggle('intro-on', intro && ready); }, [intro, ready]);
+  useLayoutEffect(() => {
+    document.body.classList.toggle('intro-on', intro && ready);
+    return intro && ready ? lockScroll() : undefined;
+  }, [intro, ready]);
 
   const years = useMemo(() => [...new Set(entries.map(e => Number(e.date.slice(0, 4))))].sort((a, b) => b - a), [entries]);
   const shownYear = year && (year === 'all' || years.includes(Number(year))) ? year : years.length ? String(years[0]) : 'all';

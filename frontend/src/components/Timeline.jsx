@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
+import { lockScroll } from '../lib/scrollLock.js';
 
 const GAP = 16;          // px between this heading and the films
 const SMALL_GAP = 10;    // the same on a phone, where there's already some below the line
@@ -12,11 +13,11 @@ const isSmall = () => window.matchMedia('(max-width: 760px)').matches;
 function MonthSheet({ stops, at, onPick, onClose }) {
   const box = useRef(null);
   useEffect(() => {
-    document.body.style.overflow = 'hidden';
+    const unlock = lockScroll();
     const here = box.current.querySelector('[aria-current]');
     here?.scrollIntoView({ block: 'center' });
     here?.focus({ preventScroll: true });
-    return () => { document.body.style.overflow = ''; };
+    return unlock;
   }, []);
   const months = stops[0].label !== stops[0].year;
   const groups = [];

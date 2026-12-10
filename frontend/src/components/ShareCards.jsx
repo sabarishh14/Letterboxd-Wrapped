@@ -1,4 +1,5 @@
 import { forwardRef } from 'react';
+import { CalendarDays, Clapperboard, Flame, Hourglass, Popcorn, Star, Ticket } from 'lucide-react';
 import { Face } from './StatsMore.jsx';
 import { Fit, Logo, Stars } from './ui.jsx';
 import { MONTHS_LONG, MONTHS_SHORT, peakIndex, plural, poster } from '../lib/format.js';
@@ -40,15 +41,15 @@ export function factsOf(d, year, places, username) {
   const all = year === 'all';
   const trips = d.theatre_stats.total_visits, fdfs = d.first_day.length;
   const filmDays = Object.keys(d.by_date).length;
-  // [the number, what it is, gold?]
+  // [the number, what it is, its icon, the icon's colour]
   const numbers = [
-    [d.films_logged, d.films_logged === 1 ? 'film' : 'films'],
-    [Math.round(d.total_hours), Math.round(d.total_hours) === 1 ? 'hour' : 'hours'],
-    trips > 0 && [trips, trips === 1 ? 'theatre trip' : 'theatre trips'],
-    fdfs > 0 && [fdfs, 'FDFS'],
-    w.average_rating && [w.average_rating.toFixed(1), 'avg rating', true],
-    d.longest_streak.length > 1 && [d.longest_streak.length, 'day streak'],
-    [filmDays, filmDays === 1 ? 'day with a film' : 'days with a film'],
+    [d.films_logged, d.films_logged === 1 ? 'film' : 'films', Clapperboard, 'green'],
+    [Math.round(d.total_hours), Math.round(d.total_hours) === 1 ? 'hour' : 'hours', Hourglass, 'blue'],
+    trips > 0 && [trips, trips === 1 ? 'theatre trip' : 'theatre trips', Popcorn, 'orange'],
+    fdfs > 0 && [fdfs, 'FDFS', Ticket, 'orange'],
+    w.average_rating && [w.average_rating.toFixed(1), 'avg rating', Star, 'gold'],
+    d.longest_streak.length > 1 && [d.longest_streak.length, 'day streak', Flame, 'orange'],
+    [filmDays, filmDays === 1 ? 'day with a film' : 'days with a film', CalendarDays, 'blue'],
   ].filter(Boolean).slice(0, 4);
 
   const extras = [];
@@ -101,9 +102,11 @@ function Head({ f }) {
 function Numbers({ f }) {
   return (
     <div className="sc-nums">
-      {f.numbers.map(([value, label, gold]) => (
-        <div key={label} className={gold ? 'gold' : ''}>
-          <b>{typeof value === 'number' ? value.toLocaleString('en-IN') : value}</b><span>{label}</span>
+      {f.numbers.map(([value, label, Icon, tint]) => (
+        <div key={label} className={tint}>
+          <b>{typeof value === 'number' ? value.toLocaleString('en-IN') : value}</b>
+          <Icon aria-hidden="true" fill={tint === 'gold' || Icon === Flame ? 'currentColor' : 'none'} />
+          <span>{label}</span>
         </div>
       ))}
     </div>
