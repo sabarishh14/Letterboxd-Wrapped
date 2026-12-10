@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Copy, Download, Pause, Play, RotateCcw, Share2, X } from 'lucide-react';
+import { Copy, Download, Flame, Heart, Pause, Play, Repeat2, RotateCcw, Share2, X } from 'lucide-react';
 import { MiniWorld, loadWorld } from './CountryMap.jsx';
 import FaceOff from './FaceOff.jsx';
 import { PostCard, SIZES, StoryCard, factsOf, withPicks } from './ShareCards.jsx';
@@ -140,7 +140,7 @@ function buildSlides(d, year, book) {
   if (book) slides.push({ id: 'book', manual: true, render: (api) => <StoryBook reel={reel} own={own} year={year} soFar={year === d.today.slice(0, 4)} {...api} /> });
   else slides.push({ id: 'intro', render: () => (
     <>
-      <motion.div className="kicker" {...rise(0.1)}>TLDW for Letterboxd</motion.div>
+      <motion.div className="kicker kicker-brand" {...rise(0.1)}><Logo size={26} /> TLDW for Letterboxd</motion.div>
       <motion.div className="huge" initial={{ opacity: 0, scale: 0.4, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }}
         transition={{ delay: 0.25, type: 'spring', stiffness: 160, damping: 14 }}>{year === 'all' ? '∞' : year}</motion.div>
       <motion.h2 {...rise(0.7)}>{year === 'all' ? 'Your life in film, so far.' : 'Your year in film.'}</motion.h2>
@@ -332,17 +332,17 @@ function buildSlides(d, year, book) {
     ) });
   }
 
-  // Each with something to see: a sticker on its corner, or a line of its own.
+  // Each with something to see under its number: a flat icon, or a line of its own.
   const busiestDay = peakIndex(d.by_day), average = w.average_rating;
   const habits = [
     busiestDay >= 0 && { v: `${WEEKDAYS_LONG[busiestDay]}s`, t: 'your favourite day to watch',
       art: <span className="week">{WEEKDAYS_LONG.map((day, i) => <i key={day} className={i === busiestDay ? 'on' : ''}>{day[0]}</i>)}</span> },
-    d.longest_streak.length > 1 && { v: `${d.longest_streak.length} days`, t: 'your longest streak', icon: '🔥' },
+    d.longest_streak.length > 1 && { v: `${d.longest_streak.length} days`, t: 'your longest streak', art: <span className="glyph orange"><Flame fill="currentColor" /></span> },
     w.five_stars > 0 && { v: w.five_stars, t: `five-star ${w.five_stars === 1 ? 'film' : 'films'}`, art: <span className="gold-stars">★★★★★</span> },
-    w.rewatches > 0 && { v: w.rewatches, t: w.rewatches === 1 ? 'rewatch' : 'rewatches', icon: '🔁' },
+    w.rewatches > 0 && { v: w.rewatches, t: w.rewatches === 1 ? 'rewatch' : 'rewatches', art: <span className="glyph green"><Repeat2 strokeWidth={2.6} /></span> },
     average && { v: Math.round(average * 10) / 10, decimals: 1, t: 'your average rating', gold: true,
       art: <span className="star-meter" style={{ '--fill': `${(average / 5) * 100}%` }}>★★★★★</span> },
-    d.total_likes > 0 && { v: d.total_likes, t: d.total_likes === 1 ? 'film loved' : 'films loved', icon: '🧡' },
+    d.total_likes > 0 && { v: d.total_likes, t: d.total_likes === 1 ? 'film loved' : 'films loved', art: <span className="glyph orange"><Heart fill="currentColor" /></span> },
   ].filter(Boolean).slice(0, 6);
   if (habits.length >= 2) {
     slides.push({ id: 'habits', render: () => (
@@ -352,7 +352,6 @@ function buildSlides(d, year, book) {
         <div className="grid2">
           {habits.map((h, i) => (
             <motion.div key={h.t} className={`stat${h.gold ? ' gold' : ''}`} {...pop(0.5 + i * 0.15)}>
-              {h.icon && <span className="sticker" aria-hidden="true">{h.icon}</span>}
               {typeof h.v === 'number' ? <b><CountUp value={h.v} decimals={h.decimals} /></b> : <Fit>{h.v}</Fit>}
               {h.art}
               <span>{h.t}</span>

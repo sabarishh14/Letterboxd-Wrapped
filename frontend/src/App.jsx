@@ -16,7 +16,6 @@ import TheatreAsk from './components/TheatreAsk.jsx';
 // needed once Play is tapped: it comes separately, fetched in the background once the stats show.
 const loadWrapped = () => import('./components/Wrapped.jsx');
 const Wrapped = lazy(loadWrapped);
-import { Logo } from './components/ui.jsx';
 
 const COUNTRY = homeCountry();
 
@@ -78,13 +77,8 @@ export default function App() {
     return () => (window.cancelIdleCallback || clearTimeout)(id);
   }, [hasData]);
 
-  if (!ready) {
-    return (
-      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
-        <motion.div animate={{ scale: [1, 1.08, 1], rotate: [0, -4, 0] }} transition={{ duration: 1.4, repeat: Infinity }}><Logo size={64} /></motion.div>
-      </div>
-    );
-  }
+  // The diary's still coming out of the browser's database: a moment, on a plain page.
+  if (!ready) return null;
 
   const showFilms = (f) => { setFilter(f); setPage('films'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 

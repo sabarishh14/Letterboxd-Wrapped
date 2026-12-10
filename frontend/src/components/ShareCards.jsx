@@ -1,7 +1,6 @@
 import { forwardRef } from 'react';
 import { Face } from './StatsMore.jsx';
 import { Fit, Logo, Stars } from './ui.jsx';
-import popcorn from '../assets/popcorn.png';
 import { MONTHS_LONG, MONTHS_SHORT, peakIndex, plural, poster } from '../lib/format.js';
 
 // The year on one picture, to post. Drawn at the size it's shared at (1080 pixels wide), and shown
@@ -41,15 +40,15 @@ export function factsOf(d, year, places, username) {
   const all = year === 'all';
   const trips = d.theatre_stats.total_visits, fdfs = d.first_day.length;
   const filmDays = Object.keys(d.by_date).length;
-  // [the number, what it is, its sticker]
+  // [the number, what it is, gold?]
   const numbers = [
-    [d.films_logged, d.films_logged === 1 ? 'film' : 'films', '🎬'],
-    [Math.round(d.total_hours), Math.round(d.total_hours) === 1 ? 'hour' : 'hours', '⏳'],
-    trips > 0 && [trips, trips === 1 ? 'theatre trip' : 'theatre trips', 'popcorn'],
-    fdfs > 0 && [fdfs, 'FDFS', '🎟️'],
-    w.average_rating && [w.average_rating.toFixed(1), 'avg rating', '⭐'],
-    d.longest_streak.length > 1 && [d.longest_streak.length, 'day streak', '🔥'],
-    [filmDays, filmDays === 1 ? 'day with a film' : 'days with a film', '📅'],
+    [d.films_logged, d.films_logged === 1 ? 'film' : 'films'],
+    [Math.round(d.total_hours), Math.round(d.total_hours) === 1 ? 'hour' : 'hours'],
+    trips > 0 && [trips, trips === 1 ? 'theatre trip' : 'theatre trips'],
+    fdfs > 0 && [fdfs, 'FDFS'],
+    w.average_rating && [w.average_rating.toFixed(1), 'avg rating', true],
+    d.longest_streak.length > 1 && [d.longest_streak.length, 'day streak'],
+    [filmDays, filmDays === 1 ? 'day with a film' : 'days with a film'],
   ].filter(Boolean).slice(0, 4);
 
   const extras = [];
@@ -99,17 +98,11 @@ function Head({ f }) {
   );
 }
 
-/** On a box's corner: an emoji, or the popcorn of the theatre slide. */
-export const Sticker = ({ icon, className = 'sticker' }) => (icon === 'popcorn'
-  ? <img className={`${className} pic`} src={popcorn} alt="" />
-  : <span className={className} aria-hidden="true">{icon}</span>);
-
 function Numbers({ f }) {
   return (
     <div className="sc-nums">
-      {f.numbers.map(([value, label, icon]) => (
-        <div key={label} className={icon === '⭐' ? 'gold' : ''}>
-          <Sticker icon={icon} className="sc-sticker" />
+      {f.numbers.map(([value, label, gold]) => (
+        <div key={label} className={gold ? 'gold' : ''}>
           <b>{typeof value === 'number' ? value.toLocaleString('en-IN') : value}</b><span>{label}</span>
         </div>
       ))}

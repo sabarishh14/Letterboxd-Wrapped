@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Moon, RefreshCw, Settings as Gear, Sun, X } from 'lucide-react';
-import { LetterboxdLogo, Wordmark, useMastheadSeen } from './ui.jsx';
+import { LetterboxdLogo, Logo, Wordmark, useMastheadSeen } from './ui.jsx';
 import { useStore } from '../store.jsx';
 import Dunesday from './Dunesday.jsx';
 
@@ -24,6 +24,7 @@ export function TopBar({ page, setPage, hasData, onSettings, onBrand }) {
   return (
     <header className={`topbar ${big ? '' : 'with-word'}`}>
       <button className="brand" onClick={onBrand} aria-label="TLDW for Letterboxd">
+        <Logo size={30} />
         <span className="brand-name"><Wordmark /><small>for Letterboxd</small></span>
       </button>
       {hasData && (
@@ -71,6 +72,9 @@ export function Busy() {
       {show && (
         <motion.div className="busy-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <motion.div className="busy-card" initial={{ scale: 0.92, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, opacity: 0 }}>
+            <div className="busy-ring-wrap">
+            {/* Before there's a count: the ring goes round the mark. */}
+            {pct == null && <Logo size={40} />}
             <svg className="busy-ring" viewBox="0 0 84 84">
               <circle cx="42" cy="42" r={r} fill="none" stroke="var(--bg3)" strokeWidth="7" />
               <motion.circle cx="42" cy="42" r={r} fill="none" stroke="url(#ring)" strokeWidth="7" strokeLinecap="round"
@@ -80,6 +84,7 @@ export function Busy() {
               <defs><linearGradient id="ring"><stop offset="0" stopColor="var(--accent)" /><stop offset="1" stopColor="var(--accent2)" /></linearGradient></defs>
               {pct != null && <text x="42" y="47" textAnchor="middle" fontSize="15" fontWeight="800" fill="var(--text)">{pct}%</text>}
             </svg>
+            </div>
             <h3>{busy.label}</h3>
             {busy.total ? (
               <>
