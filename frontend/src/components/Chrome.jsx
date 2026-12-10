@@ -2,8 +2,10 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Moon, RefreshCw, Settings as Gear, Sun, X } from 'lucide-react';
 import { LetterboxdLogo, Wordmark, useMastheadSeen } from './ui.jsx';
 import { useStore } from '../store.jsx';
+import Dunesday from './Dunesday.jsx';
 
 const GITHUB_USER = 'sabarishh14';
+const WAIT = 20;                                   // this many films to look up: a wait long enough for the poll
 
 const ago = (ms) => {
   if (!ms) return 'not synced yet';
@@ -91,6 +93,7 @@ export function Busy() {
                   </AnimatePresence>
                 </div>
                 <p className="muted small" style={{ marginTop: '0.5rem' }}>The first time takes a while; films are remembered after that.</p>
+                {busy.total >= WAIT && <Dunesday compact />}
               </>
             ) : <p className="muted small">One moment…</p>}
           </motion.div>

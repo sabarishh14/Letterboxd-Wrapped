@@ -39,6 +39,12 @@ export const shareFix = (title, year, choice) => call('/v1/fix', {
   method: 'POST', body: JSON.stringify({ title, year, choice, home: homeCountry() || undefined }),
 }).catch(() => null);
 
+/** Doomsday or Dune: how many picked each, {doomsday, dune} (lib/poll.js). */
+export const pollCounts = () => call('/v1/poll').then(body => body.counts);
+
+/** This browser's pick, sent with its own random code: the new counts. */
+export const pollVote = (me, side) => call('/v1/poll', { method: 'POST', body: JSON.stringify({ me, side }) }).then(body => body.counts);
+
 /** A member's latest diary entries from their public feed. */
 export const fetchFeed = (username) => call(`/v1/rss/${encodeURIComponent(username.trim())}`);
 

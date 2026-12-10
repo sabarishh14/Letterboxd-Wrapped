@@ -7,6 +7,8 @@ import { Countries } from './CountryMap.jsx';
 import { Decades, Languages, Months } from './StatsTiles.jsx';
 import { CountUp, Poster, Reveal, Stars } from './ui.jsx';
 import { ConnectForm, ExportLink, ImportButton } from './Start.jsx';
+import Dunesday from './Dunesday.jsx';
+import { pollOn } from '../lib/poll.js';
 import { plural, poster, releaseLabel } from '../lib/format.js';
 import { countryLabel } from '../lib/region.js';
 
@@ -225,6 +227,8 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
           </div>
 
           {d.compare && <Reveal><Compare compare={d.compare} /></Reveal>}
+
+          {pollOn() && <Reveal><Dunesday /></Reveal>}
 
           {/* ─── HIGHEST RATED ─── */}
           {highest.length > 0 && (

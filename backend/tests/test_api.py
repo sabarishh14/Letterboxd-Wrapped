@@ -17,7 +17,7 @@ os.environ["CACHE_PATH"] = os.path.join(tempfile.mkdtemp(), "cache.db")
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from wrapped import api, config, fixes, letterboxd, storage, tmdb, usage  # noqa: E402
+from wrapped import api, config, fixes, letterboxd, poll, storage, tmdb, usage  # noqa: E402
 
 
 def client():
@@ -440,7 +440,7 @@ class UsageTest(unittest.TestCase):
         today = resp.json()["days"][0]
         self.assertGreaterEqual(today["opens"], 2)
         self.assertEqual(set(today) - {"day"} <= {"opens", "syncs", "lookups", "films", "searches", "fixes", "fixes_undone", "limited", "tmdb_down",
-                                       "feed_failed", "errors"}, True)
+                                       "feed_failed", "errors", "votes"}, True)
 
     def test_addresses_not_seen_for_a_while_are_forgotten(self):
         class Req:
@@ -529,6 +529,41 @@ class FixTest(unittest.TestCase):
         self.fix("8.8.8.8", "Pilot", "2019", "out")
         row = fixes._db().execute("SELECT * FROM fixes").fetchone()
         self.assertFalse(any("8.8.8.8" in str(v) for v in row))
+
+
+class PollTest(unittest.TestCase):
+    """Doomsday or Dune: one vote a browser, changed or taken back, never doubled."""
+    def setUp(self):
+        self.client = client()
+        api._used.clear()
+        poll._db().execute("DELETE FROM votes")
+        poll._db().commit()
+
+    def vote(self, me, side, who="1.1.1.1"):
+        return self.client.post("/v1/poll", json={"me": me, "side": side}, headers={"x-forwarded-for": who})
+
+    def test_counted_once_a_browser(self):
+        a, b = "a" * 20, "b-" * 10
+        self.assertEqual(self.client.get("/v1/poll").json(), {"counts": {"doomsday": 0, "dune": 0}})
+        self.assertEqual(self.vote(a, "dune").json()["counts"], {"doomsday": 0, "dune": 1})
+        self.vote(a, "dune")                                               # the same browser again
+        self.vote(b, "dune")
+        self.assertEqual(self.vote(a, "doomsday").json()["counts"], {"doomsday": 1, "dune": 1})   # changed
+        self.assertEqual(self.vote(b, None).json()["counts"], {"doomsday": 1, "dune": 0})          # taken back
+        self.assertEqual(self.client.get("/v1/poll").json()["counts"], {"doomsday": 1, "dune": 0})
+
+    def test_bad_votes_are_refused(self):
+        self.assertEqual(self.vote("short", "dune").status_code, 400)
+        self.assertEqual(self.vote("a" * 20, "barbie").status_code, 400)
+        self.assertEqual(self.vote("a b" * 10, "dune").status_code, 400)
+        with mock.patch.dict(config.LIMITS, {"poll": 2}):
+            codes = [self.vote(f"{n}" * 20, "dune", who="9.9.9.9").status_code for n in range(3)]
+        self.assertEqual(codes, [200, 200, 429])
+
+    def test_nothing_about_who_is_kept(self):
+        self.vote("secretsecretsecret", "dune", who="8.8.8.8")
+        row = poll._db().execute("SELECT * FROM votes").fetchone()
+        self.assertFalse(any("8.8.8.8" in str(v) or "secretsecret" in str(v) for v in row))
 
 
 class StorageTest(unittest.TestCase):

@@ -21,6 +21,6 @@ BACKUP_DIR = os.environ.get("BACKUP_DIR", "/data" if os.path.isdir("/data") else
 
 MAX_FILMS_PER_CALL = 60
 LIMIT_WINDOW = 600                                # seconds
-LIMITS = {"rss": 40, "match": 4000, "fix": 60}    # per network per window (films, for match)
+LIMITS = {"rss": 40, "match": 4000, "fix": 60, "poll": 30}   # per network per window (films, for match)
 # Opens /v1/usage, the day-by-day counts (usage.py). Secret; with none set, that page is off.
 USAGE_KEY = os.environ.get("USAGE_KEY", "").strip()

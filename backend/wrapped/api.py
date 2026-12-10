@@ -7,6 +7,8 @@ browser can't do by itself.
                                the visitor's country code, picks between films of one name
   GET  /v1/search?q=&year=     films TMDB finds for a name, to pick the right one by hand
   POST /v1/fix                 someone's pick for a title, shared once enough people agree (fixes.py)
+  GET  /v1/poll                Doomsday or Dune: how many picked each (poll.py)
+  POST /v1/poll                a browser's pick, {me, side}: its own random code and "doomsday", "dune" or null
   GET  /v1/usage?key=          how much the site's used, day by day (usage.py): only with USAGE_KEY
 
 Everything else (reading the export, the diary, every stat, the story) happens in the visitor's
@@ -34,7 +36,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
 from starlette.exceptions import HTTPException
 
-from . import config, fixes, letterboxd, tmdb, usage
+from . import config, fixes, letterboxd, poll, tmdb, usage
 
 
 def squeezed(request, response):
@@ -215,6 +217,23 @@ async def fix(request: Request, body: dict = Body(...)):
     await run(_quick, fixes.pick, title, year, _home(body), choice, named, network(request))
     usage.count("fixes" if choice else "fixes_undone")
     return {"ok": True}
+
+
+@router.get("/poll")
+async def poll_counts():
+    return {"counts": await run(_quick, poll.tally)}
+
+
+@router.post("/poll")
+async def poll_vote(request: Request, body: dict = Body(...)):
+    me, side = str(body.get("me") or ""), body.get("side")
+    if not poll.CODE.fullmatch(me) or side not in (*poll.SIDES, None):
+        return fail(400, "Send your pick.")
+    if not within_limit(request, "poll"):
+        return fail(429, "Too many votes at once. Try again in a few minutes.")
+    counts = await run(_quick, poll.vote, me, side)
+    usage.count("votes")
+    return {"counts": counts}
 
 
 @router.get("/usage")
