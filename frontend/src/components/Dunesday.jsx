@@ -34,6 +34,9 @@ function Poll({ compact }) {
   const [hover, setHover] = useState(null);
   const [recent, setRecent] = useState(null);       // just picked: the world turns to it for a moment
   const [pulse, setPulse] = useState(0);
+  // Picked already (before this page showed): no need for the whole card, a strip will do. Picked
+  // here, it stays as it is, to see the split come in.
+  const [slim] = useState(() => !compact && Boolean(side));
   useEffect(() => {
     if (!recent) return undefined;
     const id = setTimeout(() => setRecent(null), 2600);
@@ -64,30 +67,43 @@ function Poll({ compact }) {
       <h3 className="dunesday-q">Doomsday or Dune?</h3>
     </>
   );
-  const rest = (
-    <>
-      <div className="dunesday-picks" role="group" aria-label="Doomsday or Dune">
-        {SIDES.map(s => (
-          <motion.button key={s} type="button" className={`dunesday-pick ${s} ${side === s ? 'mine' : ''}`} aria-pressed={side === s}
-            aria-label={`${NAMES[s][1]}${split ? `, ${pct[s]}%` : ''}`} whileTap={{ scale: 0.95 }} onClick={() => pick(s)}
-            onPointerEnter={() => setHover(s)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(s)} onBlur={() => setHover(null)}>
-            {side === s && <Check size={15} strokeWidth={3} />}
-            <span>{NAMES[s][0]}</span>
-            {split && <b>{pct[s]}%</b>}
-          </motion.button>
-        ))}
-      </div>
-      {split && (
-        <div className="dunesday-split" aria-hidden="true">
-          <motion.span className="doomsday" initial={{ width: '50%' }} animate={{ width: `${(100 * counts.doomsday) / total}%` }}
-            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} />
-          <span className="dune" />
-        </div>
-      )}
-      <p className="dunesday-note" role="status">{note}</p>
-    </>
+  const picks = (
+    <div className="dunesday-picks" role="group" aria-label="Doomsday or Dune">
+      {SIDES.map(s => (
+        <motion.button key={s} type="button" className={`dunesday-pick ${s} ${side === s ? 'mine' : ''}`} aria-pressed={side === s}
+          aria-label={`${NAMES[s][1]}${split ? `, ${pct[s]}%` : ''}`} whileTap={{ scale: 0.95 }} onClick={() => pick(s)}
+          onPointerEnter={() => setHover(s)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(s)} onBlur={() => setHover(null)}>
+          {side === s && <Check size={15} strokeWidth={3} />}
+          <span>{NAMES[s][0]}</span>
+          {split && <b>{pct[s]}%</b>}
+        </motion.button>
+      ))}
+    </div>
   );
+  const bar = split && (
+    <div className="dunesday-split" aria-hidden="true">
+      <motion.span className="doomsday" initial={{ width: '50%' }} animate={{ width: `${(100 * counts.doomsday) / total}%` }}
+        transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} />
+      <span className="dune" />
+    </div>
+  );
+  const rest = <>{picks}{bar}<p className="dunesday-note" role="status">{note}</p></>;
 
+  if (slim && side) {
+    return (
+      <div className="dunesday slim voted">
+        <Orb view={view} />
+        <div className="dunesday-body">
+          <span className="dunesday-eyebrow">Dunesday · 18 Dec</span>
+          <p className="dunesday-mine" role="status">
+            {failed ? 'That vote didn’t go through. Try again.' : <>You picked <b>{NAMES[side][0]}</b>{total > 0 && ` · ${votes}`}</>}
+          </p>
+          {bar}
+        </div>
+        {picks}
+      </div>
+    );
+  }
   if (compact) {
     return (
       <div className={`dunesday compact ${side ? 'voted' : ''}`}>
