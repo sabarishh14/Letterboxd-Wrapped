@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { Poster } from './ui.jsx';
 import { isTheatre, wasShowing } from '../lib/diary.js';
 import { dayLabel, plural } from '../lib/format.js';
+
+/** A title as typed: no case, no accents. */
+const plain = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** A watch to tap. It's dealt in like a card, and lifts with a popcorn when picked. */
 function Card({ entry, film, order, picked, onPick }) {
@@ -11,11 +14,11 @@ function Card({ entry, film, order, picked, onPick }) {
     <motion.button className={`ask-card ${picked ? 'picked' : ''}`} aria-pressed={picked} onClick={onPick}
       initial={{ opacity: 0, y: 90, rotate: order % 2 ? 9 : -9 }} animate={{ opacity: 1, y: 0, rotate: 0 }} whileTap={{ scale: 0.93 }}
       transition={{ delay: Math.min(order, 14) * 0.045, type: 'spring', stiffness: 240, damping: 22 }}>
-      <motion.span className="ask-art" animate={{ y: picked ? -5 : 0, scale: picked ? 1.04 : 1 }} transition={{ type: 'spring', stiffness: 420, damping: 16 }}>
+      <motion.span className="ask-art" animate={{ scale: picked ? 1.03 : 1 }} transition={{ type: 'spring', stiffness: 420, damping: 16 }}>
         <Poster path={film?.poster_path} name={entry.title} size="w185" />
         <AnimatePresence>
           {picked && (
-            <motion.i key="popcorn" aria-hidden="true" initial={{ scale: 0, y: -46, rotate: -70 }} animate={{ scale: 1, y: 0, rotate: 0 }} exit={{ scale: 0, opacity: 0, transition: { duration: 0.14 } }}
+            <motion.i key="popcorn" aria-hidden="true" initial={{ scale: 0, y: -20, rotate: -70 }} animate={{ scale: 1, y: 0, rotate: 0 }} exit={{ scale: 0, opacity: 0, transition: { duration: 0.14 } }}
               transition={{ type: 'spring', stiffness: 460, damping: 15 }}>🍿</motion.i>
           )}
         </AnimatePresence>
@@ -41,12 +44,16 @@ export default function TheatreAsk({ entries, films, country, mark, onSave, onCl
   const [picked, setPicked] = useState(() => new Set(was));
   const dialog = useRef(null), close = useRef(onClose);
   close.current = onClose;
-  // The ones that were in theatres at the time first: they're the likely ones.
+  // The ones still playing in theatres the day you watched them first: they're the likely ones.
   const groups = useMemo(() => {
     const showing = shown.filter(e => wasShowing(e, films[e.filmKey], country)), rest = shown.filter(e => !showing.includes(e));
-    return [['In theatres at the time', showing], [showing.length ? 'The others' : '', rest]].filter(([, list]) => list.length);
+    return [['Playing in theatres when you watched', showing], [showing.length ? 'The rest' : '', rest]].filter(([, list]) => list.length);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
+  // A long list gets a search, to find the one you mean without scrolling through the year.
+  const [q, setQ] = useState('');
+  const want = plain(q.trim());
+  const found = want ? groups.map(([title, list]) => [title, list.filter(e => plain(e.title).includes(want))]).filter(([, list]) => list.length) : groups;
 
   useEffect(() => {
     dialog.current.focus({ preventScroll: true });
@@ -73,8 +80,16 @@ export default function TheatreAsk({ entries, films, country, mark, onSave, onCl
           </div>
           <button className="icon-btn" onClick={onClose} aria-label={mark ? 'Close' : 'Not now'}><X size={18} /></button>
         </div>
+        {shown.length > 12 && (
+          <label className="field ask-search">
+            <Search size={16} style={{ color: 'var(--text2)' }} />
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Find a film" aria-label="Find a film" />
+            {q && <button className="field-clear" onClick={() => setQ('')} aria-label="Clear search"><X size={15} /></button>}
+          </label>
+        )}
         <div className="ask-list">
-          {groups.map(([title, list]) => (
+          {!found.length && <p className="ask-none">No film called “{q.trim()}” here.</p>}
+          {found.map(([title, list]) => (
             <section key={title}>
               {title && <h3>{title}</h3>}
               <div className="ask-cards">{list.map(e => <Card key={e.id} entry={e} film={films[e.filmKey]} order={order++} picked={picked.has(e.id)} onPick={() => toggle(e.id)} />)}</div>

@@ -466,14 +466,17 @@ body:has(.timeline.stuck) .topbar { border-bottom-color: transparent; }
 .ask-head h2 { font-family: var(--font-display); font-size: 1.45rem; line-height: 1.15; }
 .ask-head p { margin-top: 0.35rem; color: var(--text2); font-size: 0.92rem; }
 .ask-head .icon-btn { flex: 0 0 auto; }
-.ask-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 0.35rem 1.5rem 1.1rem; }
+.ask-search { margin: 0 1.5rem 0.35rem; border-radius: 12px; }
+.ask-search input { padding: 0.6rem 0; }
+.ask-none { padding: 2rem 0; text-align: center; color: var(--text2); font-size: 0.9rem; }
+.ask-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 0.75rem 1.5rem 1.1rem; }
 .ask-list section + section { margin-top: 1.4rem; }
-.ask-list h3 { margin-bottom: 0.75rem; color: var(--text2); font-size: 0.76rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.ask-list h3 { margin-bottom: 0.85rem; color: var(--text2); font-size: 0.76rem; letter-spacing: 0.08em; text-transform: uppercase; }
 .ask-cards { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 1.1rem 0.9rem; }
 .ask-card { display: block; min-width: 0; color: var(--text); text-align: left; -webkit-tap-highlight-color: transparent; }
 .ask-art { position: relative; display: block; aspect-ratio: 2 / 3; border-radius: 12px; background: var(--card2); box-shadow: 0 0 0 1px var(--border2); transition: box-shadow 0.2s; }
 .ask-art > :first-child { display: block; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; object-fit: cover; }
-.ask-art > i { position: absolute; right: -7px; top: -9px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #f7d56b; font-size: 1.2rem; font-style: normal; box-shadow: 0 5px 14px rgba(0, 0, 0, 0.4); }
+.ask-art > i { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #f7d56b; font-size: 1rem; font-style: normal; box-shadow: 0 5px 14px rgba(0, 0, 0, 0.4); }
 .ask-card.picked .ask-art { box-shadow: 0 0 0 3px #f7d56b, 0 12px 28px rgba(0, 0, 0, 0.35); }
 .ask-card b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 0.55rem; font-size: 0.82rem; line-height: 1.25; }
 .ask-card small { display: block; margin-top: 0.15rem; color: var(--text2); font-size: 0.74rem; }
@@ -482,12 +485,13 @@ body:has(.timeline.stuck) .topbar { border-bottom-color: transparent; }
 /* A message would cover the buttons, so it waits until the cards are gone. */
 body:has(.ask) .toast { visibility: hidden; }
 .mark-visits { flex: 0 0 auto; white-space: nowrap; }
-.mark-visits span { min-width: 1.6em; padding: 0.05rem 0.4rem; border-radius: 999px; background: #f7d56b; color: #1b1608; font-size: 0.78rem; }
+.mark-visits span { padding: 0.05rem 0.5rem; border-radius: 999px; background: #f7d56b; color: #1b1608; font-size: 0.78rem; }
 @media (max-width: 640px) {
   .ask-backdrop { align-items: flex-end; padding: 0; }
   .modal.ask { max-height: 88dvh; border-radius: 24px 24px 0 0; border-width: 1px 0 0; }
   .ask-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .stats-theatre-hint:has(.mark-visits) { flex-wrap: wrap; }
+  .stats-section-header .mark-visits { flex: 1 1 100%; justify-content: center; }
 }
 
 /* ── The opening: the long list, squeezed into four letters (Intro.jsx) ── */

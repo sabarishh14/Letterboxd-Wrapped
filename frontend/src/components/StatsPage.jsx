@@ -53,11 +53,12 @@ function PosterGrid({ items, onOpen, badge, rating = true, theatre = false }) {
   );
 }
 
-/** Opens the year's watches as cards, to tap the ones seen in a theatre. The count: new ones from
- *  Letterboxd's feed (it has no tags) not answered yet. */
+/** Opens the year's watches as cards, to tap the ones seen in a theatre. "3 new": watches from
+ *  Letterboxd's feed (it has no tags) nobody has said yes or no to. */
 const MarkVisits = ({ count, onClick }) => (
-  <button className="btn btn-ghost btn-sm mark-visits" onClick={onClick} title="Tap the films you saw in a theatre">
-    🍿 Mark visits{count > 0 && <span aria-label={`${count} new`}>{count}</span>}
+  <button className="btn btn-ghost btn-sm mark-visits" onClick={onClick}
+    title={count > 0 ? `${plural(count, 'new watch', 'new watches')} from Letterboxd came without tags. Were any in a theatre?` : 'Tap the films you saw in a theatre'}>
+    🍿 Mark visits{count > 0 && <span>{count} new</span>}
   </button>
 );
 
@@ -247,6 +248,19 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
             <Reveal><TheatreYears visits={d.theatre_stats.movies} /></Reveal>
           )}
 
+          {/* ─── BY MONTH, AND THE AVERAGES ─── */}
+          <Reveal><Months counts={d.by_month} best={d.month_best} visits={d.month_visits} onOpen={month => filterTo({ month })} /></Reveal>
+
+          <Reveal>
+            <div className="stats-averages">
+              <div className="stats-avg-item"><div className="stats-avg-value"><CountUp value={d.films_logged} /></div><div className="stats-avg-label">Films logged</div></div>
+              <span className="stats-avg-arrow">→</span>
+              <div className="stats-avg-item"><div className="stats-avg-value"><CountUp value={d.avg_per_month} decimals={1} /></div><div className="stats-avg-label">Average per month</div></div>
+              <span className="stats-avg-arrow">→</span>
+              <div className="stats-avg-item"><div className="stats-avg-value"><CountUp value={d.avg_per_week} decimals={1} /></div><div className="stats-avg-label">Average per week</div></div>
+            </div>
+          </Reveal>
+
           {/* ─── BY WEEK ─── */}
           <Reveal><WeekChart byWeek={d.by_week} year={year} onOpenWeek={week => filterTo({ week })} /></Reveal>
 
@@ -262,22 +276,10 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
             </Reveal>
           )}
 
-          {/* ─── LANGUAGES, COUNTRIES, DECADES, MONTHS ─── */}
+          {/* ─── LANGUAGES, COUNTRIES, DECADES ─── */}
           {d.all_languages.length > 0 && <Reveal><Languages languages={d.all_languages} onOpen={language => filterTo({ language })} /></Reveal>}
           {d.films_by_country.length > 0 && <Reveal><Countries countries={d.films_by_country} onOpen={from => filterTo({ country: from })} /></Reveal>}
           {d.films_by_decade.length > 1 && <Reveal><Decades decades={d.films_by_decade} onOpen={decade => filterTo({ decade })} /></Reveal>}
-          <Reveal><Months counts={d.by_month} best={d.month_best} visits={d.month_visits} onOpen={month => filterTo({ month })} /></Reveal>
-
-          {/* ─── AVERAGES ─── */}
-          <Reveal>
-            <div className="stats-averages">
-              <div className="stats-avg-item"><div className="stats-avg-value"><CountUp value={d.films_logged} /></div><div className="stats-avg-label">Films logged</div></div>
-              <span className="stats-avg-arrow">→</span>
-              <div className="stats-avg-item"><div className="stats-avg-value"><CountUp value={d.avg_per_month} decimals={1} /></div><div className="stats-avg-label">Average per month</div></div>
-              <span className="stats-avg-arrow">→</span>
-              <div className="stats-avg-item"><div className="stats-avg-value"><CountUp value={d.avg_per_week} decimals={1} /></div><div className="stats-avg-label">Average per week</div></div>
-            </div>
-          </Reveal>
 
           {d.milestones.length > 1 && <Reveal><Milestones list={d.milestones} next={d.next_milestone} year={year} onOpen={onOpen} /></Reveal>}
 
