@@ -148,7 +148,8 @@
   background: linear-gradient(100deg, rgba(var(--doom-glow), 0.13), transparent 42%, transparent 58%, rgba(var(--dune-glow), 0.15)), var(--card);
 }
 .dunesday .orb { position: relative; flex: none; width: 176px; height: 176px; }
-.orb-canvas { display: block; width: 100%; height: 100%; }
+.orb-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.orb-canvas.held { cursor: grabbing; }
 .orb.flat::before { content: ''; position: absolute; inset: 10%; border-radius: 50%; background: linear-gradient(90deg, #0d5a31 50%, #e2c48e 50%); box-shadow: 0 0 28px rgba(var(--doom-glow), 0.3); }
 .dunesday-body { flex: 1; min-width: 0; }
 .dunesday-eyebrow { font-size: 0.7rem; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: var(--text2); }
@@ -184,21 +185,28 @@
 .dunesday.compact .orb { width: 78px; height: 78px; margin: -6px 0; }
 .dunesday.compact .dunesday-q { font-size: 1.12rem; margin: 0.1rem 0 0; }
 .dunesday.compact .dunesday-pick { min-height: 42px; font-size: 0.92rem; }
-/* Picked already: a strip on the stats page, the switch at its end. */
-.dunesday.slim { gap: 1rem; padding: 0.6rem 1.25rem 0.6rem 0.6rem; border-radius: 16px; }
-.dunesday.slim .orb { width: 76px; height: 76px; margin: -6px 0; }
-.dunesday-mine { margin-top: 0.1rem; font-size: 0.95rem; color: var(--text2); }
+/* Picked already: one row on the stats page, the world still in it, opening to the split and the switch. */
+.dunesday.slim { display: block; padding: 0.3rem 1rem 0.3rem 0.3rem; border-radius: 16px; }
+.dunesday-row { display: flex; align-items: center; gap: 0.6rem; }
+.dunesday.slim .orb { width: 56px; height: 56px; }
+.dunesday-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; padding: 0.3rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dunesday-toggle-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dunesday-mine { font-size: 0.92rem; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dunesday-mine b { color: var(--text); }
-.dunesday.slim .dunesday-split { max-width: 440px; margin-top: 0.45rem; }
-.dunesday.slim .dunesday-picks { flex: none; }
-.dunesday.slim .dunesday-pick { flex: none; min-height: 38px; padding: 0 0.95rem; font-size: 0.88rem; }
+.dunesday-toggle .chev { flex: none; color: var(--text2); transition: transform 0.25s ease; }
+.dunesday.open .chev { transform: rotate(180deg); }
+.dunesday-toggle:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 8px; }
+.dunesday-more { overflow: hidden; }
+.dunesday-more-in { padding: 0.35rem 0.2rem 0.7rem 0.5rem; }
+.dunesday.slim .dunesday-pick { min-height: 40px; font-size: 0.9rem; }
 @media (max-width: 600px) {
   .dunesday:not(.compact):not(.slim) { flex-direction: column; gap: 0.5rem; padding: 1rem 1rem 1.15rem; text-align: center; }
   .dunesday:not(.compact):not(.slim) .orb { width: 150px; height: 150px; }
-  .dunesday.slim { flex-wrap: wrap; gap: 0.35rem 0.75rem; padding: 0.6rem 0.85rem 0.85rem 0.5rem; }
-  .dunesday.slim .orb { width: 64px; height: 64px; }
-  .dunesday.slim .dunesday-picks { flex-basis: 100%; padding-left: 0.35rem; }
-  .dunesday.slim .dunesday-pick { flex: 1; }
+  .dunesday.slim { padding-right: 0.8rem; }
+  .dunesday.slim .orb { width: 50px; height: 50px; }
+  .dunesday.slim .dunesday-eyebrow { font-size: 0.62rem; letter-spacing: 1.5px; }
+  .dunesday.slim .dunesday-mine { font-size: 0.86rem; }
+  .dunesday-votes { display: none; }
 }
 .toast { position: fixed; left: 50%; bottom: 24px; z-index: 90; display: flex; align-items: center; gap: 0.75rem; width: max-content; max-width: calc(100vw - 32px); padding: 0.8rem 0.9rem 0.8rem 1.1rem; border-radius: 16px; background: var(--card2); border: 1px solid var(--border2); box-shadow: var(--shadow); font-size: 0.92rem; }
 .toast .icon-btn { flex: 0 0 auto; }

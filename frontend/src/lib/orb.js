@@ -130,6 +130,31 @@ export function startOrb(canvas, read) {
   let spin = -0.9, edgeAt = 0, pulse = 0, pulseSide = 0, lastPulse = null, time = 0;
   let last = performance.now(), raf = 0, seen = true, gone = false;
 
+  // Turned by hand: dragged sideways with a finger or the mouse (up and down still scrolls the page),
+  // and let go, it keeps turning a moment.
+  let held = false, heldX = 0, heldAt = 0, flung = 0;
+  const grab = (e) => {
+    held = true; heldX = e.clientX; heldAt = performance.now(); flung = 0;
+    canvas.setPointerCapture?.(e.pointerId);
+    canvas.classList.add('held');
+  };
+  const drag = (e) => {
+    if (!held) return;
+    const now = performance.now(), turn = -(e.clientX - heldX) * Math.PI / (0.8 * canvas.clientWidth);
+    spin += turn;
+    flung = Math.max(-12, Math.min(12, 0.6 * flung + 0.4 * turn / (Math.max(8, now - heldAt) / 1000)));
+    heldX = e.clientX; heldAt = now;
+  };
+  const drop = () => {
+    if (!held) return;
+    held = false;
+    canvas.classList.remove('held');
+    if (still || performance.now() - heldAt > 120) flung = 0;    // held still before letting go
+  };
+  canvas.addEventListener('pointerdown', grab);
+  canvas.addEventListener('pointermove', drag);
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(end, drop);
+
   const frame = (now) => {
     raf = 0;
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -139,7 +164,12 @@ export function startOrb(canvas, read) {
     if (p !== lastPulse) { lastPulse = p; pulse = 0.001; pulseSide = side > 0 ? 1 : 0; }
     if (pulse > 0 && (pulse += dt / 0.9) >= 1) pulse = 0;
     edgeAt += (2 * share - 1 - edgeAt) * Math.min(1, dt * 2.5);
-    if (lean) {
+    if (held) {
+      // where the hand has it
+    } else if (Math.abs(flung) > 0.05) {
+      spin += flung * dt;
+      flung *= Math.exp(-dt * 2.2);
+    } else if (lean) {
       const off = ((((lean < 0 ? -1 : 1) * Math.PI / 2 - spin) % TURN) + TURN * 1.5) % TURN - Math.PI;
       spin += off * Math.min(1, dt * 3.5);
     } else if (!still) spin += dt * 0.3;

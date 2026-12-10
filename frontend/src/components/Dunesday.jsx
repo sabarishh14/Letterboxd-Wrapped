@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Check } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Check, ChevronDown } from 'lucide-react';
 import { OPENS, SIDES, pollOn, usePoll, vote } from '../lib/poll.js';
 import { startOrb } from '../lib/orb.js';
 
@@ -37,6 +37,7 @@ function Poll({ compact }) {
   // Picked already (before this page showed): no need for the whole card, a strip will do. Picked
   // here, it stays as it is, to see the split come in.
   const [slim] = useState(() => !compact && Boolean(side));
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!recent) return undefined;
     const id = setTimeout(() => setRecent(null), 2600);
@@ -90,17 +91,30 @@ function Poll({ compact }) {
   const rest = <>{picks}{bar}<p className="dunesday-note" role="status">{note}</p></>;
 
   if (slim && side) {
+    // One row, the world still in it; tapped, it opens to the split and the switch.
     return (
-      <div className="dunesday slim voted">
-        <Orb view={view} />
-        <div className="dunesday-body">
-          <span className="dunesday-eyebrow">Dunesday · 18 Dec</span>
-          <p className="dunesday-mine" role="status">
-            {failed ? 'That vote didn’t go through. Try again.' : <>You picked <b>{NAMES[side][0]}</b>{total > 0 && ` · ${votes}`}</>}
-          </p>
-          {bar}
+      <div className={`dunesday slim voted ${open ? 'open' : ''}`}>
+        <div className="dunesday-row">
+          <Orb view={view} />
+          <button type="button" className="dunesday-toggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+            <span className="dunesday-toggle-text">
+              <span className="dunesday-eyebrow">Dunesday · 18 Dec</span>
+              <span className="dunesday-mine">
+                {failed ? 'That vote didn’t go through. Try again.'
+                  : <>You picked <b>{NAMES[side][0]}</b>{split && ` · ${pct[side]}%`}{total > 0 && <span className="dunesday-votes"> · {votes}</span>}</>}
+              </span>
+            </span>
+            <ChevronDown size={18} className="chev" />
+          </button>
         </div>
-        {picks}
+        <AnimatePresence initial={false}>
+          {open && (
+            <motion.div key="more" className="dunesday-more" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
+              <div className="dunesday-more-in">{rest}</div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     );
   }
