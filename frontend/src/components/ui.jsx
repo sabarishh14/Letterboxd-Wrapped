@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { motion } from 'framer-motion';
 import { poster as posterUrl } from '../lib/format.js';
 import logoForDark from '../assets/letterboxd-logo-h-neg-rgb.svg';
@@ -104,15 +104,17 @@ const MARK_LINES = [[12.5, 'var(--accent3)'], [24, 'var(--accent)'], [35.5, 'var
 const markLine = (y) => `M8 ${y}H11.5C22.97 ${y} 18.53 24 30 24H40`;
 
 export function Logo({ size = 32 }) {
+  // Its own names for its colours: with two on the page, one hidden would blank the other's.
+  const id = `lw${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
-    <svg className="brand-mark" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
+    <svg className="brand-mark" width={size} height={size} style={{ width: size, height: size }} viewBox="0 0 48 48" aria-hidden="true">
       <defs>
-        <linearGradient id="lw-ring" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={`${id}-ring`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" style={{ stopColor: 'var(--accent)' }} />
           <stop offset="1" style={{ stopColor: 'var(--accent2)' }} />
         </linearGradient>
         {MARK_LINES.map(([, color], i) => (
-          <linearGradient key={color} id={`lw-${i}`} gradientUnits="userSpaceOnUse" x1="8" y1="0" x2="40" y2="0">
+          <linearGradient key={color} id={`${id}-${i}`} gradientUnits="userSpaceOnUse" x1="8" y1="0" x2="40" y2="0">
             <stop offset="0" style={{ stopColor: color }} />
             <stop offset="0.206" style={{ stopColor: color }} />
             <stop offset="0.688" style={{ stopColor: 'var(--logo-mix)' }} />
@@ -121,8 +123,8 @@ export function Logo({ size = 32 }) {
         ))}
       </defs>
       <rect width="48" height="48" rx="13" fill="#14181c" />
-      <rect x="1.25" y="1.25" width="45.5" height="45.5" rx="11.75" fill="none" stroke="url(#lw-ring)" strokeWidth="2.5" />
-      {MARK_LINES.map(([y], i) => <path key={y} d={markLine(y)} fill="none" stroke={`url(#lw-${i})`} strokeWidth="3.2" strokeLinecap="round" />)}
+      <rect x="1.25" y="1.25" width="45.5" height="45.5" rx="11.75" fill="none" stroke={`url(#${id}-ring)`} strokeWidth="2.5" />
+      {MARK_LINES.map(([y], i) => <path key={y} d={markLine(y)} fill="none" stroke={`url(#${id}-${i})`} strokeWidth="3.2" strokeLinecap="round" />)}
     </svg>
   );
 }

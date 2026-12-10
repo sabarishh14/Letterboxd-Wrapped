@@ -1,6 +1,6 @@
 import { forwardRef } from 'react';
 import { Face } from './StatsMore.jsx';
-import { Fit, Stars } from './ui.jsx';
+import { Fit, Logo, Stars } from './ui.jsx';
 import popcorn from '../assets/popcorn.png';
 import { MONTHS_LONG, MONTHS_SHORT, peakIndex, plural, poster } from '../lib/format.js';
 
@@ -85,8 +85,11 @@ function Head({ f }) {
   return (
     <div className="sc-head">
       <div className="sc-brand">
-        <span className="wordmark" aria-hidden="true">{['T', 'L', 'D', 'W'].map((c, i) => <span key={c} style={{ '--i': i }}>{c}</span>)}</span>
-        <span>for Letterboxd</span>
+        <Logo size={100} />
+        <div>
+          <span className="wordmark" aria-hidden="true">{['T', 'L', 'D', 'W'].map((c, i) => <span key={c} style={{ '--i': i }}>{c}</span>)}</span>
+          <span className="sc-for">for Letterboxd</span>
+        </div>
       </div>
       <div className="sc-who">
         {f.user && <b>@{f.user}</b>}

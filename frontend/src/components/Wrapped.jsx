@@ -8,7 +8,7 @@ import { PostCard, SIZES, StoryCard, factsOf, withPicks } from './ShareCards.jsx
 import { onPhone } from './Start.jsx';
 import { Face } from './StatsMore.jsx';
 import StoryBook from './StoryBook.jsx';
-import { CountUp, Fit, Stars, Still, reducedMotion } from './ui.jsx';
+import { CountUp, Fit, Logo, Stars, Still, reducedMotion } from './ui.jsx';
 import popcorn from '../assets/popcorn.png';
 import { MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, dayLabel, languageLabel, peakIndex, plural, poster, releaseLabel } from '../lib/format.js';
 import { countryLabel } from '../lib/region.js';
@@ -549,7 +549,10 @@ function SlideShare({ slide, props, background, year, username, onClose }) {
             </AnimatePresence>
           </Still.Provider>
           <div className="share-foot">
-            <span className="share-brand"><span className="wordmark">{['T', 'L', 'D', 'W'].map((c, i) => <span key={c} style={{ '--i': i }}>{c}</span>)}</span> for Letterboxd</span>
+            <span className="share-brand">
+              <Logo size={30} />
+              <span><span className="wordmark">{['T', 'L', 'D', 'W'].map((c, i) => <span key={c} style={{ '--i': i }}>{c}</span>)}</span> for Letterboxd</span>
+            </span>
             <b>{location.host}</b>
           </div>
         </div>,

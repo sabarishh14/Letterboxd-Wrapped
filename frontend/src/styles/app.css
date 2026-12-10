@@ -701,9 +701,10 @@ body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body
 .sc > .sc-glow { position: absolute; left: -15%; top: -15%; width: 130%; height: 75%; object-fit: cover; filter: blur(80px) saturate(1.4); opacity: 0.65; }
 .sc > .sc-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15, 19, 23, 0.3), rgba(15, 19, 23, 0.78) 42%, #0f1317 72%); }
 .sc-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.sc-brand { display: flex; flex-direction: column; align-items: flex-start; }
+.sc-brand { display: flex; align-items: center; gap: 22px; }
+.sc-brand > div { display: flex; flex-direction: column; align-items: flex-start; }
 .sc-brand .wordmark { font-size: 78px; font-weight: 800; line-height: 0.9; letter-spacing: -0.03em; }
-.sc-brand > span:last-child { margin-top: 12px; padding-left: 4px; color: rgba(255, 255, 255, 0.72); font-size: 19px; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; white-space: nowrap; }
+.sc-for { margin-top: 12px; padding-left: 4px; color: rgba(255, 255, 255, 0.72); font-size: 19px; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; white-space: nowrap; }
 .sc-who { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; text-align: right; }
 .sc-who b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 34px; font-weight: 800; }
 .sc-who span { color: rgba(255, 255, 255, 0.75); font-size: 26px; font-weight: 600; }
@@ -776,7 +777,8 @@ body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body
 .share-head, .share-foot { position: absolute; left: 28px; right: 28px; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .share-head { top: 74px; font-size: 13px; font-weight: 700; opacity: 0.85; }
 .share-foot { bottom: 92px; font-size: 12px; font-weight: 700; }
-.share-brand { display: flex; align-items: baseline; gap: 3px; color: rgba(255, 255, 255, 0.85); letter-spacing: 0.2em; text-transform: uppercase; font-size: 10px; }
+.share-brand { display: flex; align-items: center; gap: 8px; color: rgba(255, 255, 255, 0.85); letter-spacing: 0.2em; text-transform: uppercase; font-size: 10px; }
+.share-brand > span { display: flex; align-items: baseline; gap: 3px; }
 .share-brand .wordmark { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
 .share-foot b { opacity: 0.85; }
 .share-sheet { max-height: 92%; }
