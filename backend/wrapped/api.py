@@ -20,6 +20,7 @@ this server, hence /v1.
 """
 import asyncio
 import functools
+import gzip
 import secrets
 import threading
 import time
@@ -29,11 +30,23 @@ from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import APIRouter, Body, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
 from starlette.exceptions import HTTPException
 
 from . import config, fixes, letterboxd, tmdb, usage
+
+
+def squeezed(request, response):
+    """A big answer gzipped, for a browser that takes it: a diary's films are 3 KB each, mostly the
+    same words, so on a phone they come in several times quicker."""
+    body = getattr(response, "body", b"")
+    if len(body) < 1024 or "gzip" not in request.headers.get("accept-encoding", "") or "content-encoding" in response.headers:
+        return response
+    small = Response(gzip.compress(body, 6), status_code=response.status_code, media_type=response.media_type)
+    small.headers["content-encoding"] = "gzip"
+    small.headers["vary"] = "Accept-Encoding"
+    return small
 
 
 class Route(APIRoute):
@@ -44,7 +57,7 @@ class Route(APIRoute):
 
         async def route(request):
             try:
-                return await handler(request)
+                return squeezed(request, await handler(request))
             except (RequestValidationError, HTTPException) as e:   # a body that isn't JSON, say
                 status = getattr(e, "status_code", 400)
                 return fail(status if 400 <= status < 500 else 400, "That request wasn't understood.")

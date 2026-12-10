@@ -22,7 +22,7 @@ from . import config, fixes
 API = "https://api.themoviedb.org/3"
 FOUND_DAYS = 30          # a film's facts are refreshed after this long
 MISSING_DAYS = 3         # a title TMDB didn't know is asked about again after this
-WORKERS = 6
+WORKERS = 10             # films of one request looked up at a time
 OBSCURE = 50             # a film with fewer TMDB votes might share its name with a better-known series
 # How titles are matched. Raise it when that changes: the cache starts over, and the website
 # (store.jsx, MATCH_VERSION) checks the films it already has once this server says so.
@@ -47,11 +47,11 @@ CAST = 10                # the billing that counts as being in a film: not the c
 # Who a film's music is by: the first of these jobs anyone is credited with.
 MUSIC_JOBS = ("Original Music Composer", "Music Director", "Music", "Composer", "Songs")
 
-# This one server asks TMDB for everyone, from one address, and TMDB turns away more than about 40
-# requests a second. So every request waits its turn here: at most RATE a second, AT_ONCE at a time.
-# A busy moment queues for a few seconds instead of failing.
-RATE = 30
-AT_ONCE = 12
+# This one server asks TMDB for everyone, from one address, and TMDB turns away more than about 50
+# requests a second, or 20 at a time. So every request waits its turn here: at most RATE a second,
+# AT_ONCE at a time. A busy moment queues for a few seconds instead of failing.
+RATE = 40
+AT_ONCE = 16
 # A name this short ("3", "96", "Ko") is buried in a search under every longer name that has it in it
 # (Men in Black 3, Raaz 3): for one, up to this many pages of results are looked through.
 SHORT = 4

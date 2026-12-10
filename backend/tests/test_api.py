@@ -167,6 +167,16 @@ class MatchTest(unittest.TestCase):
             self.client.post("/v1/match", json={"films": [{"key": "again", "title": "Heat", "year": "1995"}]})
             self.assertEqual(get.call_count, asked)          # from the cache
 
+    def test_big_answers_come_gzipped(self):
+        with mock.patch.object(tmdb, "_get", side_effect=fake_tmdb):
+            resp = self.client.post("/v1/match", json={"films": [{"key": str(i), "title": "Heat", "year": "1995"} for i in range(20)]})
+        self.assertEqual(resp.headers.get("content-encoding"), "gzip")
+        self.assertEqual(len(resp.json()["films"]), 20)
+        self.assertNotIn("content-encoding", self.client.get("/v1/health").headers)
+        plain = self.client.post("/v1/match", json={"films": [{"key": "1", "title": "Heat", "year": "1995"}] * 20},
+                                 headers={"accept-encoding": "identity"})
+        self.assertNotIn("content-encoding", plain.headers)
+
     def test_a_missing_film_is_asked_about_again_when_told_to(self):
         ask = lambda **more: self.client.post("/v1/match", json={"films": [{"key": "n", "title": "New Film", "year": "2026"}], **more}).json()["films"][0]["film"]  # noqa: E731
         with mock.patch.object(tmdb, "identify", return_value=None):

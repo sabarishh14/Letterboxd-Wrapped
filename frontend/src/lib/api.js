@@ -9,6 +9,7 @@ import { homeCountry } from './region.js';
 
 export const API_BASE = (import.meta.env?.BACKEND_URL || import.meta.env?.VITE_API_URL || 'http://localhost:7860').replace(/\/$/, '');
 const BATCH = 40;
+const AHEAD = 2;                           // batches on their way at once: the next is asked for while one is answered
 const RETRIES = [4000, 10000, 20000];      // ms between tries of a batch the server couldn't answer
 
 async function call(path, options = {}) {
@@ -41,29 +42,43 @@ export const shareFix = (title, year, choice) => call('/v1/fix', {
 /** A member's latest diary entries from their public feed. */
 export const fetchFeed = (username) => call(`/v1/rss/${encodeURIComponent(username.trim())}`);
 
+/** One batch's answers, tried again a few times if the server couldn't give them. */
+async function matchBatch(batch, fresh) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return (await call('/v1/match', { method: 'POST', body: JSON.stringify({ films: batch, fresh, home: homeCountry() || undefined }) })).films;
+    } catch (e) {
+      // Unreachable, a 5xx while the Space wakes up, or "too many" while it's busy: again after a
+      // longer pause each time, a few times. Any other 4xx won't change.
+      if ((e.status && e.status < 500 && e.status !== 429) || tries >= RETRIES.length) throw e;
+      await wait(RETRIES[tries]);
+    }
+  }
+}
+
 /**
- * TMDB's facts for each film ([{key, title, year, tmdb_id}]), in batches.
- * Calls onBatch({done, total, films}) after each, so progress shows and what's
- * matched can be kept even if a later batch fails. `fresh` has TMDB asked again
- * about films it didn't know last time.
+ * TMDB's facts for each film ([{key, title, year, tmdb_id}]), in batches, a
+ * couple on their way at once. Calls onBatch({done, total, films}) after each,
+ * in order, so progress shows and what's matched can be kept even if a later
+ * batch fails. `fresh` has TMDB asked again about films it didn't know last time.
  */
 export async function matchFilms(films, onBatch, { fresh = false } = {}) {
   const found = {};
-  for (let i = 0; i < films.length; i += BATCH) {
-    const batch = films.slice(i, i + BATCH);
-    const ask = () => call('/v1/match', { method: 'POST', body: JSON.stringify({ films: batch, fresh, home: homeCountry() || undefined }) });
-    let answers;
-    for (let tries = 0; ; tries++) {
-      try {
-        ({ films: answers } = await ask());
-        break;
-      } catch (e) {
-        // Unreachable, a 5xx while the Space wakes up, or "too many" while it's busy: again after a
-        // longer pause each time, a few times. Any other 4xx won't change.
-        if ((e.status && e.status < 500 && e.status !== 429) || tries >= RETRIES.length) throw e;
-        await wait(RETRIES[tries]);
-      }
-    }
+  const batches = [];
+  for (let i = 0; i < films.length; i += BATCH) batches.push(films.slice(i, i + BATCH));
+  const pending = [];
+  const askNext = () => {
+    if (pending.length >= batches.length) return;
+    const answer = matchBatch(batches[pending.length], fresh);
+    answer.catch(() => {});                  // seen when its turn comes; until then, not an error
+    pending.push(answer);
+  };
+  for (let n = 0; n < AHEAD; n++) askNext();
+  for (let b = 0; b < batches.length; b++) {
+    const batch = batches[b];
+    const answers = await pending[b];
+    askNext();
+    const i = b * BATCH;
     const part = {};
     const asked = new Map(batch.map(f => [f.key, askedBy(f)]));
     for (const a of answers) part[a.key] = a.film ? { ...a.film, asked: asked.get(a.key) } : null;
