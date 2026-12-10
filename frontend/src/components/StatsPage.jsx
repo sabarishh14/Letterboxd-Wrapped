@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Play, RefreshCw } from 'lucide-react';
 import { BarChart, DayChart, RatingChart, TheatreYears, WeekChart } from './Charts.jsx';
@@ -20,14 +20,27 @@ function ShowMore({ expanded, remaining, onToggle }) {
   return <button className="stats-show-more-btn" onClick={onToggle}>{expanded ? '− Show Less' : `+ Show ${remaining} More`}</button>;
 }
 
+// "Show more" adds about this many at a time, rounded up to whole rows of however many fit across.
+const MORE = 10;
+
 function PosterGrid({ items, onOpen, badge, rating = true, theatre = false }) {
-  const [all, setAll] = useState(false);
-  useEffect(() => setAll(false), [items]);
   const first = narrow() ? 8 : INITIAL;
-  const shown = all ? items : items.slice(0, first);
+  const [count, setCount] = useState(first);
+  const [across, setAcross] = useState(4);
+  const grid = useRef(null);
+  useEffect(() => setCount(first), [items]);         // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const measure = () => grid.current && setAcross(getComputedStyle(grid.current).gridTemplateColumns.split(' ').length);
+    measure();
+    addEventListener('resize', measure);
+    return () => removeEventListener('resize', measure);
+  }, []);
+  const next = Math.ceil((count + MORE) / across) * across;
+  const shown = items.slice(0, count);
+  const all = count >= items.length;
   return (
     <>
-      <div className={`stats-poster-grid ${theatre ? 'stats-theatre-grid' : ''}`}>
+      <div ref={grid} className={`stats-poster-grid ${theatre ? 'stats-theatre-grid' : ''}`}>
         {shown.map((m, i) => (
           <motion.div
             key={m.movie_id + (m.log_id || '')}
@@ -48,7 +61,7 @@ function PosterGrid({ items, onOpen, badge, rating = true, theatre = false }) {
           </motion.div>
         ))}
       </div>
-      {items.length > first && <ShowMore expanded={all} remaining={items.length - first} onToggle={() => setAll(v => !v)} />}
+      {items.length > first && <ShowMore expanded={all} remaining={Math.min(next, items.length) - count} onToggle={() => setCount(all ? first : next)} />}
     </>
   );
 }

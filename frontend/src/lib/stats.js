@@ -120,7 +120,7 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
   if (year !== 'all') for (const key of uniqueKeys) kinds[key] = kindIn(Number(year), films[key], firstEver[key], country);
   const ofKind = (kind) => allRated.filter(m => kinds[m.film_key] === kind);
   const howMany = (kind) => uniqueKeys.filter(key => kinds[key] === kind).length;
-  const highest_rated_by = { new: ofKind('new').slice(0, 20), old: ofKind('old').slice(0, 20), again: ofKind('again').slice(0, 20) };
+  const highest_rated_by = { new: ofKind('new'), old: ofKind('old'), again: ofKind('again') };   // every one: the grid shows a few, then the rest
 
   const by_week = Array(52).fill(0), by_day = Array(7).fill(0), by_month = Array(12).fill(0);
   for (const e of logs) {
