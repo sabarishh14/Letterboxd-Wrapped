@@ -27,10 +27,6 @@
 /* The header's word, once the page's big one has scrolled away. */
 .brand-name { transition: opacity 0.25s, transform 0.25s; }
 .topbar:not(.with-word) .brand-name { opacity: 0; transform: translateY(6px); pointer-events: none; }
-.brand-mark .mark-list, .brand-mark .mark-in { transform-box: fill-box; transform-origin: center; transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
-.brand:hover .brand-mark .mark-list { transform: scaleY(1.8); }
-.brand:hover .brand-mark .mark-in.top { transform: translateY(-2px); }
-.brand:hover .brand-mark .mark-in.bottom { transform: translateY(2px); }
 .nav { display: flex; gap: 0.25rem; padding: 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); }
 .nav-item { position: relative; padding: 0.4rem 1rem; border-radius: 999px; font-weight: 600; font-size: 0.9rem; color: var(--text3); transition: color 0.2s; }
 .nav-item.active { color: var(--on-accent); }
