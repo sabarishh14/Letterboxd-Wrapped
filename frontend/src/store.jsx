@@ -179,7 +179,8 @@ export function StoreProvider({ children }) {
       const problem = await lookUp(quiet ? 'Finding new films' : 'Finding your films', quiet);
       if (first) await noteMatched();
       // Something new since the last sync: the app asks which of them were in a theatre.
-      else if (added) setFresh(next.filter(e => !before.has(e.id)).map(e => e.id));
+      // (Added to any still waiting to be asked about, so a second sync doesn't push them out.)
+      else if (added) setFresh(old => [...new Set([...old, ...next.filter(e => !before.has(e.id)).map(e => e.id)])]);
       const said = added ? `${added} new ${added === 1 ? 'watch' : 'watches'} from Letterboxd`
         : updated ? `Up to date (${updated} filled in)` : 'Up to date';
       if (problem && !quiet) setNotice({ tone: 'bad', text: `${said}, but posters didn't load. ${problem}` });
