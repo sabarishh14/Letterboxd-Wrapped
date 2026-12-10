@@ -861,7 +861,7 @@ body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body
   .modal-head { flex-direction: column; align-items: flex-start; margin-top: -90px; }
   .modal-head .poster { width: 96px; }
   .fix-search { flex-wrap: wrap; }
-  .fix-search .bracket { flex: 1 1 100%; }
+  .fix-search .field:not(.year) { flex: 1 1 100%; }
   .fix-search .year { flex: 1 1 92px; }
   .theme-options { grid-template-columns: 1fr 1fr 1fr; }
   .slide .huge { font-size: 5rem; }

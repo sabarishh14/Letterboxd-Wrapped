@@ -3,6 +3,7 @@
     cd backend && python -m unittest discover -s tests   (needs fastapi and httpx: Gradio brings both)
 """
 import os
+import sqlite3
 import sys
 import tempfile
 import time
@@ -16,7 +17,7 @@ os.environ["CACHE_PATH"] = os.path.join(tempfile.mkdtemp(), "cache.db")
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from wrapped import api, config, letterboxd, tmdb, usage  # noqa: E402
+from wrapped import api, config, fixes, letterboxd, storage, tmdb, usage  # noqa: E402
 
 
 def client():
@@ -428,7 +429,8 @@ class UsageTest(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         today = resp.json()["days"][0]
         self.assertGreaterEqual(today["opens"], 2)
-        self.assertEqual(set(today) - {"day"} <= {"opens", "syncs", "lookups", "films", "searches", "limited", "tmdb_down", "feed_failed", "errors"}, True)
+        self.assertEqual(set(today) - {"day"} <= {"opens", "syncs", "lookups", "films", "searches", "fixes", "fixes_undone", "limited", "tmdb_down",
+                                       "feed_failed", "errors"}, True)
 
     def test_addresses_not_seen_for_a_while_are_forgotten(self):
         class Req:
@@ -439,6 +441,141 @@ class UsageTest(unittest.TestCase):
         with mock.patch.object(api.time, "time", return_value=later):
             api.within_limit(Req(), "rss")
         self.assertEqual(list(api._used), [("rss", "5.6.7.8")])
+
+
+OTHER_HEAT = {"id": 5000, "title": "Heat", "release_date": "1995-03-01", "vote_count": 40, "credits": {"crew": []}}
+
+
+def fake_with_another_heat(path, **params):
+    return OTHER_HEAT if path == "/movie/5000" else fake_tmdb(path, **params)
+
+
+class FixTest(unittest.TestCase):
+    """A fix made by hand is shared once enough people agree, and only where it can't be wrong."""
+    def setUp(self):
+        self.client = client()
+        api._used.clear()
+        for table, db in (("films", tmdb._db()), ("fixes", fixes._db())):
+            db.execute(f"DELETE FROM {table}")
+            db.commit()
+        patch = mock.patch.object(tmdb, "_get", side_effect=fake_with_another_heat)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def fix(self, who, title, year, choice, home=None):
+        return self.client.post("/v1/fix", json={"title": title, "year": year, "choice": choice, "home": home},
+                                headers={"x-forwarded-for": who})
+
+    def film(self, title, year, home=None, **more):
+        body = {"films": [{"key": "k", "title": title, "year": year, **more}], "home": home}
+        return self.client.post("/v1/match", json=body).json()["films"][0]["film"]
+
+    def test_a_film_tmdb_did_not_know_once_three_people_pick_it(self):
+        heat = {"tmdb_id": 949, "media": "movie"}
+        self.assertEqual(self.fix("1.1.1.1", "No Such Film", "1990", heat).status_code, 200)
+        self.fix("1.1.1.1", "no such  film", "1990", heat)                 # the same person again
+        self.fix("2.2.2.2", "No Such Film", "1990", heat)
+        self.assertIsNone(self.film("No Such Film", "1990"))
+        self.fix("3.3.3.3", "No Such Film", "1990", heat)
+        found = self.film("No Such Film", "1990")
+        self.assertEqual((found["title"], found["shared"]), ("Heat", True))
+        self.assertIsNone(self.film("No Such Film", "1990", own=True))     # put back by this visitor
+        self.assertIsNone(self.film("No Such Film", "1991"))               # another year, another film
+
+    def test_left_out_and_put_back(self):
+        for who in ("1.1.1.1", "2.2.2.2", "3.3.3.3"):
+            self.fix(who, "Pilot", "2019", "out")
+        self.assertEqual(self.film("Pilot", "2019"), {"media": "tv", "title": "Pilot", "shared": True})
+        self.fix("3.3.3.3", "Pilot", "2019", None)
+        self.assertIsNone(self.film("Pilot", "2019"))
+
+    def test_only_when_most_of_those_who_fixed_it_agree(self):
+        for who in ("1", "2", "3"):
+            self.fix(who, "Pilot", "2019", "out")
+        for who in ("4", "5", "6"):
+            self.fix(who, "Pilot", "2019", {"tmdb_id": 949})
+        self.assertIsNone(self.film("Pilot", "2019"))
+
+    def test_a_match_changes_only_to_a_film_of_that_name_and_only_where_they_are(self):
+        for who in ("1", "2", "3"):
+            self.fix(who, "Heat", "1995", {"tmdb_id": 5000}, home="IN")
+        self.assertEqual(self.film("Heat", "1995", home="IN")["tmdb_id"], 5000)
+        self.assertEqual(self.film("Heat", "1995", home="KR")["tmdb_id"], 949)
+        self.assertNotIn("shared", self.film("Heat", "1995", home="KR"))
+        for who in ("4", "5", "6", "7", "8", "9", "10"):
+            self.fix(who, "Heat", "1995", {"tmdb_id": 976893}, home="KR")       # Perfect Days isn't Heat
+        self.assertEqual(self.film("Heat", "1995", home="KR")["tmdb_id"], 949)
+
+    def test_bad_fixes_are_refused(self):
+        self.assertEqual(self.fix("1", "", "1990", "out").status_code, 400)
+        self.assertEqual(self.fix("1", "Heat", "1995", "banana").status_code, 400)
+        self.assertEqual(self.fix("1", "Heat", "1995", {"tmdb_id": "x"}).status_code, 400)
+        self.assertEqual(self.fix("1", "Heat", "1995", {"tmdb_id": 123456}).status_code, 404)
+        with mock.patch.dict(config.LIMITS, {"fix": 2}):
+            codes = [self.fix("9", "Pilot", "2019", "out").status_code for _ in range(3)]
+        self.assertEqual(codes, [200, 200, 429])
+
+    def test_nothing_about_who_is_kept(self):
+        self.fix("8.8.8.8", "Pilot", "2019", "out")
+        row = fixes._db().execute("SELECT * FROM fixes").fetchone()
+        self.assertFalse(any("8.8.8.8" in str(v) for v in row))
+
+
+class StorageTest(unittest.TestCase):
+    """The databases are copied to the Space's persistent storage, and back when it starts."""
+    def setUp(self):
+        here, bucket = tempfile.mkdtemp(), tempfile.mkdtemp()
+        self.keep, self.bucket = os.path.join(here, "keep.db"), bucket
+        for name, value in (("KEEP_PATH", self.keep), ("CACHE_PATH", os.path.join(here, "cache.db")), ("BACKUP_DIR", bucket)):
+            patch = mock.patch.object(config, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        storage._saved.clear()
+
+    def write(self, value):
+        conn = sqlite3.connect(self.keep)
+        conn.execute("CREATE TABLE IF NOT EXISTS t (v TEXT)")
+        conn.execute("INSERT INTO t VALUES (?)", (value,))
+        conn.commit()
+        conn.close()
+
+    def read(self, path):
+        conn = sqlite3.connect(path)
+        rows = [r[0] for r in conn.execute("SELECT v FROM t")]
+        conn.close()
+        return rows
+
+    def test_copied_when_changed_and_brought_back(self):
+        self.write("a")
+        storage.save(self.keep)
+        copy = os.path.join(self.bucket, "keep.db")
+        self.assertEqual(self.read(copy), ["a"])
+        before = os.stat(copy).st_mtime_ns
+        storage.save(self.keep)                                   # nothing new: left alone
+        self.assertEqual(os.stat(copy).st_mtime_ns, before)
+        os.remove(self.keep)
+        storage.restore()
+        self.assertEqual(self.read(self.keep), ["a"])
+        self.assertEqual(os.listdir(self.bucket), ["keep.db"])   # nothing left over
+
+    def test_the_space_s_own_copy_is_never_replaced(self):
+        self.write("a")
+        storage.save(self.keep)
+        self.write("b")
+        storage.restore()
+        self.assertEqual(self.read(self.keep), ["a", "b"])
+
+    def test_a_damaged_copy_is_not_brought_back(self):
+        with open(os.path.join(self.bucket, "keep.db"), "wb") as f:
+            f.write(b"not a database" * 100)
+        storage.restore()
+        self.assertFalse(os.path.exists(self.keep))
+
+    def test_no_bucket_no_copies(self):
+        with mock.patch.object(config, "BACKUP_DIR", ""):
+            self.write("a")
+            storage.save(self.keep)
+        self.assertEqual(os.listdir(self.bucket), [])
 
 
 if __name__ == "__main__":

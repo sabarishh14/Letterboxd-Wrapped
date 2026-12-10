@@ -2,8 +2,9 @@
 loads), feed syncs, films looked up, searches, and the answers that were refused or went wrong.
 Only counts, by day and by name: nothing about who.
 
-Counted in memory and written every minute to a table beside TMDB's cache (config.CACHE_PATH), so
-they last as long as that file: through restarts when the Space has persistent storage.
+Counted in memory and written every minute to the database of what's kept for good
+(config.KEEP_PATH), which storage.py copies to the Space's persistent storage, so they last through
+restarts when it has some.
 Read them at /v1/usage?key=..., with the Space's USAGE_KEY secret (api.py).
 """
 import sqlite3
@@ -31,7 +32,7 @@ def count(name, n=1):
 
 
 def _db():
-    conn = sqlite3.connect(config.CACHE_PATH, timeout=5)
+    conn = sqlite3.connect(config.KEEP_PATH, timeout=5)
     conn.execute("CREATE TABLE IF NOT EXISTS usage (day TEXT, name TEXT, n INTEGER, PRIMARY KEY (day, name))")
     return conn
 

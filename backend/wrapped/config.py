@@ -12,11 +12,15 @@ APP_NAME = "TLDW for Letterboxd"
 WEBSITE_URL = os.environ.get("WEBSITE_URL", "").rstrip("/")
 # TMDB API key (v3) or read access token (v4). Secret: never in the code.
 TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "").strip()
-# Where TMDB's answers are cached. /data is a Space's persistent storage, when it has some.
-CACHE_PATH = os.environ.get("CACHE_PATH") or ("/data/tmdb_cache.db" if os.path.isdir("/data") else "tmdb_cache.db")
+# The databases: TMDB's answers (a cache), and what's kept for good (usage counts, shared fixes). They
+# live on the Space's own disk, which is quick but starts empty after a restart, so storage.py copies
+# them to BACKUP_DIR (the Space's persistent storage, a Storage Bucket mounted at /data) and back.
+CACHE_PATH = os.environ.get("CACHE_PATH") or "tmdb_cache.db"
+KEEP_PATH = os.environ.get("KEEP_PATH") or os.path.join(os.path.dirname(CACHE_PATH), "keep.db")
+BACKUP_DIR = os.environ.get("BACKUP_DIR", "/data" if os.path.isdir("/data") else "").rstrip("/")
 
 MAX_FILMS_PER_CALL = 60
 LIMIT_WINDOW = 600                                # seconds
-LIMITS = {"rss": 40, "match": 4000}               # per network per window (films, for match)
+LIMITS = {"rss": 40, "match": 4000, "fix": 60}    # per network per window (films, for match)
 # Opens /v1/usage, the day-by-day counts (usage.py). Secret; with none set, that page is off.
 USAGE_KEY = os.environ.get("USAGE_KEY", "").strip()

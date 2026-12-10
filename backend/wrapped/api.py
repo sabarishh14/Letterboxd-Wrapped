@@ -6,10 +6,12 @@ browser can't do by itself.
   POST /v1/match               films ({title, year} or {tmdb_id}) to TMDB's facts about them; home,
                                the visitor's country code, picks between films of one name
   GET  /v1/search?q=&year=     films TMDB finds for a name, to pick the right one by hand
+  POST /v1/fix                 someone's pick for a title, shared once enough people agree (fixes.py)
   GET  /v1/usage?key=          how much the site's used, day by day (usage.py): only with USAGE_KEY
 
 Everything else (reading the export, the diary, every stat, the story) happens in the visitor's
-browser, and nothing here keeps anything about who asked: only TMDB's film facts are cached.
+browser. Nothing here keeps anything about who asked: TMDB's film facts are cached, and a fix is
+kept with only a scrambled code for the address it came from, so one person counts once.
 
 Calls come straight from people's browsers, so their own internet address is what the limits see.
 Cross-site checks (CORS) are answered by Gradio's own layer before any route runs: on the Space it
@@ -31,7 +33,7 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from starlette.exceptions import HTTPException
 
-from . import config, letterboxd, tmdb, usage
+from . import config, fixes, letterboxd, tmdb, usage
 
 
 class Route(APIRoute):
@@ -136,7 +138,7 @@ async def match(request: Request, body: dict = Body(...)):
             return fail(400, "Each film needs a title or a TMDB id.")
         clean.append({"key": str(f.get("key") or "")[:400], "title": title,
                       "year": str(f.get("year") or "")[:4], "tmdb_id": tmdb_id,
-                      "media": "tv" if f.get("media") == "tv" and tmdb_id else "movie"})
+                      "media": "tv" if f.get("media") == "tv" and tmdb_id else "movie", "own": f.get("own") is True})
     if not within_limit(request, "match", len(clean)):
         return fail(429, "That's a lot at once. Try again in a few minutes.")
     usage.count("lookups")
@@ -163,6 +165,43 @@ async def search(request: Request, q: str = "", year: str = ""):
     except tmdb.Unavailable as e:
         usage.count("tmdb_down")
         return fail(503, str(e))
+
+
+def _home(body):
+    home = str(body.get("home") or "")[:2].upper()
+    return home if home in tmdb.HOME_LANGUAGES else None
+
+
+@router.post("/fix")
+async def fix(request: Request, body: dict = Body(...)):
+    """{title, year, home?, choice}: the film someone picked for a title ({tmdb_id, media}), "out"
+    when they left it out, or null when they put it back."""
+    title = str(body.get("title") or "").strip()[:300]
+    year = str(body.get("year") or "").strip()[:4]
+    choice = body.get("choice")
+    if not title or (year and not year.isdigit()):
+        return fail(400, "Send the title and year.")
+    if isinstance(choice, dict):
+        tmdb_id, media = choice.get("tmdb_id"), "tv" if choice.get("media") == "tv" else "movie"
+        if not str(tmdb_id).isdigit():
+            return fail(400, "Send the film picked.")
+        choice = f"{media}:{int(tmdb_id)}"
+    elif choice not in ("out", None):
+        return fail(400, "Send the film picked.")
+    if not within_limit(request, "fix"):
+        return fail(429, "Too many at once. Try again in a few minutes.")
+    named = False
+    if choice and choice != "out":
+        try:
+            named = await run(_quick, tmdb.named, title, year, *choice.split(":"))
+        except tmdb.Unavailable as e:
+            usage.count("tmdb_down")
+            return fail(503, str(e))
+        if named is None:
+            return fail(404, "TMDB doesn't have that film.")
+    await run(_quick, fixes.pick, title, year, _home(body), choice, named, network(request))
+    usage.count("fixes" if choice else "fixes_undone")
+    return {"ok": True}
 
 
 @router.get("/usage")

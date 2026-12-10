@@ -4,9 +4,9 @@
  * marks, theme, clearing).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { fetchFeed, matchFilms, ping } from './lib/api.js';
+import { fetchFeed, matchFilms, ping, shareFix } from './lib/api.js';
 import { clearAll, load, persistent, save } from './lib/db.js';
-import { isTheatre, mergeWatches, outdatedFilms, titleMatched, unmatchedFilms } from './lib/diary.js';
+import { byTitle, isTheatre, mergeWatches, outdatedFilms, titleMatched, unmatchedFilms } from './lib/diary.js';
 import { ExportError, readExport, usernameOf } from './lib/letterboxdExport.js';
 import { untangle } from './lib/settings.js';
 import { themeOf } from './lib/themes.js';
@@ -26,6 +26,12 @@ const MATCH_VERSION = 5;
 // What's known about each film (tmdb.py, FACTS). 2: the cast, the music, countries and release days.
 // 3: when it came online, and its premieres. 4: its main release, after paid previews.
 const FACTS = 4;
+
+/** A fix made by hand, shared when the film's matched by its title (byTitle): the feed's own id needs none. */
+function share(entries, filmKey, choice) {
+  const watch = entries.find(e => e.filmKey === filmKey);
+  if (watch && byTitle(entries, filmKey)) shareFix(watch.title, watch.year, choice);
+}
 
 export function StoreProvider({ children }) {
   const [ready, setReady] = useState(false);
@@ -271,13 +277,14 @@ export function StoreProvider({ children }) {
   }, [matchMissing]);
 
   /** The visitor's own pick for a film TMDB matched wrongly (or not at all), or the series it
-   *  really is (then left out of the stats). Kept: never re-matched. */
+   *  really is (then left out of the stats). Kept: never re-matched. Shared, to help others. */
   const rematch = useCallback(async (filmKey, tmdbId, media = 'movie') => {
     const found = await matchFilms([{ key: filmKey, title: '', tmdb_id: tmdbId, media }]);
     if (!found[filmKey]) throw new Error(`TMDB doesn't have that ${media === 'tv' ? 'series' : 'film'}.`);
     state.current.films = { ...state.current.films, [filmKey]: { ...found[filmKey], manual: true } };
     setFilms(state.current.films);
     await save('films', state.current.films);
+    share(state.current.entries, filmKey, { tmdb_id: tmdbId, media });
     if (media === 'tv') setNotice({ tone: 'good', text: `${found[filmKey].title} is a series, so it's left out of your stats.` });
   }, []);
 
@@ -288,19 +295,23 @@ export function StoreProvider({ children }) {
     state.current.films = { ...state.current.films, [filmKey]: { media: 'tv', title, manual: true } };
     setFilms(state.current.films);
     await save('films', state.current.films);
+    share(state.current.entries, filmKey, 'out');
     setNotice({ tone: 'good', text: `${title} is left out of your stats. Settings can put it back.` });
   }, []);
 
-  /** A film wrongly marked as a series by hand, back in: looked up by its title again. */
+  /** A film wrongly left out (by hand, or as others fixed it), back in: looked up by its title
+   *  again, as TMDB has it from now on (`own`), and the visitor's own fix taken back. */
   const putBack = useCallback(async (filmKey) => {
+    if (state.current.films[filmKey]?.manual) share(state.current.entries, filmKey, null);
     const { [filmKey]: _gone, ...rest } = state.current.films;
     state.current.films = rest;
     setFilms(rest);
     await save('films', rest);
+    await keepEntries(state.current.entries.map(e => (e.filmKey === filmKey ? { ...e, own: true } : e)));
     const problem = await lookUp('Finding it again');
     setBusy(null);
     if (problem) setNotice({ tone: 'bad', text: problem });
-  }, [lookUp]);
+  }, [keepEntries, lookUp]);
 
   const setTheatre = useCallback(async (entryId, value) => {
     await keepEntries(state.current.entries.map(e => (e.id === entryId ? { ...e, theatre: value } : e)));

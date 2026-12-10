@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ExternalLink, Heart, Repeat, Search, Tv, X } from 'lucide-react';
 import { Poster, Stars } from './ui.jsx';
-import { isTheatre, otherTags } from '../lib/diary.js';
+import { byTitle, isTheatre, otherTags } from '../lib/diary.js';
 import { searchFilms } from '../lib/api.js';
 import { useStore } from '../store.jsx';
 import { TMDB_IMG, dayLabel, languageLabel, releaseLabel, runtimeLabel } from '../lib/format.js';
 
 /** Picking the right film by hand: same-name films (two "Leo"s in 2023), one TMDB didn't find,
  *  or a series Letterboxd lists among films (picked, it's left out of the stats). */
-function FixMatch({ filmKey, title, year, missing, onDone, onSeries }) {
+function FixMatch({ filmKey, title, year, missing, shared, onDone, onSeries }) {
   const { rematch, leaveOut } = useStore();
   const [q, setQ] = useState(title);
   const [y, setY] = useState(year || '');
@@ -67,6 +67,7 @@ function FixMatch({ filmKey, title, year, missing, onDone, onSeries }) {
           ))}
         </div>
       ) : <p className="muted small">Nothing by that name. Try fewer words, or no year.</p>)}
+      {shared && <p className="muted small">Your pick helps the next person with this title too. Nothing about you goes with it.</p>}
       {missing && (
         <div className="fix-out">
           <span className="muted small">An episode, or something else that isn't a film?</span>
@@ -124,7 +125,8 @@ export default function FilmModal({ filmKey, entries, films, onClose, onTheatre 
               </button>
             </motion.div>
           ))}
-          <AnimatePresence>{fixing && <FixMatch key="fix" filmKey={filmKey} title={first.title} year={first.year} missing={!film} onDone={() => setFixing(false)} onSeries={onClose} />}</AnimatePresence>
+          <AnimatePresence>{fixing && <FixMatch key="fix" filmKey={filmKey} title={first.title} year={first.year} missing={!film} shared={byTitle(entries, filmKey)} onDone={() => setFixing(false)} onSeries={onClose} />}</AnimatePresence>
+          {film?.shared && !fixing && <p className="muted small">Matched the way other people fixed it. Not right? Pick another.</p>}
           <div className="links">
             <button className="btn btn-ghost btn-sm" onClick={() => setFixing(f => !f)}>{film ? 'Wrong film, or a series?' : 'Find it on TMDB'}</button>
             {letterboxd && <a className="btn btn-ghost btn-sm" href={letterboxd} target="_blank" rel="noopener noreferrer">Open on Letterboxd <ExternalLink size={14} /></a>}

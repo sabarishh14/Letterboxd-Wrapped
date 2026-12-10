@@ -3,7 +3,7 @@
  * the RSS feed alike.
  *
  *   entry: {id, filmKey, title, year, date, rating, rewatch, liked, review,
- *           tags, link, tmdbId, tmdbTv, source, theatre, theatreAsked}
+ *           tags, link, tmdbId, tmdbTv, source, theatre, theatreAsked, own}
  *
  * tmdbTv is set when the feed says the "film" is a series (Letterboxd lists some
  * miniseries): series are kept, but left out of the stats.
@@ -12,7 +12,9 @@
  * feed repeating what the export had, never logs it twice: each only fills in
  * what the entry lacks. `theatre` is the visitor's own say (true / false), or
  * null to go by the tags. `source` is 'export' once an export has the watch (its tags are known then),
- * 'rss' until then; theatreAsked is set once the visitor has been asked about one of those.
+ * 'rss' until then; theatreAsked is set once the visitor has been asked about one of those. `own` is
+ * set on a film's watches once the visitor puts it back: from then on it's matched as TMDB has it,
+ * never as other people fixed it.
  */
 import { parseDay } from './format.js';
 import { isTheatreTag } from './letterboxdExport.js';
@@ -72,18 +74,26 @@ export function mergeWatches(existing, incoming, source) {
   return { entries: [...byId.values()].sort(byDate), added, updated };
 }
 
-/** Each film the diary names, to look up: [{key, title, year, tmdb_id?, media?}]. The feed gives
- *  the TMDB id, the export doesn't, so one watch from the feed settles it for all of them. */
+/** Each film the diary names, to look up: [{key, title, year, tmdb_id?, media?, own?}]. The feed
+ *  gives the TMDB id, the export doesn't, so one watch from the feed settles it for all of them. */
 function filmsNamed(entries) {
   const named = new Map();
   for (const e of entries) {
     const film = named.get(e.filmKey) || { key: e.filmKey, title: e.title, year: e.year };
     if (e.tmdbTv) Object.assign(film, { tmdb_id: e.tmdbTv, media: 'tv' });
     else if (e.tmdbId && !film.media) film.tmdb_id = e.tmdbId;
+    if (e.own) film.own = true;
     named.set(e.filmKey, film);
   }
   return [...named.values()];
 }
+
+/** Whether a film's matched by its title alone (the feed never gave its TMDB id): then a fix made by
+ *  hand is worth sharing, as the next person with that title gets the same match. */
+export const byTitle = (entries, filmKey) => {
+  const watches = entries.filter(e => e.filmKey === filmKey);
+  return watches.length > 0 && !watches.some(e => e.tmdbId || e.tmdbTv);
+};
 
 /** What a film was looked up by, kept with it as `asked` so the same id isn't asked for twice. */
 export const askedBy = (want) => (want.tmdb_id ? `${want.media || 'movie'}:${want.tmdb_id}` : undefined);

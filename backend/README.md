@@ -18,6 +18,7 @@ The website (`frontend/`, on Vercel) does everything a browser can: it reads you
 - **`GET /v1/rss/<username>`**: a member's latest diary entries from their public Letterboxd feed (about the last 50; tags aren't in the feed)
 - **`POST /v1/match`**: films (`{title, year}` or `{tmdb_id}`) to TMDB's poster, runtime, release date, language and director, cached so each film is looked up once
 - **`GET /v1/search?q=&year=`**: films TMDB finds for a name, so a wrong match (two films called *Leo*) can be fixed by hand
+- **`POST /v1/fix`**: a film someone picked by hand for a title (or left out). Once 3 people agree, the next person with that title gets it: only for titles TMDB didn't know, or, for one it matched, only to a film of that very name, picked by people in the same country. Kept with a scrambled code for the address it came from, so one person counts once
 - **`GET /v1/usage?key=`**: how much the site is used, day by day (site opens, feed syncs, films looked up, searches, and requests refused or failed). Only with the Space's `USAGE_KEY` secret; without one set, it's off
 
 Nothing about who asked is kept: only TMDB's film facts are cached, and the usage counts are totals by day.
@@ -38,9 +39,9 @@ The API runs on `http://localhost:7860/v1`. Run the website too (`frontend/`: `n
 
 ## Deploy
 
-Every push to `main` that changes `backend/` syncs it to the Space ([.github/workflows/hf-sync.yml](../.github/workflows/hf-sync.yml)). Add a repository secret `HF_TOKEN` (a Hugging Face token with write access), and on the Space add `TMDB_API_KEY` as a secret and `WEBSITE_URL` as a variable. Persistent storage is optional: with it, the TMDB cache (`/data/tmdb_cache.db`) and the usage counts survive restarts. For a public launch it's worth having: every film someone looks up is then quick for everyone after them, even after the Space restarts.
+Every push to `main` that changes `backend/` syncs it to the Space ([.github/workflows/hf-sync.yml](../.github/workflows/hf-sync.yml)). Add a repository secret `HF_TOKEN` (a Hugging Face token with write access), and on the Space add `TMDB_API_KEY` as a secret and `WEBSITE_URL` as a variable. Persistent storage is optional: attach a Storage Bucket to the Space at the mount path `/data`. The databases (TMDB's cache, and `keep.db`: usage counts and shared fixes) stay on the Space's own disk, and [wrapped/storage.py](wrapped/storage.py) copies them to `/data` (`keep.db` every 5 minutes, the cache hourly, both as the Space stops) and back when it starts. For a public launch it's worth having: every film someone looks up stays quick for everyone after them, and shared fixes and usage counts survive restarts.
 
-To see how much the site is used, add a secret `USAGE_KEY` on the Space (any long random text) and open `https://sabarishhh14-letterboxd-wrapped.hf.space/v1/usage?key=<USAGE_KEY>`.
+To see how much the site is used, add a secret `USAGE_KEY` on the Space (any long random text) and open `https://sabarishhh14-tldw4lb.hf.space/v1/usage?key=<USAGE_KEY>`.
 
 ## Tests
 

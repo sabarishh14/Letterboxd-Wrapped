@@ -1,12 +1,13 @@
 /**
  * The backend (a Hugging Face Space, backend/): the two things a browser can't
  * do. Only a username, or film titles and years, are ever sent, and the country
- * the time zone says (Leo, 2023, is a different film in India).
+ * the time zone says (Leo, 2023, is a different film in India). And a film
+ * picked by hand for a title, shared so the next person gets it right.
  */
 import { askedBy } from './diary.js';
 import { homeCountry } from './region.js';
 
-export const API_BASE = (import.meta.env?.VITE_API_URL || 'http://localhost:7860').replace(/\/$/, '');
+export const API_BASE = (import.meta.env?.BACKEND_URL || import.meta.env?.VITE_API_URL || 'http://localhost:7860').replace(/\/$/, '');
 const BATCH = 40;
 const RETRIES = [4000, 10000, 20000];      // ms between tries of a batch the server couldn't answer
 
@@ -29,6 +30,13 @@ export const ping = () => call('/v1/health').catch(() => null);
 
 /** Films TMDB finds for a name, to pick the right one by hand. */
 export const searchFilms = (q, year) => call(`/v1/search?q=${encodeURIComponent(q)}${year ? `&year=${encodeURIComponent(year)}` : ''}`);
+
+/** Someone's pick for a title ({tmdb_id, media}, 'out' when it's left out, or null to take it back),
+ *  shared: once a few people agree, the next person with that title gets it (backend fixes.py).
+ *  Never in the way: if it doesn't go through, it's let go. */
+export const shareFix = (title, year, choice) => call('/v1/fix', {
+  method: 'POST', body: JSON.stringify({ title, year, choice, home: homeCountry() || undefined }),
+}).catch(() => null);
 
 /** A member's latest diary entries from their public feed. */
 export const fetchFeed = (username) => call(`/v1/rss/${encodeURIComponent(username.trim())}`);

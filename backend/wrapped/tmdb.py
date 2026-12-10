@@ -17,7 +17,7 @@ from difflib import SequenceMatcher
 
 import requests
 
-from . import config
+from . import config, fixes
 
 API = "https://api.themoviedb.org/3"
 FOUND_DAYS = 30          # a film's facts are refreshed after this long
@@ -435,11 +435,37 @@ def _facts(kind, tmdb_id):
     return value
 
 
+def named(title, year, kind, tmdb_id):
+    """Whether a film (or series) someone picked for a title goes by that very name, from about that
+    year; None when TMDB has no such thing."""
+    facts = _facts(kind, tmdb_id)
+    if not facts:
+        return None
+    year = str(year or "").strip()
+    out = facts.get("release_year")
+    return _norm(facts.get("title")) == _norm(title) and (not year.isdigit() or not out or abs(out - int(year)) <= 1)
+
+
+def _shared(title, year, home, value):
+    """A title's match, or the pick people agree on for it instead (fixes.py): the facts of the film
+    they picked, or, when they left it out, a stand-in that's left out as a series is."""
+    found = f"{value.get('media') or 'movie'}:{value['tmdb_id']}" if value and value.get("tmdb_id") else None
+    choice = fixes.agreed(title, year, home, found)
+    if choice == "out":
+        return {"media": "tv", "title": title, "shared": True}
+    if choice:
+        kind, tmdb_id = choice.split(":")
+        facts = _facts(kind, int(tmdb_id))
+        if facts:
+            return {**facts, "shared": True}
+    return value
+
+
 def match_one(film, fresh=False, home=None):
-    """{key, film} for {title, year, tmdb_id?, media?}: film is the facts, or None. By its id when
-    there is one, else (or when TMDB has dropped that id) by its title and year, as meant in `home`
-    (a country code). `fresh` asks again about a title that wasn't found, rather than going by the
-    cache."""
+    """{key, film} for {title, year, tmdb_id?, media?, own?}: film is the facts, or None. By its id
+    when there is one, else (or when TMDB has dropped that id) by its title and year, as meant in
+    `home` (a country code), or as people agree it should be (_shared) unless `own` (the visitor put
+    it back). `fresh` asks again about a title that wasn't found, rather than going by the cache."""
     title = (film.get("title") or "").strip()
     year = str(film.get("year") or "").strip()
     value = _facts(film.get("media") or "movie", film["tmdb_id"]) if film.get("tmdb_id") else None
@@ -452,6 +478,8 @@ def match_one(film, fresh=False, home=None):
         found = identify(title, year, home)
         value = _facts(*found) if found else None
         _store(key, value)
+    if not film.get("own"):
+        value = _shared(title, year, home, value)
     return {"key": film.get("key"), "film": value}
 
 

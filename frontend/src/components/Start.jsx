@@ -215,7 +215,7 @@ export default function Start() {
         {[
           ['🍿', 'Count your theatre trips', <>When you log a film on Letterboxd, add the tag <q>theatre</q> or <q>cinema</q>. Each one counts as a theatre trip.</>],
           ['🏷️', 'New theatre trips', 'New watches come in without their tags. Import a fresh export now and then, or mark them 🍿 here.'],
-          ['🔒', 'Stays in your browser', 'Your diary never leaves this device. Only your username, film titles and your country go to the server, to fetch the feed and the right posters.'],
+          ['🔒', 'Stays in your browser', 'Your diary never leaves this device. Only your username, film titles and your country go to the server, to fetch the feed and the right posters. Films you fix by hand are shared, with nothing about you, so others get them right.'],
         ].map(([emoji, title, text], i) => (
           <motion.div key={title} className="info-item" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 + i * 0.08 }}>
             <span className="emoji">{emoji}</span>

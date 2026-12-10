@@ -90,7 +90,7 @@ export default function Settings({ onClose }) {
                 {series.map(k => (
                   <span key={k}>
                     {films[k].title}
-                    {films[k].manual && <button onClick={() => putBack(k)} disabled={!!busy} title="Not a series? Count it again" aria-label={`Count ${films[k].title} again`}><X size={12} /></button>}
+                    {(films[k].manual || films[k].shared) && <button onClick={() => putBack(k)} disabled={!!busy} title="Not a series? Count it again" aria-label={`Count ${films[k].title} again`}><X size={12} /></button>}
                   </span>
                 ))}
               </div>

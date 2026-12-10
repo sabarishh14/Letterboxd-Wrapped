@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { parseCsv } from './csv.js';
 import { readExport, isTheatreTag, usernameOf, ExportError } from './letterboxdExport.js';
-import { filmKeyOf, isFirstDay, isNewIn, isSeries, isTheatre, mergeWatches, oneFilmEach, outdatedFilms, theatreUnknown, titleMatched, unmatchedFilms, wasShowing } from './diary.js';
+import { byTitle, filmKeyOf, isFirstDay, isNewIn, isSeries, isTheatre, mergeWatches, oneFilmEach, outdatedFilms, theatreUnknown, titleMatched, unmatchedFilms, wasShowing } from './diary.js';
 import { flipPlan } from './flipbook.js';
 import { drawOf, pairIn, placesOf } from './knockout.js';
 import { computeStats } from './stats.js';
@@ -163,6 +163,22 @@ test('series: the feed says so; looked up as one, and left alone once picked by 
   assert.deepEqual(titleMatched(entries, { ...films, [ob]: { tmdb_id: 1, manual: true } }).map(f => f.title), ['Adolescence']);
   assert.equal(isSeries({ media: 'tv' }), true);
   assert.equal(isSeries({ tmdb_id: 949 }) || isSeries(null) || isSeries(undefined), false);
+});
+
+test('fixes by hand: shared only for films matched by title; one put back is asked for as TMDB has it', () => {
+  const ob = filmKeyOf('Obsession', '2025');
+  const { entries } = mergeWatches([], [
+    { title: 'Obsession', year: '2025', date: '2026-06-01' },
+    { title: 'Heat', year: '1995', date: '2026-01-01', tmdb_id: 949 },
+  ], 'export');
+  assert.equal(byTitle(entries, ob), true);
+  assert.equal(byTitle(entries, filmKeyOf('Heat', '1995')), false);      // the feed gave its id
+  assert.equal(byTitle(entries, 'nothing|1990'), false);
+  const back = entries.map(e => (e.filmKey === ob ? { ...e, own: true } : e));
+  assert.deepEqual(unmatchedFilms(back, {}).find(f => f.key === ob), { key: ob, title: 'Obsession', year: '2025', own: true });
+  // Still its own after another watch comes in.
+  const { entries: later } = mergeWatches(back, [{ title: 'Obsession', year: '2025', date: '2026-07-01' }], 'export');
+  assert.equal(unmatchedFilms(later, {}).find(f => f.key === ob).own, true);
 });
 
 test('weeks: ISO weeks, folded like the chart', () => {
