@@ -47,8 +47,31 @@ CAST = 10                # the billing that counts as being in a film: not the c
 # Who a film's music is by: the first of these jobs anyone is credited with.
 MUSIC_JOBS = ("Original Music Composer", "Music Director", "Music", "Composer", "Songs")
 
+# This one server asks TMDB for everyone, from one address, and TMDB turns away more than about 40
+# requests a second. So every request waits its turn here: at most RATE a second, AT_ONCE at a time.
+# A busy moment queues for a few seconds instead of failing.
+RATE = 30
+AT_ONCE = 12
+# A name this short ("3", "96", "Ko") is buried in a search under every longer name that has it in it
+# (Men in Black 3, Raaz 3): for one, up to this many pages of results are looked through.
+SHORT = 4
+DEEP = 10
+
 _lock = threading.Lock()
 _local = threading.local()
+_slots = threading.BoundedSemaphore(AT_ONCE)
+_pace_lock = threading.Lock()
+_next_turn = [0.0]
+
+
+def _wait_turn():
+    """Holds a request back until it's its turn, RATE a second across every thread."""
+    with _pace_lock:
+        now = time.monotonic()
+        turn = max(now, _next_turn[0])
+        _next_turn[0] = turn + 1 / RATE
+    if turn > now:
+        time.sleep(turn - now)
 
 
 class Unavailable(Exception):
@@ -112,7 +135,9 @@ def _store(key, value):
 def _get(path, **params):
     for attempt in range(3):
         try:
-            r = _session().get(f"{API}{path}", params=params, timeout=10)
+            with _slots:
+                _wait_turn()
+                r = _session().get(f"{API}{path}", params=params, timeout=10)
         except requests.RequestException:
             if attempt == 2:
                 raise Unavailable("TMDB isn't answering")
@@ -242,8 +267,26 @@ def _norm(text):
     return " ".join("".join(" " if unicodedata.category(c)[0] in "PS" else c for c in text).split())
 
 
+def _found(kind, title, page=1, **extra):
+    """One page of a search: (results, how many pages there are)."""
+    answer = _get(f"/search/{kind}", query=title, include_adult="false", **({"page": page} if page > 1 else {}), **extra) or {}
+    return answer.get("results") or [], answer.get("total_pages") or 1
+
+
 def _find(kind, title, **extra):
-    return (_get(f"/search/{kind}", query=title, include_adult="false", **extra) or {}).get("results") or []
+    return _found(kind, title, **extra)[0]
+
+
+def _deeper(kind, title, year, home, pages, search=None):
+    """For a short name not on a search's first page: the one of exactly that name further on, or None."""
+    if len(_norm(title)) > SHORT:
+        return None
+    for page in range(2, min(pages, DEEP) + 1):
+        results, _ = _found(kind, title, page=page, **(search or {}))
+        hit = _likeliest(kind, results, title, year, home)
+        if hit or not results:
+            return hit
+    return None
 
 
 def _near(kind, result, year, spread=1):
@@ -278,10 +321,11 @@ def _search(kind, title, year, home=None):
     Obsession is 2025 on Letterboxd and 2026 on TMDB. So a year either way is the same film, but
     an older film re-released that year isn't (Suspiria, 1977, for 2018's)."""
     if not year:
-        results = _find(kind, title)
-        return _likeliest(kind, results, title, home=home), [], results
-    results = _find(kind, title, **{FIELDS[kind][2]: year})
-    exact = _likeliest(kind, results, title, year, home)
+        results, pages = _found(kind, title)
+        return _likeliest(kind, results, title, home=home) or _deeper(kind, title, None, home, pages), [], results
+    by_year = {FIELDS[kind][2]: year}
+    results, pages = _found(kind, title, **by_year)
+    exact = _likeliest(kind, results, title, year, home) or _deeper(kind, title, year, home, pages, by_year)
     if exact:
         return exact, results, []
     rest = _find(kind, title)

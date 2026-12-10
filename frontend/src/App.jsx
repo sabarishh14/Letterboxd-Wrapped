@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useStore } from './store.jsx';
 import { computeStats } from './lib/stats.js';
@@ -12,7 +12,10 @@ import FilmModal from './components/FilmModal.jsx';
 import Settings from './components/Settings.jsx';
 import Intro from './components/Intro.jsx';
 import TheatreAsk from './components/TheatreAsk.jsx';
-import Wrapped from './components/Wrapped.jsx';
+// The story (and its book, share pictures and face-off) is the biggest part of the app, and only
+// needed once Play is tapped: it comes separately, fetched in the background once the stats show.
+const loadWrapped = () => import('./components/Wrapped.jsx');
+const Wrapped = lazy(loadWrapped);
 import { Logo } from './components/ui.jsx';
 
 const COUNTRY = homeCountry();
@@ -67,6 +70,13 @@ export default function App() {
     : { list: entries.filter(inYear), mark: `Your ${shownYear} watches` });
   // The start page's button is at its foot; the stats open from the top.
   useEffect(() => { window.scrollTo(0, 0); }, [hasData]);
+  // The story's code, fetched while the browser's idle once there are stats, so Play opens at once.
+  useEffect(() => {
+    if (!hasData) return undefined;
+    const idle = window.requestIdleCallback || ((go) => setTimeout(go, 1500));
+    const id = idle(() => { loadWrapped().catch(() => {}); }, { timeout: 4000 });
+    return () => (window.cancelIdleCallback || clearTimeout)(id);
+  }, [hasData]);
 
   if (!ready) {
     return (
@@ -112,8 +122,12 @@ export default function App() {
       <AnimatePresence>{settingsOpen && <Settings key="settings" onClose={() => setSettingsOpen(false)} />}</AnimatePresence>
       {intro && <Intro entries={entries} films={films} favourites={settings.topFour} onDone={endIntro} />}
       <AnimatePresence>
-        {playing && <Wrapped key="wrapped" stats={stats} year={shownYear} theme={settings.theme} username={settings.username}
-          favourites={settings.favourites} onPick={keys => updateSettings({ favourites: { ...settings.favourites, [shownYear]: keys } })} onClose={() => setPlaying(false)} />}
+        {playing && (
+          <Suspense key="wrapped" fallback={null}>
+            <Wrapped stats={stats} year={shownYear} theme={settings.theme} username={settings.username}
+              favourites={settings.favourites} onPick={keys => updateSettings({ favourites: { ...settings.favourites, [shownYear]: keys } })} onClose={() => setPlaying(false)} />
+          </Suspense>
+        )}
       </AnimatePresence>
       <Busy />
       <Toast />

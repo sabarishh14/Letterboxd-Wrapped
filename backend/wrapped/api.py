@@ -6,6 +6,7 @@ browser can't do by itself.
   POST /v1/match               films ({title, year} or {tmdb_id}) to TMDB's facts about them; home,
                                the visitor's country code, picks between films of one name
   GET  /v1/search?q=&year=     films TMDB finds for a name, to pick the right one by hand
+  GET  /v1/usage?key=          how much the site's used, day by day (usage.py): only with USAGE_KEY
 
 Everything else (reading the export, the diary, every stat, the story) happens in the visitor's
 browser, and nothing here keeps anything about who asked: only TMDB's film facts are cached.
@@ -15,10 +16,14 @@ Cross-site checks (CORS) are answered by Gradio's own layer before any route run
 lets any site's page call; on a laptop, pages on localhost. Gradio already answers /api/{name} on
 this server, hence /v1.
 """
+import asyncio
+import functools
+import secrets
 import threading
 import time
 import traceback
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import APIRouter, Body, Request
 from fastapi.exceptions import RequestValidationError
@@ -26,7 +31,7 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from starlette.exceptions import HTTPException
 
-from . import config, letterboxd, tmdb
+from . import config, letterboxd, tmdb, usage
 
 
 class Route(APIRoute):
@@ -43,6 +48,7 @@ class Route(APIRoute):
                 return fail(status if 400 <= status < 500 else 400, "That request wasn't understood.")
             except Exception:
                 traceback.print_exc()
+                usage.count("errors")
                 return fail(500, "Something went wrong on our side. Try again in a moment.")
         return route
 
@@ -50,9 +56,20 @@ class Route(APIRoute):
 router = APIRouter(prefix="/v1", route_class=Route)
 _used = defaultdict(deque)
 _used_lock = threading.Lock()
+_swept = [0.0]
+# Each kind of work on its own threads: a lookup can take a while when TMDB is busy (tmdb.RATE), and
+# a quick feed sync or search shouldn't wait behind a crowd of them.
+_lookups = ThreadPoolExecutor(max_workers=24, thread_name_prefix="lookup")
+_quick = ThreadPoolExecutor(max_workers=16, thread_name_prefix="quick")
+
+
+async def run(pool, work, *args, **kwargs):
+    return await asyncio.get_running_loop().run_in_executor(pool, functools.partial(work, *args, **kwargs))
 
 
 def fail(status, message):
+    if status == 429:
+        usage.count("limited")
     return JSONResponse({"error": message}, status_code=status)
 
 
@@ -69,6 +86,11 @@ def within_limit(request, kind, cost=1):
         q = _used[key]
         while q and q[0][0] < now - config.LIMIT_WINDOW:
             q.popleft()
+        if now - _swept[0] > 60:                      # addresses not seen for a while are forgotten
+            _swept[0] = now
+            for old in [k for k, v in _used.items() if not v or v[-1][0] < now - config.LIMIT_WINDOW]:
+                del _used[old]
+            q = _used[key]
         if sum(c for _, c in q) + cost > config.LIMITS[kind]:
             return False
         q.append((now, cost))
@@ -77,24 +99,27 @@ def within_limit(request, kind, cost=1):
 
 @router.get("/health")
 def health():
+    usage.count("opens")                               # the website says hello once as it loads
     return {"ok": True, "match": tmdb.MATCHER, "facts": tmdb.FACTS}
 
 
 @router.get("/rss/{username}")
-def rss(username: str, request: Request):
+async def rss(username: str, request: Request):
     if not within_limit(request, "rss"):
         return fail(429, "Too many syncs. Try again in a few minutes.")
     try:
-        entries = letterboxd.fetch_feed(username.strip())
+        entries = await run(_quick, letterboxd.fetch_feed, username.strip())
     except letterboxd.NotFound as e:
         return fail(404, str(e))
     except letterboxd.Unavailable as e:
+        usage.count("feed_failed")
         return fail(502, str(e))
+    usage.count("syncs")
     return {"username": username.strip(), "entries": entries}
 
 
 @router.post("/match")
-def match(request: Request, body: dict = Body(...)):
+async def match(request: Request, body: dict = Body(...)):
     films = body.get("films")
     if not isinstance(films, list) or not films:
         return fail(400, "Send the films to match.")
@@ -114,27 +139,41 @@ def match(request: Request, body: dict = Body(...)):
                       "media": "tv" if f.get("media") == "tv" and tmdb_id else "movie"})
     if not within_limit(request, "match", len(clean)):
         return fail(429, "That's a lot at once. Try again in a few minutes.")
+    usage.count("lookups")
+    usage.count("films", len(clean))
     try:
         home = str(body.get("home") or "")[:2].upper() or None
-        return {"films": tmdb.match(clean, fresh=body.get("fresh") is True, home=home)}
+        return {"films": await run(_lookups, tmdb.match, clean, fresh=body.get("fresh") is True, home=home)}
     except tmdb.Unavailable as e:
+        usage.count("tmdb_down")
         return fail(503, str(e))
 
 
 @router.get("/search")
-def search(request: Request, q: str = "", year: str = ""):
+async def search(request: Request, q: str = "", year: str = ""):
     q = q.strip()[:200]
     if not q:
         return fail(400, "Type a film's name.")
     if not within_limit(request, "match", 4):
         return fail(429, "That's a lot at once. Try again in a few minutes.")
     year = year.strip()[:4] if year.strip()[:4].isdigit() else ""
+    usage.count("searches")
     try:
-        return {"results": tmdb.search_list(q, year)}
+        return {"results": await run(_quick, tmdb.search_list, q, year)}
     except tmdb.Unavailable as e:
+        usage.count("tmdb_down")
         return fail(503, str(e))
+
+
+@router.get("/usage")
+def usage_report(key: str = ""):
+    """The day-by-day counts, for whoever has the Space's USAGE_KEY. Anyone else: nothing here."""
+    if not config.USAGE_KEY or not secrets.compare_digest(key.encode(), config.USAGE_KEY.encode()):
+        return fail(404, "Not found.")
+    return usage.report()
 
 
 def register(app):
     """Serve the API from the app Gradio runs."""
     app.include_router(router)
+    usage.start()

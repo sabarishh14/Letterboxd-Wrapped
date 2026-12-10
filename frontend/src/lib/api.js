@@ -8,6 +8,7 @@ import { homeCountry } from './region.js';
 
 export const API_BASE = (import.meta.env?.VITE_API_URL || 'http://localhost:7860').replace(/\/$/, '');
 const BATCH = 40;
+const RETRIES = [4000, 10000, 20000];      // ms between tries of a batch the server couldn't answer
 
 async function call(path, options = {}) {
   let res;
@@ -44,13 +45,16 @@ export async function matchFilms(films, onBatch, { fresh = false } = {}) {
     const batch = films.slice(i, i + BATCH);
     const ask = () => call('/v1/match', { method: 'POST', body: JSON.stringify({ films: batch, fresh, home: homeCountry() || undefined }) });
     let answers;
-    try {
-      ({ films: answers } = await ask());
-    } catch (e) {
-      // Unreachable, or a 5xx while the Space wakes up: once more after a pause. A 4xx won't change.
-      if (e.status && e.status < 500) throw e;
-      await wait(4000);
-      ({ films: answers } = await ask());
+    for (let tries = 0; ; tries++) {
+      try {
+        ({ films: answers } = await ask());
+        break;
+      } catch (e) {
+        // Unreachable, a 5xx while the Space wakes up, or "too many" while it's busy: again after a
+        // longer pause each time, a few times. Any other 4xx won't change.
+        if ((e.status && e.status < 500 && e.status !== 429) || tries >= RETRIES.length) throw e;
+        await wait(RETRIES[tries]);
+      }
     }
     const part = {};
     const asked = new Map(batch.map(f => [f.key, askedBy(f)]));

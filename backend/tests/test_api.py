@@ -5,6 +5,7 @@
 import os
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -15,7 +16,7 @@ os.environ["CACHE_PATH"] = os.path.join(tempfile.mkdtemp(), "cache.db")
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from wrapped import api, config, letterboxd, tmdb  # noqa: E402
+from wrapped import api, config, letterboxd, tmdb, usage  # noqa: E402
 
 
 def client():
@@ -81,6 +82,29 @@ class FeedTest(unittest.TestCase):
                          ("2026-12-05", 4.5, True, False, 976893))
         self.assertEqual(first["review"], "It's about the light.\nAnd trees.")
         self.assertEqual((second["rating"], second["rewatch"], second["review"]), (None, True, None))
+
+    def setUp(self):
+        letterboxd._recent.clear()
+
+    def test_a_feed_read_moments_ago_is_not_asked_for_again(self):
+        class Resp:
+            status_code, content = 200, FEED
+        with mock.patch("wrapped.letterboxd.requests.get", return_value=Resp()) as get:
+            first = letterboxd.fetch_feed("someone")
+            self.assertEqual(letterboxd.fetch_feed("Someone"), first)
+            self.assertEqual(get.call_count, 1)
+            with mock.patch.object(letterboxd.time, "time", return_value=letterboxd.time.time() + letterboxd.FRESH_SECONDS + 1):
+                letterboxd.fetch_feed("someone")
+            self.assertEqual(get.call_count, 2)
+
+    def test_a_feed_letterboxd_could_not_give_is_asked_for_again(self):
+        class Resp:
+            status_code, content = 500, b""
+        with mock.patch("wrapped.letterboxd.requests.get", return_value=Resp()) as get:
+            for _ in range(2):
+                with self.assertRaises(letterboxd.Unavailable):
+                    letterboxd.fetch_feed("someone")
+            self.assertEqual(get.call_count, 2)
 
     def test_a_bad_username_never_reaches_letterboxd(self):
         with mock.patch("requests.get") as get:
@@ -314,6 +338,27 @@ class IdentifyTest(unittest.TestCase):
             self.assertEqual(tmdb._likeliest("movie", results, title)["id"], tmdb_id)
         self.assertIsNone(tmdb._likeliest("movie", results, ""))
 
+    def test_a_short_name_buried_under_longer_ones(self):
+        longer = [film(i, f"Sequel {i} 3", "2012-05-01", 900) for i in range(20)]
+        three = film(128190, "3", "2012-03-30", 120, original_language="ta")
+        pages = {1: longer, 2: longer[:5] + [three]}
+        asked = []
+
+        def fake(path, **params):
+            if path == "/search/movie":
+                asked.append(params.get("page", 1))
+                return {"results": pages.get(params.get("page", 1), []), "total_pages": 40}
+            return {"results": [], "total_pages": 1}
+        with mock.patch.object(tmdb, "_get", side_effect=fake):
+            self.assertEqual(tmdb.identify("3", "2012", "IN"), ("movie", 128190))
+        self.assertEqual(asked, [1, 2])                              # and no further than it had to
+        # A longer name isn't looked for past the first page: a miss there is a miss.
+        pages[2] = [film(5, "Long Lost Film", "2012-03-30", 120)]
+        asked.clear()
+        with mock.patch.object(tmdb, "_get", side_effect=fake):
+            self.assertIsNone(tmdb._search("movie", "Long Lost Film", "2012")[0])
+        self.assertNotIn(2, asked)
+
     def test_a_name_spelled_just_so_over_the_same_name_without_its_symbols(self):
         results = [film(669666, "Home", "2021-03-01", 300, original_language="en"), film(859987, "#Home", "2021-08-19", 20, original_language="ml")]
         self.assertEqual(tmdb._likeliest("movie", results, "#Home", "2021")["id"], 859987)
@@ -349,6 +394,7 @@ class RssRouteTest(unittest.TestCase):
     def setUp(self):
         self.client = client()
         api._used.clear()
+        letterboxd._recent.clear()
 
     def test_the_feed_comes_back_as_entries(self):
         class Resp:
@@ -363,6 +409,36 @@ class RssRouteTest(unittest.TestCase):
             status_code, content = 404, b""
         with mock.patch("wrapped.letterboxd.requests.get", return_value=Resp()):
             self.assertEqual(self.client.get("/v1/rss/nobody-here").status_code, 404)
+
+
+class UsageTest(unittest.TestCase):
+    """Counts by the day, read with the Space's key: nobody else sees them, nothing about who."""
+    def setUp(self):
+        self.client = client()
+        api._used.clear()
+
+    def test_counted_and_read_only_with_the_key(self):
+        self.client.get("/v1/health")
+        self.client.get("/v1/health")
+        with mock.patch.object(config, "USAGE_KEY", ""):
+            self.assertEqual(self.client.get("/v1/usage", params={"key": ""}).status_code, 404)
+        with mock.patch.object(config, "USAGE_KEY", "letmein"):
+            self.assertEqual(self.client.get("/v1/usage", params={"key": "guess"}).status_code, 404)
+            resp = self.client.get("/v1/usage", params={"key": "letmein"})
+        self.assertEqual(resp.status_code, 200)
+        today = resp.json()["days"][0]
+        self.assertGreaterEqual(today["opens"], 2)
+        self.assertEqual(set(today) - {"day"} <= {"opens", "syncs", "lookups", "films", "searches", "limited", "tmdb_down", "feed_failed", "errors"}, True)
+
+    def test_addresses_not_seen_for_a_while_are_forgotten(self):
+        class Req:
+            headers, client = {"x-forwarded-for": "1.2.3.4"}, None
+        api.within_limit(Req(), "rss")
+        later = time.time() + config.LIMIT_WINDOW + 120
+        Req.headers = {"x-forwarded-for": "5.6.7.8"}
+        with mock.patch.object(api.time, "time", return_value=later):
+            api.within_limit(Req(), "rss")
+        self.assertEqual(list(api._used), [("rss", "5.6.7.8")])
 
 
 if __name__ == "__main__":

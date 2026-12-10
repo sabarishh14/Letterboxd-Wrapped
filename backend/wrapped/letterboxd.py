@@ -3,7 +3,10 @@ keeps about the last 50 in it). Each entry gives the film, the day it was
 watched, the rating, like, rewatch, review and the film's TMDB id. Tags are not
 in the feed: they come only with the account's data export."""
 import re
+import threading
+import time
 import xml.etree.ElementTree as ET
+from collections import OrderedDict
 from datetime import datetime
 from html import unescape
 
@@ -80,10 +83,43 @@ def parse_feed(xml_bytes):
     return entries
 
 
+# A feed read in the last couple of minutes is answered from here: a reload, or two tabs, doesn't ask
+# Letterboxd again, and with many people on at once Letterboxd sees far fewer requests from this one
+# server. (Letterboxd's own feed is a few minutes behind anyway.)
+FRESH_SECONDS = 120
+KEPT = 5000
+_recent = OrderedDict()                 # username -> (when, entries or the NotFound raised)
+_recent_lock = threading.Lock()
+
+
 def fetch_feed(username, timeout=10):
-    """The member's diary entries (see parse_feed). Raises NotFound or Unavailable."""
+    """The member's diary entries (see parse_feed), from the last couple of minutes' copy when
+    there is one. Raises NotFound or Unavailable."""
     if not USERNAME.fullmatch(username or ""):
         raise NotFound("That isn't a Letterboxd username")
+    key, now = username.lower(), time.time()
+    with _recent_lock:
+        kept = _recent.get(key)
+    if kept and now - kept[0] < FRESH_SECONDS:
+        if isinstance(kept[1], NotFound):
+            raise kept[1]
+        return kept[1]
+    try:
+        answer = _read_feed(username, timeout)
+    except NotFound as e:
+        answer = e
+    with _recent_lock:
+        _recent[key] = (now, answer)
+        _recent.move_to_end(key)
+        while len(_recent) > KEPT:
+            _recent.popitem(last=False)
+    if isinstance(answer, NotFound):
+        raise answer
+    return answer
+
+
+def _read_feed(username, timeout):
+    """Letterboxd's feed itself (Unavailable isn't kept: the next try asks again)."""
     try:
         r = requests.get(f"https://letterboxd.com/{username}/rss/", headers=HEADERS, timeout=timeout)
     except requests.RequestException as e:

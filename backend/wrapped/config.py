@@ -18,3 +18,5 @@ CACHE_PATH = os.environ.get("CACHE_PATH") or ("/data/tmdb_cache.db" if os.path.i
 MAX_FILMS_PER_CALL = 60
 LIMIT_WINDOW = 600                                # seconds
 LIMITS = {"rss": 40, "match": 4000}               # per network per window (films, for match)
+# Opens /v1/usage, the day-by-day counts (usage.py). Secret; with none set, that page is off.
+USAGE_KEY = os.environ.get("USAGE_KEY", "").strip()

@@ -8,7 +8,6 @@
  * The export also has deleted/ and orphaned/ copies of the diary and reviews:
  * those are gone from the account and are left out. Nothing leaves the browser.
  */
-import JSZip from 'jszip';
 import { parseCsv } from './csv.js';
 
 export const MAX_BYTES = 40 * 1024 * 1024;
@@ -67,6 +66,8 @@ function favouritesOf(files) {
 }
 
 async function zipFiles(data) {
+  // The ZIP reader comes only when there's a ZIP to read: most visits never need it.
+  const { default: JSZip } = await import('jszip');
   let zip;
   try {
     zip = await JSZip.loadAsync(data);
