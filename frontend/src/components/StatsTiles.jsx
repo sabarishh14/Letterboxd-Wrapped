@@ -30,7 +30,7 @@ const ROOM = 12000;      // square pixels a block needs for its name; a smaller 
 export function Languages({ languages, onOpen }) {
   const box = useRef(null);
   const [width, setWidth] = useState(0);
-  const height = width < 560 ? 330 : 270;
+  const height = width < 560 ? 210 : 270;
   useLayoutEffect(() => {
     const measure = () => setWidth(box.current.clientWidth);
     measure();

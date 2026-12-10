@@ -217,7 +217,7 @@ function buildSlides(d, year, book) {
         {w.again.map((m, i) => (
           <motion.div key={m.film_key} className="rank" initial={{ opacity: 0, rotateX: -90, y: -20 }} animate={{ opacity: 1, rotateX: 0, y: 0 }} style={{ transformPerspective: 700, originY: 0 }}
             transition={{ delay: 0.5 + i * 0.17, type: 'spring', stiffness: 170, damping: 15 }}>
-            <Img path={m.poster_path} size="w92" /><span className="t two">{m.name}</span><b>{m.times}{m.at_least ? '+' : ''} times</b>
+            <Img path={m.poster_path} size="w92" /><span className="t two">{m.name}</span><b>{['', 'once', 'twice'][m.times] || `${m.times} times`}</b>
           </motion.div>
         ))}
       </>

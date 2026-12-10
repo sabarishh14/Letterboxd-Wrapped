@@ -42,16 +42,28 @@ export function Face({ person, size = 'w185' }) {
 }
 
 /** Who you watched, and heard, the most, rewatches included. Once isn't a pattern, so it takes two. */
+const TABS = { leads: 'Actors', directors: 'Directors', composers: 'Composers' };
+
 export function People({ people, onOpen }) {
   const groups = [['leads', 'Most watched actors'], ['directors', 'Most watched directors'], ['composers', 'Most heard composers']]
     .map(([job, title]) => [job, title, people[job].filter(p => p.count > 1).slice(0, 5)]).filter(([, , list]) => list.length);
+  // A phone shows one list at a time, picked by tabs; a wider screen all three side by side.
+  const [tab, setTab] = useState(null);
   if (!groups.length) return null;
+  const on = groups.some(([job]) => job === tab) ? tab : groups[0][0];
   return (
     <>
-      <div className="stats-section-header"><span className="stats-section-title">🎬 Your People</span><span className="stats-section-hint">Actors in lead roles</span></div>
+      <div className="stats-section-header">
+        <span className="stats-section-title">🎬 Your People</span><span className="stats-section-hint">Actors in lead roles</span>
+        {groups.length > 1 && (
+          <div className="stats-section-toggles people-tabs">
+            {groups.map(([job]) => <button key={job} className={`stats-toggle-btn ${job === on ? 'active' : ''}`} aria-pressed={job === on} onClick={() => setTab(job)}>{TABS[job]}</button>)}
+          </div>
+        )}
+      </div>
       <div className="people">
         {groups.map(([job, title, list]) => (
-          <div key={job} className="people-group">
+          <div key={job} className={`people-group${job === on ? ' on' : ''}`}>
             <h3>{title}</h3>
             {list.map(p => (
               <button key={p.name} onClick={() => onOpen({ job, name: p.name })} title={`See the films with ${p.name}`}>

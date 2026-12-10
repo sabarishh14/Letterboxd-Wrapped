@@ -182,7 +182,7 @@ export default function StoryBook({ reel, own, year, soFar, username, theme, tak
       pages.set(0, book.texture(paper((c, w, h) => {
         const end = write(c, yearly ? 'All time' : year, w / 2, h * 0.3, { font, size: 104, width: w - 80 });
         star(c, w / 2, end + 34, 15);
-        write(c, `${plural(reel.length, 'film', 'films')}${own ? ` of ${year}` : ''}, in the order you watched them`, w / 2, end + 76, { font: plain, size: 29, width: w - 130, weight: 600, line: 1.35 });
+        write(c, `${plural(reel.length, 'film', 'films')}${own ? ` released in ${year}` : ''}, in the order you watched them`, w / 2, end + 76, { font: plain, size: 29, width: w - 130, weight: 600, line: 1.35 });
       })));
       if (!films[lastPage - 2]) pages.set(lastPage - 1, book.texture(paper((c, w, h) => write(c, 'Fin.', w / 2, h * 0.43, { font, size: 62, width: w }))));
       pages.set(lastPage, book.texture(paper((c, w, h) => {

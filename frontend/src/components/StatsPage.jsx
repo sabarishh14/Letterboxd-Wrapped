@@ -13,6 +13,8 @@ import { countryLabel } from '../lib/region.js';
 // DailyTrack's movie stats sections, in the same order, for one year or all time, with this app's own in between.
 
 const INITIAL = 12;
+// A phone shows two rows of four posters (and fewer names) before "Show more".
+const narrow = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 560px)').matches;
 
 function ShowMore({ expanded, remaining, onToggle }) {
   return <button className="stats-show-more-btn" onClick={onToggle}>{expanded ? '− Show Less' : `+ Show ${remaining} More`}</button>;
@@ -21,7 +23,8 @@ function ShowMore({ expanded, remaining, onToggle }) {
 function PosterGrid({ items, onOpen, badge, rating = true, theatre = false }) {
   const [all, setAll] = useState(false);
   useEffect(() => setAll(false), [items]);
-  const shown = all ? items : items.slice(0, INITIAL);
+  const first = narrow() ? 8 : INITIAL;
+  const shown = all ? items : items.slice(0, first);
   return (
     <>
       <div className={`stats-poster-grid ${theatre ? 'stats-theatre-grid' : ''}`}>
@@ -45,7 +48,7 @@ function PosterGrid({ items, onOpen, badge, rating = true, theatre = false }) {
           </motion.div>
         ))}
       </div>
-      {items.length > INITIAL && <ShowMore expanded={all} remaining={items.length - INITIAL} onToggle={() => setAll(v => !v)} />}
+      {items.length > first && <ShowMore expanded={all} remaining={items.length - first} onToggle={() => setAll(v => !v)} />}
     </>
   );
 }
@@ -112,7 +115,7 @@ function TheatreHint({ toMark, onMark }) {
 /** The films TMDB didn't know by name: look for them all again, or open one to fix it by hand. */
 function Unmatched({ list, onRetry, onOpen }) {
   const [all, setAll] = useState(false);
-  const shown = all ? list : list.slice(0, INITIAL);
+  const shown = all ? list : list.slice(0, narrow() ? 6 : INITIAL);
   return (
     <div className="unmatched">
       <span><b>{list.length.toLocaleString('en-IN')} {list.length === 1 ? 'film has' : 'films have'} no poster or runtime yet.</b> TMDB doesn't know {list.length === 1 ? 'it' : 'them'} by name. Tap one to find it yourself, or leave it out if it isn't a film.</span>
@@ -282,7 +285,7 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
           {(d.extremes.longest || d.extremes.oldest) && (
             <Reveal>
               <div className="stats-section-header"><span className="stats-section-title">⚖️ The Extremes</span></div>
-              <div className="stats-extremes-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
+              <div className="milestones extremes">
                 {[
                   { label: 'Longest Film', data: d.extremes.longest, val: d.extremes.longest && `${d.extremes.longest.runtime} mins`, icon: '⏳' },
                   { label: 'Shortest Film', data: d.extremes.shortest, val: d.extremes.shortest && `${d.extremes.shortest.runtime} mins`, icon: '⏱️' },
@@ -290,18 +293,11 @@ export default function StatsPage({ stats: d, year, country, years, setYear, onP
                   { label: 'Newest Release', data: d.extremes.newest, val: releaseLabel(d.extremes.newest), icon: '✨' },
                   { label: 'Longest Streak', data: d.longest_streak.length > 0 ? { name: d.longest_streak.start === d.longest_streak.end ? d.longest_streak.start : `${d.longest_streak.start} to ${d.longest_streak.end}` } : null,
                     val: `${d.longest_streak.length} ${d.longest_streak.length === 1 ? 'day' : 'days'}`, icon: '🔥', noClick: true },
-                ].map((ext, i) => ext.data && (
-                  <motion.div key={ext.label} whileHover={{ y: -3 }} onClick={() => !ext.noClick && onOpen(ext.data.id)}
-                    style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: 'var(--bg2)', padding: '0.75rem', borderRadius: 12, border: '1px solid var(--border)', cursor: ext.noClick ? 'default' : 'pointer' }}>
-                    <div style={{ width: 45, flexShrink: 0, borderRadius: 4, overflow: 'hidden', aspectRatio: '2/3', position: 'relative', background: 'var(--bg3)', display: 'grid', placeItems: 'center' }}>
-                      {ext.data.poster_path ? <img src={poster(ext.data.poster_path, 'w92')} alt="" style={{ width: '100%' }} /> : <span style={{ fontSize: '1.4rem' }}>{ext.icon}</span>}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ color: 'var(--text2)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 2 }}>{ext.icon} {ext.label}</div>
-                      <div style={{ fontWeight: 700, fontSize: '0.95rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ext.data.name}</div>
-                      <div style={{ color: 'var(--accent-text)', fontSize: '0.85rem', fontWeight: 600 }}>{ext.val}</div>
-                    </div>
-                  </motion.div>
+                ].map(ext => ext.data && (
+                  <button key={ext.label} className={ext.noClick ? 'still' : ''} onClick={() => !ext.noClick && onOpen(ext.data.id)}>
+                    {ext.data.poster_path ? <img src={poster(ext.data.poster_path, 'w92')} alt="" loading="lazy" /> : <i>{ext.icon}</i>}
+                    <span><small><em>{ext.icon} </em>{ext.label}</small><b>{ext.data.name}</b><small className="val">{ext.val}</small></span>
+                  </button>
                 ))}
               </div>
             </Reveal>

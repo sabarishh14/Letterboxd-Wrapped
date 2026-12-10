@@ -105,7 +105,7 @@
 .start-card .tag-line { font-size: 0.85rem; color: var(--text2); }
 .steps { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.9rem 1rem; border-radius: 14px; background: var(--bg2); border: 1px solid var(--border); font-size: 0.9rem; color: var(--text3); }
 .steps b { color: var(--text); }
-.export-link { color: var(--accent-text); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.export-link { color: var(--accent-text); font-weight: 600; text-decoration: none; }
 .export-link:hover { text-decoration: underline; }
 .export-link svg { vertical-align: -2px; }
 .export-address { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.45rem; padding: 0.3rem 0.3rem 0.3rem 0.75rem; border-radius: 10px; border: 1px solid var(--border); background: var(--card); }
@@ -615,7 +615,7 @@ body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body
 .slide .stat .fit { line-height: 1.1; }
 .slide .lists { display: flex; flex-direction: column; gap: 0.6rem; }
 .slide .lists .rank + .kicker { margin-top: 1.1rem; }
-.slide .globe { display: flex; flex-direction: column; gap: 0.5rem; }
+.slide .globe { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1.25rem; }
 .mini-world { display: block; width: 100%; max-height: min(190px, 24dvh); }
 .mini-world .unseen { fill: rgba(255, 255, 255, 0.16); }
 .mini-world path:not(.unseen), .mini-world circle { fill: #fff; }
@@ -842,12 +842,15 @@ body.intro-cover .topbar, body.intro-cover .page, body.intro-cover .footer, body
   .topbar:not(.with-word) .brand-name { display: none; }
   .brand-word { font-size: 1.2rem; }
   .start-card { padding: 1.1rem; }
+  .hero-sub { font-size: 0.95rem; }
+  .reel-row { gap: 0.5rem; margin-top: 1.25rem; }
+  .reel-row span { width: 36px; height: 52px; border-radius: 7px; }
   .steps { padding: 0.75rem; }
   .export-address { padding-left: 0.6rem; }
   .sync-chip { display: none; }
   .nav-item { padding: 0.4rem 0.8rem; }
   .films-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem 0.8rem; }
-  .films-grid.compact { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; }
+  .films-grid.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem 0.45rem; }
   .film-card { gap: 0.3rem; }
   .film-card .title { display: block; font-size: 0.82rem; white-space: nowrap; text-overflow: ellipsis; }
   .film-card .meta { font-size: 0.72rem; }

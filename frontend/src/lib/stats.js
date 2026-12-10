@@ -283,12 +283,10 @@ export function computeStats(entries, films, year = 'all', today = new Date(), c
     || times[b.film_key] - times[a.film_key] || (trips[b.film_key] || 0) - (trips[a.film_key] || 0));
   const inIt = ranked.filter(m => year === 'all' || kinds[m.film_key] === 'new');
   const contenders = inIt.slice(0, [8, 4, 2].find(n => inIt.length >= n) || 0);
-  // What you went back to, with how often it's in the diary by then (and once more if that began with a rewatch).
-  const everWatched = {};
-  if (year !== 'all') for (const e of entries) if (yearOf(e.date) <= Number(year)) everWatched[e.filmKey] = (everWatched[e.filmKey] || 0) + 1;
+  // What you went back to, with how often you watched it that year.
   const again = reel.filter(m => m.kind === 'again')
-    .map(m => ({ ...m, times: everWatched[m.film_key] + (firstEver[m.film_key].rewatch ? 1 : 0), at_least: Boolean(firstEver[m.film_key].rewatch) }))
-    .sort((a, b) => b.times - a.times || times[b.film_key] - times[a.film_key] || (b.rating || 0) - (a.rating || 0)).slice(0, 5);
+    .map(m => ({ ...m, times: times[m.film_key] }))
+    .sort((a, b) => b.times - a.times || (b.rating || 0) - (a.rating || 0)).slice(0, 5);
 
   const ratings = logs.filter(e => e.rating > 0).map(e => e.rating);
   const fiveStars = new Set(logs.filter(e => e.rating === 5).map(e => e.filmKey)).size;

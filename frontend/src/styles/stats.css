@@ -1125,8 +1125,21 @@
 
 @media (max-width: 480px) {
   .stats-poster-grid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px 8px;
+  }
+
+  .stats-poster-item {
+    gap: 4px;
+  }
+
+  .stats-poster-img-wrap {
+    border-radius: 6px;
+    border-width: 1px;
+  }
+
+  .stats-poster-rating {
+    font-size: 0.6rem;
   }
 
   .stats-counters {
@@ -1194,6 +1207,7 @@
 .people-group button > span:not(.face) { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .people-group button b { flex: 0 0 auto; font-size: 0.82rem; font-weight: 600; line-height: 1.3; text-align: right; color: var(--text3); }
 .people-group button small { display: block; font-size: 0.74rem; font-weight: 500; color: var(--text2); }
+.people-tabs { display: none; }
 .face { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; background: var(--bg3); color: var(--text3); font-size: 0.85rem; font-weight: 700; }
 
 .calendar-months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.4rem 1.6rem; }
@@ -1236,6 +1250,12 @@
 .milestones b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.95rem; }
 .milestones small { font-size: 0.78rem; color: var(--text3); }
 .milestones small:first-child { color: var(--accent-text); font-weight: 600; }
+.extremes small:first-child { color: var(--text2); font-weight: 500; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; }
+.extremes small.val { color: var(--accent-text); font-weight: 600; font-size: 0.85rem; }
+.extremes small em { font-style: normal; }
+.extremes i { display: grid; place-items: center; font-style: normal; font-size: 1.3rem; }
+.milestones button.still { cursor: default; }
+.milestones button.still:hover { transform: none; border-color: var(--border); }
 
 @media (max-width: 900px) { .calendar-months { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 560px) {
@@ -1243,7 +1263,28 @@
   .compare-rows { grid-template-columns: 1fr 1fr; flex-basis: 100%; }
   .calendar-months { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem 0.9rem; }
   .calendar .twice::before { top: -5px; right: -5px; width: 10px; height: 10px; box-shadow: 0 0 0 1px var(--card); font-size: 8px; }
-  .milestones { grid-template-columns: 1fr; }
+  .milestones { grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .milestones button { gap: 0.6rem; padding: 0.5rem; border-radius: 10px; }
+  .milestones img, .milestones i { width: 34px; }
+  .milestones b { font-size: 0.84rem; }
+  .milestones small { font-size: 0.7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .extremes small em { display: none; }
+  .extremes small:first-child { font-size: 0.6rem; letter-spacing: 0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .extremes small.val { font-size: 0.74rem; }
+  .extremes i { font-size: 1rem; }
+  .people-tabs { display: flex; }
+  .people-group:not(.on) { display: none; }
+  .people-group { padding: 0.5rem 0.4rem; }
+  .people-group h3 { display: none; }
+  .people-group button { gap: 0.7rem; padding: 0.4rem 0.45rem; font-size: 0.9rem; }
+  .people-group .face { width: 36px; height: 36px; font-size: 0.75rem; }
+  .stats-section { margin-bottom: 2rem; }
+  .stats-section-header { margin-bottom: 0.9rem; padding-bottom: 0.6rem; }
+  .stats-averages { flex-wrap: nowrap; justify-content: space-between; gap: 0.35rem; padding: 1rem 0.75rem; }
+  .stats-avg-item { flex: 1 1 0; min-width: 0; text-align: center; }
+  .stats-avg-value { font-size: 1.45rem; }
+  .stats-avg-label { font-size: 0.68rem; line-height: 1.25; }
+  .stats-avg-arrow { font-size: 0.9rem; }
 }
 
 /* ── Languages, countries, decades and months, as pictures ─────────────── */

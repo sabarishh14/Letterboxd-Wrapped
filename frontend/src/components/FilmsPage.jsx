@@ -11,8 +11,10 @@ import { FILTERS, RATINGS, SORTS, TOGGLES, activeFilters, activeToggles, applyFi
 import { MONTHS_LONG, MONTHS_SHORT, plural } from '../lib/format.js';
 
 const PAGE = 60;
-const SIZE = 'films-size';       // where this browser keeps 'compact'
-const remembered = () => { try { return localStorage.getItem(SIZE) === 'compact'; } catch { return false; } };
+const SIZE = 'films-size';       // where this browser keeps 'compact' or 'normal'
+// Small posters until picked otherwise on a phone, where big ones are three to a screen.
+const phoneSized = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 560px)').matches;
+const remembered = () => { try { const size = localStorage.getItem(SIZE); return size ? size === 'compact' : phoneSized(); } catch { return phoneSized(); } };
 const ICONS = { newRelease: Sparkles, theatre: Popcorn, firstDay: Ticket, liked: Heart, rewatch: Repeat, review: MessageSquareText };
 const VIEWS = [['films', 'Show once'], ['watches', 'Show each watch']];
 const monthIndex = (iso) => Number(iso.slice(5, 7)) - 1;
