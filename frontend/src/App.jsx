@@ -115,7 +115,7 @@ export default function App() {
       </AnimatePresence>
       <AnimatePresence>
         {asking && <TheatreAsk key="theatre" entries={asking.list} mark={asking.mark} films={films} country={COUNTRY}
-          onSave={(picked, shown) => { setAsking(null); answerTheatre(picked, shown); }} onClose={() => setAsking(null)} />}
+          diary={entries} onSave={(picked, shown, tags) => { setAsking(null); answerTheatre(picked, shown, tags); }} onClose={() => setAsking(null)} />}
       </AnimatePresence>
       <AnimatePresence>{settingsOpen && <Settings key="settings" onClose={() => setSettingsOpen(false)} />}</AnimatePresence>
       {intro && <Intro entries={entries} films={films} favourites={settings.topFour} onDone={endIntro} />}

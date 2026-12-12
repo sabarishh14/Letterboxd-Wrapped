@@ -6,7 +6,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchFeed, matchFilms, ping, shareFix } from './lib/api.js';
 import { clearAll, load, persistent, save } from './lib/db.js';
-import { byTitle, isTheatre, mergeWatches, outdatedFilms, titleMatched, unmatchedFilms } from './lib/diary.js';
+import { byTitle, isTheatre, mergeWatches, outdatedFilms, titleMatched, unionTags, unmatchedFilms } from './lib/diary.js';
 import { ExportError, readExport, usernameOf } from './lib/letterboxdExport.js';
 import { untangle } from './lib/settings.js';
 import { themeOf } from './lib/themes.js';
@@ -319,20 +319,25 @@ export function StoreProvider({ children }) {
 
   /** The visitor's say on the watches shown as cards: the picked ones were in a theatre. One that
    *  counted as a visit and isn't picked now is set to "no"; the rest are left unsaid, as a later
-   *  export may have a tag for one. */
-  const answerTheatre = useCallback(async (picked, shown) => {
+   *  export may have a tag for one. `tags` ({id: [tag]}) are the tags given the picked ones, kept
+   *  with any they had, as an export's would be. */
+  const answerTheatre = useCallback(async (picked, shown, tags = {}) => {
     const yes = new Set(picked), seen = new Set(shown);
-    let added = 0, dropped = 0;
+    let added = 0, dropped = 0, tagged = 0;
     await keepEntries(state.current.entries.map(e => {
       if (!seen.has(e.id)) return e;
       const was = isTheatre(e), now = yes.has(e.id);
       if (now && !was) added++;
       if (was && !now) dropped++;
-      return { ...e, theatreAsked: true, theatre: now ? true : was ? false : e.theatre };
+      const more = now ? unionTags(e.tags, tags[e.id]) : e.tags || [];
+      if (more.length > (e.tags || []).length) tagged++;
+      return { ...e, theatreAsked: true, theatre: now ? true : was ? false : e.theatre, tags: more };
     }));
     const visits = (n) => `${n} theatre ${n === 1 ? 'visit' : 'visits'}`;
     const said = added && dropped ? `${visits(added)} added, ${dropped} taken off` : added ? `${visits(added)} added` : dropped ? `${visits(dropped)} taken off` : '';
-    if (said) setNotice({ tone: 'good', text: `${said}.` });
+    const tagSaid = tagged ? `tags on ${tagged === 1 ? '1 film' : `${tagged} films`}` : '';
+    const text = said && tagSaid ? `${said}, ${tagSaid}` : said || (tagSaid && `Saved ${tagSaid}`);
+    if (text) setNotice({ tone: 'good', text: `${text}.` });
   }, [keepEntries]);
   const seenFresh = useCallback(() => setFresh([]), []);
 

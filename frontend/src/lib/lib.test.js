@@ -12,6 +12,7 @@ import { computeStats } from './stats.js';
 import { FILTERS, RATINGS, SORTS, applyFilter, choicesFor, contextOf, datesText, listsFilms, textOf, withDates } from './filters.js';
 import { themeOf } from './themes.js';
 import { untangle } from './settings.js';
+import { cleanTag, learnTags, suggestTags, unionTags } from './tags.js';
 import { countryLabel, homeCountry } from './region.js';
 import { chartWeek, isoWeek, parseDay, weekLabel } from './format.js';
 
@@ -477,4 +478,46 @@ test('settings: the profile favourites and the films of the year, kept apart', (
   const fine = { favourites: { 2025: ['alien-1979'], all: ['heat-1995'] }, topFour: four };
   assert.equal(untangle(fine), fine);
   assert.deepEqual(untangle({ theme: 'lb' }), { theme: 'lb' });
+});
+
+test('tags: learnt from what went with what before, each with why', () => {
+  let n = 0;
+  const films = {};
+  const watch = (film, tags, theatre = true) => {
+    const filmKey = `f${n}|2025`;
+    films[filmKey] = { language: 'en', genres: [], countries: [], directors: [], cast: [], composers: [], ...film };
+    return { id: `w${n++}`, filmKey, title: 'A film', date: '2025-03-01', tags, theatre };
+  };
+  const anirudh = [{ name: 'Anirudh Ravichander' }], nolan = [{ name: 'Christopher Nolan' }];
+  const diary = [
+    ...Array.from({ length: 24 }, (_, i) => watch({ language: 'ta' }, ['tamil', ...(i % 2 ? ['ags cinemas'] : [])])),
+    ...Array.from({ length: 6 }, () => watch({ language: 'ta', composers: anirudh }, ['tamil', 'anirudh'])),
+    ...Array.from({ length: 3 }, () => watch({ language: 'te', composers: anirudh }, ['anirudh', 'telugu'])),
+    ...Array.from({ length: 6 }, () => watch({ language: 'hi' }, ['hindi', 'pvr'])),
+    ...Array.from({ length: 4 }, () => watch({ directors: nolan }, ['imax', 'theatre'])),
+    ...Array.from({ length: 8 }, () => watch({}, ['with friends'], false)),
+  ];
+  const model = learnTags(diary, films, 'IN');
+  const ask = (film, id) => { films[`${id}|2025`] = { language: 'en', genres: [], countries: [], directors: [], cast: [], composers: [], ...film }; return { id, filmKey: `${id}|2025`, date: '2026-01-10', tags: [], theatre: true }; };
+  const tamil = ask({ language: 'ta' }, 'new-ta'), telugu = ask({ language: 'te', composers: anirudh }, 'new-te'), heist = ask({ directors: nolan }, 'new-nolan');
+  const fits = (targets) => Object.fromEntries(suggestTags(targets, model).filter(r => r.fit.length).map(r => [r.key, r.why]));
+  // A Tamil film: what Tamil films got, and why. Not the composer's tag: nothing says it's his.
+  assert.match(fits([tamil]).tamil, /^30 of 30 Tamil films$/);
+  assert.ok(!('anirudh' in fits([tamil])) && !('hindi' in fits([tamil])));
+  // A Telugu film he scored: his tag, from the films he scored, whatever their language; not "tamil".
+  assert.match(fits([telugu]).anirudh, /films scored by Anirudh Ravichander$/);
+  assert.ok(!('tamil' in fits([telugu])));
+  // A director's films always seen in IMAX. The theatre tag itself is counted, never offered.
+  assert.match(fits([heist]).imax, /^4 of 4 films by Christopher Nolan$/);
+  assert.ok(!suggestTags([heist], model).some(r => r.key === 'theatre'));
+  // Two films at once: each tag fits the one its pattern is about.
+  const both = suggestTags([tamil, heist], model);
+  assert.deepEqual(both.find(r => r.key === 'tamil').fit, ['new-ta']);
+  assert.deepEqual(both.find(r => r.key === 'imax').fit, ['new-nolan']);
+  // As typed, and kept once whatever the case, here and when an export brings it again.
+  assert.equal(cleanTag('  Big   Screen '), 'big screen');
+  assert.deepEqual(unionTags(['tamil', 'PVR'], ['Tamil', 'imax', 'pvr']), ['tamil', 'PVR', 'imax']);
+  const mine = mergeWatches([], [{ title: 'Leo', year: '2023', date: '2023-10-19', tags: ['tamil'] }], 'rss').entries;
+  const after = mergeWatches(mine, [{ title: 'Leo', year: '2023', date: '2023-10-19', tags: ['Tamil', 'theatre'] }], 'export').entries;
+  assert.deepEqual(after[0].tags, ['tamil', 'theatre']);
 });

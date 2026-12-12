@@ -36,6 +36,19 @@ export const theatreUnknown = (entries) => entries.filter(e => e.source === 'rss
 /** The tags of a watch that aren't the theatre ones (IMAX, a cinema's name, who with). */
 export const otherTags = (entry) => (entry.tags || []).filter(t => !isTheatreTag(t));
 
+/** Two lists of tags as one, each once whatever its case (one added here, then on Letterboxd
+ *  and imported, isn't kept twice): the first spelling stays. */
+export function unionTags(a = [], b = []) {
+  const out = [], seen = new Set();
+  for (const tag of [...a, ...b]) {
+    const key = String(tag || '').toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+  }
+  return out;
+}
+
 const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
 
 /**
@@ -54,7 +67,7 @@ export function mergeWatches(existing, incoming, source) {
       byId.set(id, {
         id, filmKey, title: String(w.title).trim(), year: String(w.year || '').trim(), date: w.date,
         rating: w.rating || null, rewatch: !!w.rewatch, liked: !!w.liked, review: w.review || null,
-        tags: [...new Set(w.tags || [])], link: w.link || null, tmdbId: w.tmdb_id || null, tmdbTv: w.tmdb_tv || null,
+        tags: unionTags(w.tags), link: w.link || null, tmdbId: w.tmdb_id || null, tmdbTv: w.tmdb_tv || null,
         source, theatre: null,
       });
       added++;
@@ -67,7 +80,7 @@ export function mergeWatches(existing, incoming, source) {
     }
     if (w.liked && !old.liked) { old.liked = true; changed = true; }
     if (w.rewatch && !old.rewatch) { old.rewatch = true; changed = true; }
-    const tags = [...new Set([...(old.tags || []), ...(w.tags || [])])];
+    const tags = unionTags(old.tags, w.tags);
     if (tags.length !== (old.tags || []).length) { old.tags = tags; changed = true; }
     if (changed) { byId.set(id, old); updated++; }
   }
@@ -142,7 +155,7 @@ export function oneFilmEach(entries, films) {
     if (seen.has(watch)) {
       const kept = out[seen.get(watch)];
       out[seen.get(watch)] = { ...kept, rating: kept.rating || e.rating, review: kept.review || e.review, liked: kept.liked || e.liked,
-        rewatch: kept.rewatch || e.rewatch, theatre: kept.theatre ?? e.theatre, tags: [...new Set([...(kept.tags || []), ...(e.tags || [])])] };
+        rewatch: kept.rewatch || e.rewatch, theatre: kept.theatre ?? e.theatre, tags: unionTags(kept.tags, e.tags) };
     } else {
       seen.set(watch, out.length);
       out.push(filmKey === e.filmKey ? e : { ...e, filmKey });
