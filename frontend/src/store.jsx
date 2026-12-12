@@ -6,7 +6,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchFeed, matchFilms, ping, shareFix } from './lib/api.js';
 import { clearAll, load, persistent, save } from './lib/db.js';
-import { byTitle, isTheatre, mergeWatches, outdatedFilms, titleMatched, unionTags, unmatchedFilms } from './lib/diary.js';
+import { byTitle, dropGone, isTheatre, mergeWatches, outdatedFilms, titleMatched, unionTags, unmatchedFilms } from './lib/diary.js';
 import { ExportError, readExport, usernameOf } from './lib/letterboxdExport.js';
 import { untangle } from './lib/settings.js';
 import { themeOf } from './lib/themes.js';
@@ -179,18 +179,27 @@ export function StoreProvider({ children }) {
     try {
       const { entries: feed } = await fetchFeed(name);
       const first = !state.current.entries.length, before = new Set(state.current.entries.map(e => e.id));
-      const { entries: next, added, updated } = mergeWatches(state.current.entries, feed, 'rss');
+      const { entries: merged, added, updated, moved } = mergeWatches(state.current.entries, feed, 'rss');
+      // Deleted on Letterboxd since: gone here too.
+      const { entries: next, removed } = dropGone(merged, feed);
       await keepEntries(next);
       updateSettings({ username: name, lastSync: Date.now() });
       const problem = await lookUp(quiet ? 'Finding new films' : 'Finding your films', quiet);
       if (first) await noteMatched();
       // Something new since the last sync: the app asks which of them were in a theatre.
-      // (Added to any still waiting to be asked about, so a second sync doesn't push them out.)
-      else if (added) setFresh(old => [...new Set([...old, ...next.filter(e => !before.has(e.id)).map(e => e.id)])]);
-      const said = added ? `${added} new ${added === 1 ? 'watch' : 'watches'} from Letterboxd`
-        : updated ? `Up to date (${updated} filled in)` : 'Up to date';
+      // (Added to any still waiting to be asked about, so a second sync doesn't push them out. One
+      // moved to another day is only asked about if it hadn't been yet; one deleted isn't.)
+      const kept = new Set(next.map(e => e.id)), shifted = new Set(moved);
+      if (!first && (added || removed.length || moved.length)) {
+        const ask = next.filter(e => !before.has(e.id) && (!shifted.has(e.id) || !e.theatreAsked)).map(e => e.id);
+        setFresh(old => [...new Set([...old, ...ask])].filter(id => kept.has(id)));
+      }
+      const watches = (n) => (n === 1 ? 'watch' : 'watches');
+      const news = [added && `${added} new ${watches(added)}`, moved.length && `${moved.length} ${watches(moved.length)} changed`,
+        removed.length && `${removed.length} ${watches(removed.length)} deleted`].filter(Boolean);
+      const said = news.length ? `${news.join(', ')} on Letterboxd` : updated ? `Up to date (${updated} filled in)` : 'Up to date';
       if (problem && !quiet) setNotice({ tone: 'bad', text: `${said}, but posters didn't load. ${problem}` });
-      else if (!quiet || added) setNotice({ tone: 'good', text: `${said}.` });
+      else if (!quiet || news.length) setNotice({ tone: 'good', text: `${said}.` });
       return true;
     } catch (e) {
       if (!quiet) setNotice({ tone: 'bad', text: e.message });

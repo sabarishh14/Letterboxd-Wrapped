@@ -33,6 +33,7 @@ FEED = b"""<?xml version="1.0" encoding="utf-8"?>
   <item>
     <title>Perfect Days, 2023 - \xe2\x98\x85\xe2\x98\x85\xe2\x98\x85\xe2\x98\x85\xc2\xbd</title>
     <link>https://letterboxd.com/someone/film/perfect-days-2023/</link>
+    <guid isPermaLink="false">letterboxd-review-1001</guid>
     <pubDate>Sat, 6 Dec 2026 10:00:00 +1300</pubDate>
     <letterboxd:watchedDate>2026-12-05</letterboxd:watchedDate>
     <letterboxd:rewatch>No</letterboxd:rewatch>
@@ -46,6 +47,7 @@ FEED = b"""<?xml version="1.0" encoding="utf-8"?>
   <item>
     <title>Heat, 1995</title>
     <link>https://letterboxd.com/someone/film/heat-1995/1/</link>
+    <guid isPermaLink="false">letterboxd-watch-1000</guid>
     <pubDate>Fri, 5 Dec 2026 10:00:00 +1300</pubDate>
     <letterboxd:watchedDate>2026-12-04</letterboxd:watchedDate>
     <letterboxd:rewatch>Yes</letterboxd:rewatch>
@@ -83,6 +85,9 @@ class FeedTest(unittest.TestCase):
                          ("2026-12-05", 4.5, True, False, 976893))
         self.assertEqual(first["review"], "It's about the light.\nAnd trees.")
         self.assertEqual((second["rating"], second["rewatch"], second["review"]), (None, True, None))
+        # Each log's own id and when it was logged (in UTC), to see one deleted or changed later.
+        self.assertEqual([(e["log"], e["logged"]) for e in entries],
+                         [("1001", "2026-12-05T21:00:00Z"), ("1000", "2026-12-04T21:00:00Z"), (None, "2026-12-03T21:00:00Z")])
 
     def setUp(self):
         letterboxd._recent.clear()

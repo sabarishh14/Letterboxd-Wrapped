@@ -7,7 +7,8 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from collections import OrderedDict
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from html import unescape
 
 import requests
@@ -46,9 +47,33 @@ def _text(item, path):
     return node.text.strip() if node is not None and node.text else ""
 
 
+# A log's own number, whatever the item is called: "letterboxd-watch-123", then "letterboxd-review-123"
+# once it has a review.
+LOG_ID = re.compile(r"letterboxd-[a-z]+-(\d+)$")
+
+
+def _logged(pub):
+    """An item's pubDate as UTC, "2026-12-05T21:00:00Z", or None."""
+    try:
+        when = parsedate_to_datetime(pub)
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _log_id(guid):
+    found = LOG_ID.search(guid or "")
+    return found.group(1) if found else (guid or None)
+
+
 def parse_feed(xml_bytes):
     """The diary entries in a feed, newest first: [{title, year, date, rating,
-    rewatch, liked, review, tmdb_id, link}]. Lists and other items are skipped."""
+    rewatch, liked, review, tmdb_id, link, log, logged}]. Lists and other items are skipped.
+    `log` is the log's own id on Letterboxd (it stays when the log's date or film is changed) and
+    `logged` when it was logged: the feed is the latest logs, so one logged since the oldest of
+    them that isn't there any more was deleted."""
     try:
         root = ET.fromstring(xml_bytes)
     except ET.ParseError as e:
@@ -79,6 +104,8 @@ def parse_feed(xml_bytes):
             "tmdb_id": int(tmdb_id) if tmdb_id.isdigit() else None,
             "tmdb_tv": int(tmdb_tv) if tmdb_tv.isdigit() else None,
             "link": _text(item, "link") or None,
+            "log": _log_id(_text(item, "guid")),
+            "logged": _logged(_text(item, "pubDate")),
         })
     return entries
 

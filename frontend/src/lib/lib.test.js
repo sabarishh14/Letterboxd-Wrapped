@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { parseCsv } from './csv.js';
 import { readExport, isTheatreTag, usernameOf, ExportError } from './letterboxdExport.js';
-import { byTitle, filmKeyOf, isFirstDay, isNewIn, isSeries, isTheatre, mergeWatches, oneFilmEach, outdatedFilms, theatreUnknown, titleMatched, unmatchedFilms, wasShowing } from './diary.js';
+import { byTitle, dropGone, filmKeyOf, isFirstDay, isNewIn, isSeries, isTheatre, mergeWatches, oneFilmEach, outdatedFilms, theatreUnknown, titleMatched, unmatchedFilms, wasShowing } from './diary.js';
 import { flipPlan } from './flipbook.js';
 import { drawOf, pairIn, placesOf } from './knockout.js';
 import { computeStats } from './stats.js';
@@ -520,4 +520,34 @@ test('tags: learnt from what went with what before, each with why', () => {
   const mine = mergeWatches([], [{ title: 'Leo', year: '2023', date: '2023-10-19', tags: ['tamil'] }], 'rss').entries;
   const after = mergeWatches(mine, [{ title: 'Leo', year: '2023', date: '2023-10-19', tags: ['Tamil', 'theatre'] }], 'export').entries;
   assert.deepEqual(after[0].tags, ['tamil', 'theatre']);
+});
+
+test('feed: a log changed on Letterboxd moves here, one deleted there goes', () => {
+  const item = (title, year, date, log, logged) => ({ title, year, date, log, logged, tags: [] });
+  const feed1 = [
+    item('Leo', '2023', '2026-12-05', '3', '2026-12-05T20:00:00Z'),
+    item('Heat', '1995', '2026-12-04', '2', '2026-12-04T20:00:00Z'),
+    item('Alien', '1979', '2026-12-03', '1', '2026-12-03T20:00:00Z'),
+    item('Kaithi', '2019', '2026-12-01', '0', '2026-12-01T20:00:00Z'),
+  ];
+  let { entries } = mergeWatches([], feed1, 'rss');
+  entries = entries.map(e => (e.title === 'Leo' ? { ...e, theatre: true, theatreAsked: true, tags: ['tamil'] } : e));  // said here
+  entries = mergeWatches(entries, [{ title: 'Jaws', year: '1975', date: '2020-01-01', tags: [] }], 'export').entries;
+  // The next sync: Leo's date changed (the same log), Heat deleted, Vikram new, Kaithi out of the feed's sight.
+  const feed2 = [
+    item('Vikram', '2022', '2026-12-06', '4', '2026-12-06T20:00:00Z'),
+    item('Leo', '2023', '2026-12-02', '3', '2026-12-05T20:00:00Z'),
+    item('Alien', '1979', '2026-12-03', '1', '2026-12-03T20:00:00Z'),
+  ];
+  const m = mergeWatches(entries, feed2, 'rss');
+  assert.equal(m.added, 1);
+  assert.deepEqual(m.moved, ['leo|2023@2026-12-02']);
+  const leos = m.entries.filter(e => e.title === 'Leo');
+  assert.deepEqual(leos.map(e => [e.date, e.theatre, e.tags]), [['2026-12-02', true, ['tamil']]]);
+  const { entries: after, removed } = dropGone(m.entries, feed2);
+  assert.deepEqual(removed, ['heat|1995@2026-12-04']);
+  assert.deepEqual(after.map(e => e.title).sort(), ['Alien', 'Jaws', 'Kaithi', 'Leo', 'Vikram']);
+  // A feed that doesn't say when its logs were made (an older server), or an empty one, removes nothing.
+  assert.equal(dropGone(m.entries, feed2.map(({ logged: _, ...w }) => w)).removed.length, 0);
+  assert.equal(dropGone(m.entries, []).removed.length, 0);
 });

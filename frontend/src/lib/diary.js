@@ -3,7 +3,7 @@
  * the RSS feed alike.
  *
  *   entry: {id, filmKey, title, year, date, rating, rewatch, liked, review,
- *           tags, link, tmdbId, tmdbTv, source, theatre, theatreAsked, own}
+ *           tags, link, tmdbId, tmdbTv, source, theatre, theatreAsked, own, log, logged}
  *
  * tmdbTv is set when the feed says the "film" is a series (Letterboxd lists some
  * miniseries): series are kept, but left out of the stats.
@@ -14,7 +14,9 @@
  * null to go by the tags. `source` is 'export' once an export has the watch (its tags are known then),
  * 'rss' until then; theatreAsked is set once the visitor has been asked about one of those. `own` is
  * set on a film's watches once the visitor puts it back: from then on it's matched as TMDB has it,
- * never as other people fixed it.
+ * never as other people fixed it. `log` and `logged` are the feed's: the log's own id on Letterboxd
+ * and when it was logged, so a log whose date or film is changed there moves here too (what was
+ * said about it here going with it), and one deleted there goes here too (see dropGone).
  */
 import { parseDay } from './format.js';
 import { isTheatreTag } from './letterboxdExport.js';
@@ -52,26 +54,60 @@ export function unionTags(a = [], b = []) {
 const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1);
 
 /**
- * `incoming` watches ({title, year, date, rating, rewatch, liked, review, tags, link, tmdb_id})
- * merged into `existing` entries. Returns {entries (oldest first), added, updated}.
+ * `incoming` watches ({title, year, date, rating, rewatch, liked, review, tags, link, tmdb_id, and
+ * from the feed log, logged}) merged into `existing` entries. Returns {entries (oldest first),
+ * added, updated, moved (the new ids of logs whose date or film was changed on Letterboxd)}.
  */
 export function mergeWatches(existing, incoming, source) {
   const byId = new Map(existing.map(e => [e.id, { ...e }]));
+  const byLog = new Map(existing.filter(e => e.log).map(e => [e.log, e.id]));
   let added = 0, updated = 0;
+  const moved = [];
   for (const w of incoming) {
     if (!w || !w.title || !/^\d{4}-\d{2}-\d{2}$/.test(w.date || '')) continue;
     const filmKey = filmKeyOf(w.title, w.year);
     const id = entryIdOf(filmKey, w.date);
-    const old = byId.get(id);
+    let old = byId.get(id);
+    // The same log on another day or film: changed on Letterboxd. It moves, with what was said
+    // about it here (a theatre visit, tags); onto the watch already there, if there's one.
+    const was = !old && w.log && byId.get(byLog.get(w.log));
+    if (was) {
+      byId.delete(was.id);
+      const sameFilm = was.filmKey === filmKey;
+      byId.set(id, {
+        ...was, id, filmKey, title: String(w.title).trim(), year: String(w.year || '').trim(), date: w.date,
+        rating: w.rating || null, rewatch: !!w.rewatch, liked: !!w.liked, review: w.review || was.review || null,
+        link: w.link || was.link, tmdbId: w.tmdb_id || (sameFilm ? was.tmdbId : null), tmdbTv: w.tmdb_tv || (sameFilm ? was.tmdbTv : null),
+        own: sameFilm ? was.own : undefined, tags: unionTags(was.tags, w.tags), logged: w.logged || was.logged,
+      });
+      byLog.set(w.log, id);
+      moved.push(id);
+      continue;
+    }
     if (!old) {
       byId.set(id, {
         id, filmKey, title: String(w.title).trim(), year: String(w.year || '').trim(), date: w.date,
         rating: w.rating || null, rewatch: !!w.rewatch, liked: !!w.liked, review: w.review || null,
         tags: unionTags(w.tags), link: w.link || null, tmdbId: w.tmdb_id || null, tmdbTv: w.tmdb_tv || null,
-        source, theatre: null,
+        source, theatre: null, ...(w.log ? { log: w.log, logged: w.logged || null } : {}),
       });
+      if (w.log) byLog.set(w.log, id);
       added++;
       continue;
+    }
+    // Moved onto a day that already has a watch of the film: the two are one now.
+    const other = w.log && byLog.get(w.log);
+    if (other && other !== id && byId.has(other)) {
+      const o = byId.get(other);
+      byId.delete(other);
+      Object.assign(old, { tags: unionTags(old.tags, o.tags), theatre: old.theatre ?? o.theatre, theatreAsked: old.theatreAsked || o.theatreAsked });
+      byLog.set(w.log, id);
+      moved.push(id);
+    }
+    // The feed's id for a watch the export brought, or one from before it was kept: quietly, not news.
+    if (w.log && !old.log) {
+      old.log = w.log; old.logged = w.logged || null;
+      byLog.set(w.log, id);
     }
     if (source === 'export') old.source = source;
     let changed = false;
@@ -84,7 +120,25 @@ export function mergeWatches(existing, incoming, source) {
     if (tags.length !== (old.tags || []).length) { old.tags = tags; changed = true; }
     if (changed) { byId.set(id, old); updated++; }
   }
-  return { entries: [...byId.values()].sort(byDate), added, updated };
+  return { entries: [...byId.values()].sort(byDate), added, updated, moved };
+}
+
+/**
+ * The watches deleted on Letterboxd, gone from `entries` too: {entries, removed (their ids)}.
+ * The feed is the latest logs, so a watch from it (it has a `log`) logged after the oldest of them
+ * that isn't there now was deleted. Anything older is out of the feed's sight and stays; and a
+ * feed that doesn't say when its logs were made (an older server), or has none, removes nothing.
+ */
+export function dropGone(entries, feed) {
+  const items = (feed || []).filter(w => w && w.title);
+  if (!items.length || items.some(w => !w.logged)) return { entries, removed: [] };
+  const since = items.reduce((oldest, w) => (w.logged < oldest ? w.logged : oldest), items[0].logged);
+  const logs = new Set(items.map(w => w.log).filter(Boolean));
+  const ids = new Set(items.map(w => entryIdOf(filmKeyOf(w.title, w.year), w.date)));
+  const removed = entries.filter(e => e.log && e.logged && e.logged > since && !logs.has(e.log) && !ids.has(e.id)).map(e => e.id);
+  if (!removed.length) return { entries, removed };
+  const gone = new Set(removed);
+  return { entries: entries.filter(e => !gone.has(e.id)), removed };
 }
 
 /** Each film the diary names, to look up: [{key, title, year, tmdb_id?, media?, own?}]. The feed
