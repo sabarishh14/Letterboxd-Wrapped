@@ -13,7 +13,9 @@ import { themeOf } from './lib/themes.js';
 
 const Store = createContext(null);
 const DEFAULT_SETTINGS = { username: '', theme: themeOf(), lastSync: null };
-const AUTO_SYNC_MINUTES = 30;
+// Opening the app, or coming back to it, syncs if the last sync is older than this: the server keeps
+// a feed this long anyway (letterboxd.py, FRESH_SECONDS), so sooner would only get the same copy.
+const AUTO_SYNC_MINUTES = 2;
 // How films are matched by title. Raised when matching gets better, so films matched the old way
 // are looked up once more. 2: an exact name over the first result, Letterboxd's festival years,
 // series (Obsession was a short of the same name; Adolescence a film). 3: no more guesses (Chernobyl
@@ -251,7 +253,7 @@ export function StoreProvider({ children }) {
     });
   }, []);
 
-  // Opening the app picks up the latest watches (at most every half hour), looks up any films
+  // Opening the app picks up the latest watches (at most every couple of minutes), looks up any films
   // an earlier try couldn't reach the server for (it sleeps when idle, say), and once after
   // matching gets better, checks the films matched by title. Then whatever's new about films.
   const opened = useRef(false);
@@ -268,6 +270,19 @@ export function StoreProvider({ children }) {
       setBusy(b => (b?.quiet ? null : b));
     })();
   }, [ready, settings.username, settings.lastSync, settings.matchVersion, sync, lookUp, relook, fillIn]);
+
+  // Back to the app (from logging a film on Letterboxd in another tab, say): the latest watches,
+  // quietly, if the last sync is a couple of minutes old and nothing else is running.
+  useEffect(() => {
+    if (!ready || !settings.username) return undefined;
+    const back = () => {
+      if (document.visibilityState !== 'visible' || busy) return;
+      if (settings.lastSync && Date.now() - settings.lastSync < AUTO_SYNC_MINUTES * 60000) return;
+      sync(undefined, { quiet: true });
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [ready, settings.username, settings.lastSync, busy, sync]);
 
   const retryUnmatched = useCallback(async () => {
     const found = Object.fromEntries(Object.entries(state.current.films).filter(([, f]) => f !== null));
